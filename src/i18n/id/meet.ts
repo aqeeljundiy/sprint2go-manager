@@ -395,6 +395,8 @@ const id: Record<string, string> = {
   'due {due}': 'tenggat {due}',
   '{from} is now {to}': '{from} sekarang {to}',
   '{name}: profile and options': '{name}: profil dan opsi',
+  'Confirm turn off': 'Konfirmasi matikan',
+  'Tap again to turn off link': 'Ketuk lagi untuk mematikan link',
 };
 
 export default id;

@@ -113,6 +113,8 @@ export function MembersPhone({ ws, users, me, canManage, onRole, onRemove, onInv
         {rows.map(({ item: mm, leaving }) => {
           const p = users.find((x) => x.id === mm.userId);
           if (!p) return null;
+          const myBoxes = ws.accounts.filter((a) => !a.temp && a.kind === 'personal' && a.users.includes(mm.userId));
+          const boxText = myBoxes.length ? myBoxes.map((b) => b.email).join(', ') : p.email;
           return (
             <GRow
               key={mm.userId}
@@ -122,12 +124,12 @@ export function MembersPhone({ ws, users, me, canManage, onRole, onRemove, onInv
                   {p.name} {mm.userId === me && <Badge tone="accent">{t('You')}</Badge>}
                 </>
               }
-              // The role under the name, so the email gets the row's whole width.
+              // The role under the name, so the company mailbox gets the row's whole width.
               className={`set-member${leaving ? ' row-leaving' : ''}`}
               sub={
                 <>
                   <span className="set-member-role">{roleName(mm.role)}</span>
-                  <span className="set-member-mail">{p.email}</span>
+                  <span className="set-member-mail">{boxText}</span>
                 </>
               }
               onClick={() => setOpen(mm.userId)}
@@ -147,6 +149,16 @@ export function MembersPhone({ ws, users, me, canManage, onRole, onRemove, onInv
             <Group footer={canRole(m.userId, m.role) ? undefined : m.userId === me ? t('Another owner or admin can change your role.') : m.role === 'owner' && owners === 1 ? t('A company always has an owner. Make someone else owner first.') : undefined}>
               {canRole(m.userId, m.role) ? <ChoiceRow<Role> label={t('Role')} value={m.role} onChange={(r) => onRole(m.userId, r)} options={roleOptions()} /> : <GRow label={t('Role')} value={roleName(m.role)} />}
             </Group>
+            {(() => {
+              const myBoxes = ws.accounts.filter((a) => !a.temp && a.kind === 'personal' && a.users.includes(m.userId));
+              return myBoxes.length > 0 ? (
+                <Group title={t('Personal mailboxes')}>
+                  {myBoxes.map((b) => (
+                    <GRow key={b.id} icon={Inbox} plainIcon label={b.email} />
+                  ))}
+                </Group>
+              ) : null;
+            })()}
             {canManage && m.userId !== me && m.role !== 'owner' && (
               <Group>
                 <GRow label={t('Remove from workspace')} danger onClick={() => (onRemove(m.userId), setOpen(null))} />
@@ -159,28 +171,28 @@ export function MembersPhone({ ws, users, me, canManage, onRole, onRemove, onInv
   );
 }
 
-/** Email accounts: a row per mailbox; its screen has who opens it (shared inboxes), its state and Remove. */
+/** Shared inboxes (and any unassigned mailbox): personal mailboxes live on each Member row above. */
 export function MailboxesPhone({ ws, users, me, canManage, nameOf, onAccess, onAdd, onRemove, stateOf }: { ws: Workspace; users: User[]; me: string; canManage: boolean; nameOf: (id: string) => string; onAccess: (accountId: string, users: string[], readOnly?: string[]) => void; onAdd: () => void; onRemove: (id: string) => void; stateOf: (a: Account) => MailState }) {
-  const list = ws.accounts.filter((a) => !a.temp);
+  const list = ws.accounts.filter((a) => !a.temp && (a.kind === 'shared' || !a.users.some((uid2) => ws.members.some((m) => m.userId === uid2))));
   const rows = useLeaving(list, (a) => a.id);
   const [open, setOpen] = useState<string | null>(null);
   const a = list.find((x) => x.id === open);
   const pic = (x: Account) => <span className="acct-icon">{x.kind === 'shared' ? <Users size={20} /> : <Inbox size={20} />}</span>;
   return (
     <>
-      <Group title={t('Email accounts')}>
+      <Group title={t('Shared inboxes')}>
         {rows.map(({ item: x, leaving }) => (
           <GRow
             key={x.id}
             className={leaving ? 'row-leaving' : ''}
             pic={pic(x)}
             label={x.email}
-            sub={x.kind === 'shared' ? t('Shared inbox') : t('Personal')}
+            sub={x.kind === 'shared' ? t('Shared inbox') : t('Unassigned mailbox')}
             value={stateOf(x).ok ? undefined : stateOf(x).label}
             onClick={() => setOpen(x.id)}
           />
         ))}
-        {canManage && <GRow icon={Plus} plainIcon action label={t('Add an email account')} onClick={onAdd} />}
+        {canManage && <GRow icon={Plus} plainIcon action label={t('Add a shared inbox or mailbox')} onClick={onAdd} />}
       </Group>
       {a && (
         <PushScreen title={a.email} onBack={() => setOpen(null)} className="g-page g-edit">

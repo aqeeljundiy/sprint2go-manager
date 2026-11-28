@@ -86,6 +86,7 @@ const id: Record<string, string> = {
   'The team has no tasks, so no work is lost.': 'Tim ini tidak punya tugas, jadi tidak ada pekerjaan yang hilang.',
   'Open {team}': 'Buka {team}',
   'Open the {team} chat': 'Buka obrolan {team}',
+  'Group people by department, like Design, Video or Finance.': 'Kelompokkan orang berdasarkan departemen, seperti Desain, Video, atau Keuangan.',
 };
 
 export default id;

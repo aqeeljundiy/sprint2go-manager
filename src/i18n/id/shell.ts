@@ -437,6 +437,13 @@ const id: Record<string, string> = {
   "Signed in as {email}": "Masuk sebagai {email}",
   "{name} already uses sprint2go, so we asked them to join. Their tasks wait with you until they accept.": "{name} sudah memakai sprint2go, jadi kami mengirim permintaan bergabung. Tugasnya tetap di Anda sampai mereka menerima.",
   "{name} already uses sprint2go, so we asked them to join. They show up here once they accept.": "{name} sudah memakai sprint2go, jadi kami mengirim permintaan bergabung. Mereka muncul di sini setelah menerima.",
+  // Personal/workspace settings split & identity clarity
+  'Account & sign-in': 'Akun & masuk',
+  'Personal settings': 'Pengaturan pribadi',
+  '{n} workspaces': '{n} workspace',
+  'Workspaces for {email}': 'Workspace untuk {email}',
+  '{n} mailboxes': '{n} kotak surat',
+  'Added {name} to {company}. They sign in as {email}': '{name} ditambahkan ke {company}. Mereka masuk sebagai {email}',
 };
 
 export default id;

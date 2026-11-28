@@ -1069,6 +1069,7 @@ const id: Record<string, string> = {
   'Hear about new comments on this row': 'Dapat kabar soal komentar baru di baris ini',
   'Write a comment, @ to mention': 'Tulis komentar, @ untuk menyebut',
   'Mention someone': 'Sebut seseorang',
+  'Track anything in rows and columns: content calendars, orders, shoots or vendors.': 'Lacak apa saja dalam baris dan kolom: kalender konten, pesanan, jadwal syuting, atau vendor.',
 };
 
 export default id;

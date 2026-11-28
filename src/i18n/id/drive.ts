@@ -138,6 +138,7 @@ const id: Record<string, string> = {
   'Move {n} items': 'Pindahkan {n} item',
   'This file could not be read. Download it to open it.': 'File ini tidak bisa dibaca. Unduh untuk membukanya.',
   'The rest is in the download.': 'Sisanya ada di unduhan.',
+  'Company Drive': 'Drive Perusahaan',
 };
 
 export default id;
