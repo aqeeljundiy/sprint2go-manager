@@ -66,21 +66,30 @@ export function Popover({
       const a = anchor.current?.getBoundingClientRect();
       const el = ref.current;
       if (!a || !el) return;
+      // html { zoom } scales getBoundingClientRect() and window.innerWidth/Height, while fixed children of body
+      // inherit the same zoom — divide viewport coordinates by zoom so popovers stay anchored at 115%/125%/130%.
+      const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+      const aTop = a.top / z;
+      const aBottom = a.bottom / z;
+      const aLeft = a.left / z;
+      const aRight = a.right / z;
+      const vw = window.innerWidth / z;
+      const vh = window.innerHeight / z;
       if (side === null) cap = parseFloat(getComputedStyle(el).maxHeight) || Infinity;
       const w = el.offsetWidth;
       // Its whole height, even while a max-height of ours clips it (so a list that grows or shrinks is measured right).
       const h = Math.min(el.scrollHeight + el.offsetHeight - el.clientHeight, cap);
-      const below = window.innerHeight - a.bottom;
-      const up = side ?? (below < h + 12 && a.top > below);
+      const below = vh - aBottom;
+      const up = side ?? (below < h + 12 && aTop > below);
       side = up;
-      let left = align === 'end' ? a.right - w : a.left;
-      left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+      let left = align === 'end' ? aRight - w : aLeft;
+      left = Math.max(8, Math.min(left, vw - w - 8));
       // Taller than the room on its side (a long list near the bottom of a short window): it scrolls instead of
       // running off the screen.
-      const room = (up ? a.top : below) - 14;
+      const room = (up ? aTop : below) - 14;
       const maxH = h > room ? Math.max(120, room) : undefined;
       const height = maxH ?? h;
-      const next = { top: up ? Math.max(8, a.top - height - 6) : a.bottom + 6, left, up, maxH };
+      const next = { top: up ? Math.max(8, aTop - height - 6) : aBottom + 6, left, up, maxH };
       setPos((p) => (p && p.top === next.top && p.left === next.left && p.up === next.up && p.maxH === next.maxH ? p : next));
     };
     place();

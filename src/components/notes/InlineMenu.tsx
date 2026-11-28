@@ -122,16 +122,17 @@ export function InlineMenu({ root, active, items }: { root: () => HTMLElement | 
   const [pos, setPos] = useState<{ left: number; top: number; width: number }>({ left: 0, top: 0, width: 300 });
   useLayoutEffect(() => {
     if (!shown || !box.current) return;
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
     const vv = window.visualViewport;
-    const vw = vv?.width ?? innerWidth;
-    const vh = (vv?.height ?? innerHeight) + (vv?.offsetTop ?? 0);
+    const vw = (vv?.width ?? innerWidth) / z;
+    const vh = ((vv?.height ?? innerHeight) + (vv?.offsetTop ?? 0)) / z;
     const width = Math.min(300, vw - 32);
     const h = box.current.offsetHeight;
     const phone = vw < 768;
-    const below = shown.bottom + 6;
-    const up = shown.top - 6 - h;
+    const below = shown.bottom / z + 6;
+    const up = shown.top / z - 6 - h;
     const top = (phone || below + h > vh - 8) && up > 8 ? up : Math.min(below, vh - h - 8);
-    setPos({ left: Math.max(16, Math.min(shown.x - 12, vw - width - 16)), top, width });
+    setPos({ left: Math.max(16, Math.min(shown.x / z - 12, vw - width - 16)), top, width });
   }, [shown, list.length]);
 
   useEffect(() => {

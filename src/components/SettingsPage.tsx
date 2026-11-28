@@ -7,7 +7,8 @@ import { PushScreen } from './ui/PushScreen';
 import { usePhone } from '../mobile/media';
 import { doneSettingsList, takeSettingsList } from './settingsList';
 import { term, brand as product } from '../terms';
-import { Handshake, Ban, Bell, Building2, ChevronDown, ChevronRight, Columns3, CreditCard, HardDrive, KeyRound, KeySquare, Stamp, LayoutGrid, UserPlus, Inbox, Plus, Sparkles, Trash2, Users, Keyboard, Menu, Palette, PenLine, ShieldCheck, UserRound, Video, type LucideIcon, FlaskConical, Send, LifeBuoy, FolderInput } from 'lucide-react';
+import { Handshake, Ban, Bell, Building2, ChevronDown, ChevronRight, Columns3, CreditCard, HardDrive, KeyRound, KeySquare, Stamp, LayoutGrid, UserPlus, Inbox, Plus, Sparkles, Trash2, Users, Keyboard, Menu, Palette, PenLine, ShieldCheck, UserRound, Video, type LucideIcon, FlaskConical, Send, LifeBuoy, FolderInput, Search, ArrowUpDown, X } from 'lucide-react';
+import { postJson } from './mail/teamsApi';
 import { ACCENTS, type Settings } from '../settings';
 import { mailState, type MailState } from '../mailStatus';
 import { BackupEmailRow } from './BackupEmail';
@@ -668,7 +669,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                       ) : (
                         <span className="role-tag">{roleName(m.role)}</span>
                       )}
-                      {canManage && myBoxes.length > 0 && ws.accounts.length > 1 && (
+                      {canManage && myBoxes.length > 0 && (
                         <button
                           className={`icon-btn sm${accessOpen === `member:${m.userId}` ? ' on' : ''}`}
                           title={t('Manage mailboxes for {name}', { name: u.name })}
@@ -687,19 +688,74 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                     {accessOpen === `member:${m.userId}` && myBoxes.length > 0 && (
                       <div className="access-panel">
                         <small>{t('Personal mailboxes for {name}', { name: u.name })}</small>
-                        {myBoxes.map((b) => (
-                          <div key={b.id} className="access-row">
-                            <span className="acct-info">
-                              <strong>{b.email}</strong>
-                            </span>
-                            <span title={stateOf(b).hint}><Badge tone={stateOf(b).ok ? 'good' : 'warn'}>{stateOf(b).label}</Badge></span>
-                            {ws.accounts.length > 1 && (
-                              <button className="icon-btn sm" title={t('Remove mailbox')} onClick={() => onRemoveAccount(b.id)}>
-                                <Trash2 size={14} />
-                              </button>
-                            )}
-                          </div>
-                        ))}
+                        {myBoxes.map((b) => {
+                          const iAmDelegate = !!b.delegates?.some((d) => d.userId === me);
+                          const canSelfDelegate = canManage && !b.users.includes(me) && (!b.provider || b.provider === 'sprint2go');
+                          const toggleSelfDelegate = async () => {
+                            const cur = (b.delegates ?? []).map((d) => ({ userId: d.userId, send: d.send }));
+                            const next = iAmDelegate ? cur.filter((d) => d.userId !== me) : [...cur, { userId: me, send: 'as' as const }];
+                            try {
+                              if (server.on) {
+                                const res = await postJson<{ delegates: Account['delegates'] }>('/api/mail/delegates', { workspaceId: ws.id, accountId: b.id, delegates: next });
+                                onWorkspace({ accounts: ws.accounts.map((a) => (a.id === b.id ? { ...a, delegates: res.delegates?.length ? res.delegates : undefined } : a)) });
+                              } else {
+                                const localDelegates = next.map((d) => ({ ...d, by: me, at: new Date().toISOString() }));
+                                onWorkspace({ accounts: ws.accounts.map((a) => (a.id === b.id ? { ...a, delegates: localDelegates.length ? localDelegates : undefined } : a)) });
+                              }
+                              admin.toast(iAmDelegate ? t('Removed {email} from your Mail', { email: b.email }) : t('{email} added to your Mail', { email: b.email }));
+                            } catch {
+                              admin.toast(t('Couldn’t update mailbox access. Try again.'));
+                            }
+                          };
+                          return (
+                            <div key={b.id} className="access-row mailbox-mgmt-row">
+                              <span className="acct-info">
+                                <strong>{b.email}</strong>
+                                <span title={stateOf(b).hint}><Badge tone={stateOf(b).ok ? 'good' : 'warn'}>{stateOf(b).label}</Badge></span>
+                              </span>
+                              <div className="mailbox-mgmt-actions">
+                                <Select<string>
+                                  value={b.users[0] ?? m.userId}
+                                  onChange={(uid2) => {
+                                    if (!uid2 || uid2 === m.userId) return;
+                                    onAccess(b.id, [uid2], []);
+                                  }}
+                                  label={t('Mailbox owner')}
+                                  width={190}
+                                  options={wsUsers.map((x) => ({ value: x.id, label: x.id === me ? `${x.name} (${t('You')})` : x.name, hint: x.email }))}
+                                />
+                                {canSelfDelegate && (
+                                  <button
+                                    type="button"
+                                    className={`ghost-btn outline sm${iAmDelegate ? ' on' : ''}`}
+                                    title={iAmDelegate ? t('Stop opening this mailbox in your Mail') : t('Open and send from this mailbox using your admin login')}
+                                    onClick={() => void toggleSelfDelegate()}
+                                  >
+                                    <Inbox size={13} /> {iAmDelegate ? t('In your Mail') : t('Open in my Mail')}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="ghost-btn outline sm"
+                                  title={t('Convert to a shared inbox so multiple people can open it')}
+                                  onClick={() => {
+                                    onWorkspace({ accounts: ws.accounts.map((a) => (a.id === b.id ? { ...a, kind: 'shared' } : a)) });
+                                    setAccessOpen(b.id);
+                                    admin.toast(t('{email} is now a shared inbox', { email: b.email }));
+                                  }}
+                                >
+                                  <Users size={13} /> {t('Make shared')}
+                                </button>
+                                {ws.accounts.length > 1 && (
+                                  <button className="icon-btn sm" title={t('Remove mailbox')} onClick={() => onRemoveAccount(b.id)}>
+                                    <Trash2 size={14} />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                        <small className="mailbox-mgmt-hint">{t('Reassign a mailbox to move it to another member, or make it a shared inbox.')}</small>
                       </div>
                     )}
                     </SmoothHeight>
@@ -764,35 +820,17 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                           width={260}
                           options={wsUsers.map((u) => ({ value: u.id, label: u.id === me ? `${u.name} (${t('You')})` : u.name, hint: u.email }))}
                         />
-                      ) : ws.members.map((m) => {
-                        const u = users.find((x) => x.id === m.userId);
-                        if (!u) return null;
-                        const on = a.users.includes(u.id);
-                        const last = on && a.users.length === 1;
-                        return (
-                          <div key={u.id} className="access-row" title={last ? t('At least one person needs access') : ''}>
-                            <PersonCell person={u} sub={null} size={24} badges={u.id === me && <Badge tone="accent">{t('You')}</Badge>} />
-                            {on && (
-                              <Select
-                                value={(a.readOnly ?? []).includes(u.id) ? 'read' : 'send'}
-                                options={[{ value: 'send', label: t('Can read and send') }, { value: 'read', label: t('Can read') }]}
-                                onChange={(v) => onAccess(a.id, a.users, v === 'read' ? [...(a.readOnly ?? []), u.id] : (a.readOnly ?? []).filter((x) => x !== u.id))}
-                                label={t('Access for {name}', { name: u.name })}
-                                width={170}
-                              />
-                            )}
-                            <button
-                              role="switch"
-                              aria-checked={on}
-                              disabled={last}
-                              className={`switch ${on ? 'on' : ''}`}
-                              onClick={() => onAccess(a.id, on ? a.users.filter((x) => x !== u.id) : [...a.users, u.id])}
-                            >
-                              <span />
-                            </button>
-                          </div>
-                        );
-                      })}
+                      ) : (
+                        <SharedInboxAccess
+                          account={a}
+                          members={ws.members}
+                          users={users}
+                          teams={admin.teams}
+                          me={me}
+                          onAccess={onAccess}
+                          toast={admin.toast}
+                        />
+                      )}
                     </div>
                   )}
                   </SmoothHeight>
@@ -1307,5 +1345,141 @@ function DeleteAccountRow() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Scalable access manager for a shared inbox: search, filter, sort, and add an entire department at once. */
+function SharedInboxAccess({
+  account: a,
+  members,
+  users,
+  teams,
+  me,
+  onAccess,
+  toast,
+}: {
+  account: Account;
+  members: Workspace['members'];
+  users: User[];
+  teams: Team[];
+  me: string;
+  onAccess: (accountId: string, users: string[], readOnly?: string[]) => void;
+  toast: (text: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'all' | 'access'>(() => (members.length > 12 ? 'access' : 'all'));
+  const [sortBy, setSortBy] = useState<'access' | 'name'>('access');
+
+  const resolved = members
+    .map((m) => users.find((x) => x.id === m.userId))
+    .filter((u): u is User => !!u);
+
+  const q = query.trim().toLowerCase();
+  const visible = resolved
+    .filter((u) => {
+      if (q) return u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+      if (filter === 'access') return a.users.includes(u.id);
+      return true;
+    })
+    .sort((x, y) => {
+      if (sortBy === 'access') {
+        const ax = a.users.includes(x.id) ? 0 : 1;
+        const ay = a.users.includes(y.id) ? 0 : 1;
+        if (ax !== ay) return ax - ay;
+      }
+      return x.name.localeCompare(y.name);
+    });
+
+  const addTeam = (teamId: string) => {
+    const team = teams.find((x) => x.id === teamId);
+    if (!team) return;
+    const memberSet = new Set(members.map((m) => m.userId));
+    const toAdd = team.members.filter((uid) => memberSet.has(uid) && !a.users.includes(uid));
+    if (!toAdd.length) {
+      toast(t('Everyone in {team} already has access', { team: team.name }));
+      return;
+    }
+    onAccess(a.id, [...a.users, ...toAdd]);
+  };
+
+  return (
+    <>
+      <div className="access-toolbar">
+        <label className="access-search">
+          <Search size={13} />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('Search people…')}
+            aria-label={t('Search people…')}
+          />
+          {query && (
+            <button type="button" className="access-search-clear" onClick={() => setQuery('')} aria-label={t('Clear search')}>
+              <X size={12} />
+            </button>
+          )}
+        </label>
+        <div className="access-filters" role="group" aria-label={t('Filter people')}>
+          <button type="button" className={filter === 'access' && !q ? 'on' : ''} onClick={() => (setQuery(''), setFilter('access'))}>
+            {t('With access ({n})', { n: a.users.length })}
+          </button>
+          <button type="button" className={filter === 'all' || !!q ? 'on' : ''} onClick={() => setFilter('all')}>
+            {t('Everyone ({n})', { n: resolved.length })}
+          </button>
+        </div>
+        <button
+          type="button"
+          className="ghost-btn outline sm"
+          title={sortBy === 'access' ? t('Sorted by access first') : t('Sorted A to Z')}
+          onClick={() => setSortBy((s) => (s === 'access' ? 'name' : 'access'))}
+        >
+          <ArrowUpDown size={12} /> {sortBy === 'access' ? t('Access first') : t('A to Z')}
+        </button>
+        {teams.length > 0 && (
+          <Select<string>
+            value=""
+            placeholder={t('Add team')}
+            label={t('Add a team to this inbox')}
+            width={160}
+            onChange={(tid) => tid && addTeam(tid)}
+            options={teams.map((tm) => ({ value: tm.id, label: tm.name, hint: t('{n} people', { n: tm.members.length }) }))}
+          />
+        )}
+      </div>
+      <div className="access-scroll">
+        {visible.length === 0 ? (
+          <div className="access-empty">{q ? t('No people match “{q}”.', { q: query.trim() }) : t('No one has access yet.')}</div>
+        ) : (
+          visible.map((u) => {
+            const on = a.users.includes(u.id);
+            const last = on && a.users.length === 1;
+            return (
+              <div key={u.id} className="access-row" title={last ? t('At least one person needs access') : ''}>
+                <PersonCell person={u} sub={u.email} size={24} badges={u.id === me && <Badge tone="accent">{t('You')}</Badge>} />
+                {on && (
+                  <Select
+                    value={(a.readOnly ?? []).includes(u.id) ? 'read' : 'send'}
+                    options={[{ value: 'send', label: t('Can read and send') }, { value: 'read', label: t('Can read') }]}
+                    onChange={(v) => onAccess(a.id, a.users, v === 'read' ? [...(a.readOnly ?? []), u.id] : (a.readOnly ?? []).filter((x) => x !== u.id))}
+                    label={t('Access for {name}', { name: u.name })}
+                    width={170}
+                  />
+                )}
+                <button
+                  role="switch"
+                  aria-checked={on}
+                  disabled={last}
+                  className={`switch ${on ? 'on' : ''}`}
+                  onClick={() => onAccess(a.id, on ? a.users.filter((x) => x !== u.id) : [...a.users, u.id])}
+                >
+                  <span />
+                </button>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </>
   );
 }
