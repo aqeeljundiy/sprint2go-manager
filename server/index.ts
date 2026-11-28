@@ -651,6 +651,31 @@ const addCookie = (res: ServerResponse, c: string) => {
   res.setHeader('set-cookie', [...(Array.isArray(had) ? had : had ? [String(had)] : []).filter((x) => !x.startsWith(c.split('=')[0] + '=')), c]);
 };
 const setSession = (res: ServerResponse, token: string | null) => addCookie(res, `s2g=${token ?? ''}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${token ? 30 * 86400 : 0}${secureCookies() ? '; Secure' : ''}`);
+/** All signed-in sessions on this browser (up to 6 accounts, HttpOnly), so switching identities works like Google/Slack without signing out. */
+const poolTokens = (req: IncomingMessage): string[] => {
+  const cur = cookie(req, 's2g');
+  const raw = cookie(req, 's2g_pool') ?? '';
+  const list = raw ? raw.split('.').map((x) => x.trim()).filter(Boolean) : [];
+  if (cur && !list.includes(cur)) list.unshift(cur);
+  return [...new Set(list)].slice(0, 6);
+};
+const setSessionPool = (res: ServerResponse, tokens: string[]) => {
+  const clean = [...new Set(tokens.filter(Boolean))].slice(0, 6);
+  addCookie(res, `s2g_pool=${clean.join('.')}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${clean.length ? 30 * 86400 : 0}${secureCookies() ? '; Secure' : ''}`);
+};
+const validPool = (req: IncomingMessage) => {
+  const seen = new Set<string>();
+  const out: { token: string; userId: string }[] = [];
+  for (const tok of poolTokens(req)) {
+    const info = db.sessionInfo(tok);
+    if (!info || info.operator || seen.has(info.userId)) continue;
+    const u = db.getDoc('users', info.userId) as any;
+    if (!u || u.suspended || u.deletedAt) continue;
+    seen.add(info.userId);
+    out.push({ token: tok, userId: info.userId });
+  }
+  return out;
+};
 /** The browser's remembered-device tokens (server/twostep.ts), for 30 days. */
 const setDeviceCookie = (res: ServerResponse, value: string | null) => addCookie(res, `${twostep.DEVICE_COOKIE}=${value ?? ''}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${value ? twostep.DEVICE_DAYS * 86400 : 0}${secureCookies() ? '; Secure' : ''}`);
 /** Attempts per key (an address and an email) in a sliding window: sign-in and codes can't be guessed in bulk. */
@@ -1881,6 +1906,8 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       if ((db.getDoc('users', login.user_id) as any)?.suspended) return json(res, 403, { error: mark('This account is suspended. Contact support.') });
       const t = db.newSession(login.user_id);
       setSession(res, t);
+      const nextPool = [t, ...validPool(req).filter((x) => x.userId !== login.user_id).map((x) => x.token)];
+      setSessionPool(res, nextPool);
       // Two-step sign-in: the session waits for its code (15 minutes), or for setting it up when a company requires it.
       // A device this person asked to remember (a signed token in its cookie, not forgotten, under 30 days) skips the code.
       let g = twostep.gate(login.user_id, t, null, workspaces() as any);
@@ -1931,6 +1958,14 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       setSession(res, db.newSession(user.id));
       return json(res, 200, { me: user.id });
     }
+    if (p === '/api/switch-user' && req.method === 'POST') {
+      const { userId } = await body(req);
+      const target = validPool(req).find((x) => x.userId === String(userId ?? ''));
+      if (!target) return json(res, 401, { error: mark('That account is not signed in on this browser.') });
+      setSession(res, target.token);
+      setSessionPool(res, [target.token, ...validPool(req).filter((x) => x.userId !== target.userId).map((x) => x.token)]);
+      return json(res, 200, { me: target.userId });
+    }
     if (p === '/api/logout' && req.method === 'POST') {
       const t = cookie(req, 's2g');
       if (t) {
@@ -1938,8 +1973,10 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
         push.forgetSession(t); // this device stops getting their notifications
         for (const [id, c] of clients) if (c.token === t) (c.res.end(), clients.delete(id));
       }
-      setSession(res, null);
-      return json(res, 200, {});
+      const rest = validPool(req).filter((x) => x.token !== t).map((x) => x.token);
+      setSession(res, rest[0] ?? null);
+      setSessionPool(res, rest);
+      return json(res, 200, { next: rest.length > 0 });
     }
 
     // Accepting an invite: the new person sets a password and is signed in.
@@ -2082,6 +2119,10 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
     if (p === '/api/me')
       return json(res, 200, {
         me,
+        accounts: validPool(req)
+          .map((x) => db.getDoc('users', x.userId) as any)
+          .filter(Boolean)
+          .map((u: any) => ({ id: u.id, name: u.name, email: u.email, title: u.title ?? '', color: u.color ?? '#0ea5e9', photo: u.photo })),
         actingAs: session?.operator ?? undefined, // an operator looking at the app as this person
         operator: opRecord ? opRecord.role : undefined,
         suspendedIn: memberOf(me)

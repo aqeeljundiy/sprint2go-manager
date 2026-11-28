@@ -131,6 +131,8 @@ interface Props {
   usage?: { mail: number; drive: number; media: number; quota: number };
   onMenu: () => void;
   workspace: Workspace;
+  workspaces?: Workspace[];
+  onSwitchWorkspace?: (id: string) => void;
   onWorkspace: (p: Partial<Workspace>) => void;
   /** Public holidays in everyone's calendar: a country, or none. */
   onHolidays: (country: string | null) => void;
@@ -200,20 +202,69 @@ const roleName = (r: Role) => (r === 'owner' ? t('Owner') : r === 'admin' ? t('A
  * Phones: iOS Settings. Your account card first, then short groups of rows with coloured icons and the current value
  * on the right. Each section opens full screen over the list with Back. Keyboard shortcuts stay a desktop thing.
  */
-const PHONE_GROUPS: { id: string; head: () => string; rows: SettingsSection[] }[] = [
-  { id: 'you', head: () => t('You'), rows: ['notifications', 'appearance', 'myapps', 'mail', 'mailaccess', 'mailapps', 'mailstorage', 'ai-apps'] },
-  { id: 'company', head: () => '', rows: ['workspace', 'teams', 'permissions', 'clients', 'agency'] },
-  { id: 'work', head: () => t('Work'), rows: ['stages', 'apps', 'meetings', 'ai'] },
-  { id: 'email', head: () => t('Email'), rows: ['domains', 'email', 'mailgroups', 'mailrules', 'import'] },
-  { id: 'plan', head: () => t('Plan and data'), rows: ['billing', 'storage', 'security'] },
+const PHONE_PERSONAL_GROUPS: { id: string; head: () => string; rows: SettingsSection[] }[] = [
+  { id: 'prefs', head: () => t('Preferences'), rows: ['notifications', 'appearance', 'myapps', 'ai-apps'] },
+  { id: 'mymail', head: () => t('Your mail'), rows: ['mail', 'mailaccess', 'mailapps', 'mailstorage'] },
   { id: 'support', head: () => t('Support'), rows: ['help', 'developer'] },
 ];
 
-function SettingsList({ sections, company, me, values, onOpen }: { sections: typeof SECTIONS; company: string; me?: User; values: Partial<Record<SettingsSection, string>>; onOpen: (id: SettingsSection) => void }) {
+const PHONE_WORKSPACE_GROUPS: { id: string; head: () => string; rows: SettingsSection[] }[] = [
+  { id: 'company', head: () => t('Company'), rows: ['workspace', 'teams', 'permissions', 'clients', 'agency'] },
+  { id: 'email', head: () => t('Email'), rows: ['domains', 'email', 'mailgroups', 'mailrules', 'import'] },
+  { id: 'work', head: () => t('Work'), rows: ['stages', 'apps', 'meetings', 'ai'] },
+  { id: 'plan', head: () => t('Plan and data'), rows: ['billing', 'storage', 'security'] },
+];
+
+const DESKTOP_PERSONAL_GROUPS: { id: string; head: () => string; rows: SettingsSection[] }[] = [
+  { id: 'acct', head: () => t('Account'), rows: ['account', 'appearance', 'notifications', 'myapps', 'ai-apps'] },
+  { id: 'mymail', head: () => t('Your mail'), rows: ['mail', 'mailapps', 'mailaccess', 'mailstorage'] },
+  { id: 'other', head: () => t('Other'), rows: ['shortcuts', 'help', 'developer'] },
+];
+
+const DESKTOP_WORKSPACE_GROUPS: { id: string; head: () => string; rows: SettingsSection[] }[] = [
+  { id: 'company', head: () => t('Company'), rows: ['workspace', 'teams', 'permissions', 'clients', 'agency'] },
+  { id: 'email', head: () => t('Email'), rows: ['domains', 'email', 'mailgroups', 'mailrules'] },
+  { id: 'work', head: () => t('Work'), rows: ['apps', 'stages', 'meetings', 'ai'] },
+  { id: 'plan', head: () => t('Plan & data'), rows: ['billing', 'storage', 'security', 'import'] },
+];
+
+function SettingsList({
+  sections,
+  ws,
+  workspaces,
+  onSwitchWorkspace,
+  me,
+  scope,
+  onScope,
+  values,
+  onOpen,
+}: {
+  sections: typeof SECTIONS;
+  ws: Workspace;
+  workspaces?: Workspace[];
+  onSwitchWorkspace?: (id: string) => void;
+  me?: User;
+  scope: 'personal' | 'workspace';
+  onScope: (s: 'personal' | 'workspace') => void;
+  values: Partial<Record<SettingsSection, string>>;
+  onOpen: (id: SettingsSection) => void;
+}) {
   const has = new Set(sections.map((x) => x.id));
+  const company = ws.name || t('Workspace');
+  const groups = scope === 'personal' ? PHONE_PERSONAL_GROUPS : PHONE_WORKSPACE_GROUPS;
   return (
     <div className="set-list g-page">
-      {has.has('account') && me && (
+      <div className="set-list-scope">
+        <div className="segmented wide" role="tablist" aria-label={t('Settings scope')}>
+          <button type="button" role="tab" aria-selected={scope === 'personal'} className={scope === 'personal' ? 'on' : ''} onClick={() => onScope('personal')}>
+            {t('You')}
+          </button>
+          <button type="button" role="tab" aria-selected={scope === 'workspace'} className={scope === 'workspace' ? 'on' : ''} onClick={() => onScope('workspace')}>
+            {company}
+          </button>
+        </div>
+      </div>
+      {scope === 'personal' && has.has('account') && me && (
         <div className="g-group">
           <div className="g-card">
             <button type="button" className="set-account" onClick={() => onOpen('account')}>
@@ -227,11 +278,21 @@ function SettingsList({ sections, company, me, values, onOpen }: { sections: typ
           </div>
         </div>
       )}
-      {PHONE_GROUPS.map((g) => {
+      {scope === 'workspace' && workspaces && workspaces.length > 1 && onSwitchWorkspace && (
+        <Group title={t('Workspace')}>
+          <ChoiceRow<string>
+            label={t('Configuring')}
+            value={ws.id}
+            onChange={onSwitchWorkspace}
+            options={workspaces.map((w) => ({ value: w.id, label: w.name || t('Untitled'), hint: primaryDomain(w) || undefined }))}
+          />
+        </Group>
+      )}
+      {groups.map((g) => {
         const rows = g.rows.filter((id) => has.has(id)).map((id) => sections.find((x) => x.id === id)!);
         if (!rows.length) return null;
         return (
-          <Group key={g.id} title={g.id === 'company' ? company : g.head()}>
+          <Group key={g.id} title={g.head()}>
             {rows.map(({ id, name, icon }) => (
               // Plain icons, as on desktop: our look, not iOS's rainbow of coloured tiles.
               <GRow key={id} icon={icon} plainIcon label={t(name)} value={values[id]} onClick={() => onOpen(id)} />
@@ -240,7 +301,7 @@ function SettingsList({ sections, company, me, values, onOpen }: { sections: typ
         );
       })}
       {/* Settings ends with Sign out and the version, as Slack and Linear do. */}
-      {server.on && (
+      {scope === 'personal' && server.on && (
         <Group footer={`${product.name} ${t('version {v}', { v: '0.1.0' })}`}>
           <GRow label={t('Sign out')} danger onClick={() => void signOut()} />
         </Group>
@@ -259,7 +320,7 @@ function SectionScreen({ phone, open, title, onBack, children }: { phone: boolea
   ) : null;
 }
 
-export function SettingsPage({ email, settings: s, update, section, onSection, usage, onMenu, workspace: ws, onWorkspace, onHolidays, holidayCal, onAddAccount, onRemoveAccount, mailExtras, users, me, onPhoto, onProfile, onPreviewOnboarding, myApps, myRole, onInvite, onRole, onRemoveMember, onAccess, blocked, onUnblock, admin, demo, embedded, mailTeams, accountState }: Props & { embedded?: boolean }) {
+export function SettingsPage({ email, settings: s, update, section, onSection, usage, onMenu, workspace: ws, workspaces, onSwitchWorkspace, onWorkspace, onHolidays, holidayCal, onAddAccount, onRemoveAccount, mailExtras, users, me, onPhoto, onProfile, onPreviewOnboarding, myApps, myRole, onInvite, onRole, onRemoveMember, onAccess, blocked, onUnblock, admin, demo, embedded, mailTeams, accountState }: Props & { embedded?: boolean }) {
   // Phones: the list of sections, and the one open over it (Settings opened for one section starts on it).
   const onPhone = usePhone();
   const phone = onPhone && !embedded;
@@ -280,8 +341,18 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
   // Members see the company's money (plan, billing, AI costs) only when the company allows it.
   // The demo company has no money, keys, mail delivery or sign-in rules of its own: those are the real company's.
   const sections = SECTIONS.filter((x) => (canManage || perms.seeBilling || (x.id !== 'billing' && x.id !== 'ai' && x.id !== 'storage')) && (canManage || (x.id !== 'import' && x.id !== 'mailrules' && x.id !== 'domains')) && !(demo?.inDemo && DEMO_OUT.includes(x.id)));
-  // The side list starts with your own settings, as the phone list does; the company's follow under its name.
-  const navSections = [...sections].sort((x, y) => (x.group === 'Company' ? 1 : 0) - (y.group === 'Company' ? 1 : 0));
+  const meUser = users.find((u) => u.id === me);
+  const scope: 'personal' | 'workspace' = (SECTIONS.find((x) => x.id === section)?.group ?? 'You') === 'You' ? 'personal' : 'workspace';
+  const [phoneScope, setPhoneScope] = useState<'personal' | 'workspace'>(scope);
+  useEffect(() => setPhoneScope(scope), [scope]);
+  const switchScope = (next: 'personal' | 'workspace') => {
+    if (next === scope) return;
+    onSection(next === 'personal' ? 'account' : 'workspace');
+  };
+  const companyLabel = ws.name || t('Workspace');
+  const searchPages = sections.map((x) => ({ ...x, scope: x.group === 'You' ? t('You') : companyLabel }));
+  const desktopGroups = scope === 'personal' ? DESKTOP_PERSONAL_GROUPS : DESKTOP_WORKSPACE_GROUPS;
+  const hasSection = new Set(sections.map((x) => x.id));
   const [routingOpen, setRoutingOpen] = useState(false);
   // Mail routing (some mail stays with Google or Microsoft): in place on desktop, its own screen on phones.
   const routingBlock = (
@@ -335,30 +406,83 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
   return (
     <section className={`settings-pane view-enter${embedded ? ' embedded' : ''}`}>
       <header className="settings-head">
-        <button className="icon-btn menu-btn" onClick={onMenu} aria-label={t('Open menu')}>
-          <Menu size={18} />
-        </button>
-        <h1>{t('Settings')}</h1>
+        <div className="settings-head-id">
+          <button className="icon-btn menu-btn" onClick={onMenu} aria-label={t('Open menu')}>
+            <Menu size={18} />
+          </button>
+          {scope === 'personal' ? (
+            <>
+              {meUser && <Avatar person={meUser} size={28} />}
+              <div className="settings-head-text">
+                <h1>{t('Personal settings')}</h1>
+                <span className="set-scope-sub">{email}</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <WorkspaceLogo ws={ws} size={28} />
+              <div className="settings-head-text">
+                <h1>{t('{name} settings', { name: companyLabel })}</h1>
+                <span className="set-scope-sub">{primaryDomain(ws) || t('Workspace')}</span>
+              </div>
+              {workspaces && workspaces.length > 1 && onSwitchWorkspace && (
+                <Select<string>
+                  value={ws.id}
+                  onChange={onSwitchWorkspace}
+                  label={t('Switch workspace')}
+                  width={180}
+                  options={workspaces.map((w) => ({ value: w.id, label: w.name || t('Untitled'), hint: primaryDomain(w) || undefined }))}
+                />
+              )}
+            </>
+          )}
+        </div>
+        <div className="settings-head-right">
+          <div className="segmented" role="tablist" aria-label={t('Settings scope')}>
+            <button type="button" role="tab" aria-selected={scope === 'personal'} className={scope === 'personal' ? 'on' : ''} onClick={() => switchScope('personal')}>
+              {t('You')}
+            </button>
+            <button type="button" role="tab" aria-selected={scope === 'workspace'} className={scope === 'workspace' ? 'on' : ''} onClick={() => switchScope('workspace')}>
+              {companyLabel}
+            </button>
+          </div>
+        </div>
       </header>
       <div className="settings-body">
         <nav className="settings-nav">
-          <SettingsSearch pages={sections} phone={false} onOpen={(id) => onSection(id as SettingsSection)}>
-          {navSections.map(({ id, name, icon: Icon, group }, i) => (
-            <span key={id} className="settings-nav-item">
-              {(i === 0 || navSections[i - 1].group !== group) && <span className="settings-group">{group === 'Company' ? ws.name || t('Company') : t('You')}</span>}
-              <button className={section === id ? 'on' : ''} onClick={() => onSection(id)} title={t(name)}>
-                <Icon size={16} /> <span className="nav-name">{t(name)}</span>
-              </button>
-            </span>
-          ))}
+          <SettingsSearch pages={searchPages} phone={false} onOpen={(id) => onSection(id as SettingsSection)}>
+          {desktopGroups.map((g) => {
+            const rows = g.rows.filter((id) => hasSection.has(id)).map((id) => sections.find((x) => x.id === id)!);
+            if (!rows.length) return null;
+            return (
+              <span key={g.id} className="settings-nav-item">
+                <span className="settings-group">{g.head()}</span>
+                {rows.map(({ id, name, icon: Icon }) => (
+                  <button key={id} className={section === id ? 'on' : ''} onClick={() => onSection(id)} title={t(name)}>
+                    <Icon size={16} /> <span className="nav-name">{t(name)}</span>
+                  </button>
+                ))}
+              </span>
+            );
+          })}
+          <div className="settings-nav-jump">
+            <button type="button" onClick={() => switchScope(scope === 'personal' ? 'workspace' : 'personal')}>
+              {scope === 'personal' ? <Building2 size={14} /> : <UserRound size={14} />}
+              <span className="nav-name">{scope === 'personal' ? t('{name} settings', { name: companyLabel }) : t('Personal settings')}</span>
+            </button>
+          </div>
           </SettingsSearch>
         </nav>
         {phone && (
-          <SettingsSearch pages={sections} phone onOpen={(id) => (onSection(id as SettingsSection), setSectionOpen(true))}>
+          <SettingsSearch pages={searchPages} phone onOpen={(id) => (onSection(id as SettingsSection), setSectionOpen(true))}>
           <SettingsList
             sections={sections}
-            company={ws.name || t('Company')}
-            me={users.find((u) => u.id === me)}
+            ws={ws}
+            workspaces={workspaces}
+            onSwitchWorkspace={onSwitchWorkspace}
+            me={meUser}
+            scope={phoneScope}
+            onScope={setPhoneScope}
             values={{
               billing: plan.unlimited ? t('Unlimited') : plan.trialEnds && Date.parse(plan.trialEnds) > Date.now() ? t('Trial, {n} days left', { n: Math.max(1, Math.ceil((Date.parse(plan.trialEnds) - Date.now()) / 86_400_000)) }) : planName(plan),
               storage: usage ? t('{used} of {total}', { used: fmtSize(usage.mail + usage.drive), total: fmtSize(usage.quota) }) : undefined,
@@ -525,7 +649,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                 </>
               )}
 
-              <h3>{t('Email accounts')}</h3>
+              <h3>{t('Mailboxes')}</h3>
               <div className="acct-list">
                 {accountRows.map(({ item: a, leaving }) => (
                   <div key={a.id} className={`acct-block${leaving ? ' row-leaving' : ''}`}>
@@ -534,20 +658,22 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                     <span className="acct-info">
                       <strong>{a.email}</strong>
                       <small>
-                        {a.kind === 'shared' ? t('Shared inbox') : t('Personal')} · {a.users.length ? t('opened by {names}', { names: a.users.map(nameOf).join(', ') }) : t('opened by nobody')}
+                        {a.kind === 'shared'
+                          ? `${t('Shared inbox')} · ${a.users.length ? t('opened by {names}', { names: a.users.map(nameOf).join(', ') }) : t('opened by nobody')}`
+                          : `${t('Personal mailbox')} · ${a.users.length ? t('used by {names}', { names: a.users.map(nameOf).join(', ') }) : t('unassigned')}`}
                       </small>
                     </span>
                     <span title={stateOf(a).hint}><Badge tone={stateOf(a).ok ? 'good' : 'warn'}>{stateOf(a).label}</Badge></span>
-                    {canManage && a.kind === 'shared' && (
+                    {canManage && (
                       <button
                         className={`ghost-btn outline sm access-btn ${accessOpen === a.id ? 'on' : ''}`}
                         onClick={() => setAccessOpen((x) => (x === a.id ? null : a.id))}
                       >
-                        <KeyRound size={13} /> {t('Access')} <ChevronDown size={13} className="chev" />
+                        <KeyRound size={13} /> {a.kind === 'shared' ? t('Access') : t('Owner')} <ChevronDown size={13} className="chev" />
                       </button>
                     )}
                     {canManage && ws.accounts.length > 1 && (
-                      <button className="icon-btn sm" title={t('Remove account')} onClick={() => onRemoveAccount(a.id)}>
+                      <button className="icon-btn sm" title={t('Remove mailbox')} onClick={() => onRemoveAccount(a.id)}>
                         <Trash2 size={14} />
                       </button>
                     )}
@@ -555,8 +681,16 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                   <SmoothHeight>
                   {accessOpen === a.id && (
                     <div className="access-panel">
-                      <small>{t('Who can read and send from {email}', { email: a.email })}</small>
-                      {ws.members.map((m) => {
+                      <small>{a.kind === 'shared' ? t('Who can read and send from {email}', { email: a.email }) : t('Who uses {email}', { email: a.email })}</small>
+                      {a.kind === 'personal' ? (
+                        <Select<string>
+                          value={a.users[0] ?? ''}
+                          onChange={(uid2) => uid2 && onAccess(a.id, [uid2], [])}
+                          label={t('Mailbox owner')}
+                          width={260}
+                          options={wsUsers.map((u) => ({ value: u.id, label: u.id === me ? `${u.name} (${t('You')})` : u.name, hint: u.email }))}
+                        />
+                      ) : ws.members.map((m) => {
                         const u = users.find((x) => x.id === m.userId);
                         if (!u) return null;
                         const on = a.users.includes(u.id);
@@ -592,7 +726,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                 ))}
                 {canManage && (
                   <button className="acct-add" onClick={onAddAccount}>
-                    <Plus size={16} /> <span>{t('Add an email account')}</span>
+                    <Plus size={16} /> <span>{t('Add a mailbox')}</span>
                   </button>
                 )}
               </div>
@@ -759,6 +893,19 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                   </button>
                 ))}
               </div>
+              {!onPhone && (
+                <>
+                  <h3>{t('Interface scale')}</h3>
+                  <div className="segmented">
+                    {([100, 110, 125] as const).map((sc) => (
+                      <button key={sc} className={(s.scale ?? 100) === sc ? 'on' : ''} onClick={() => update({ scale: sc })}>
+                        {sc}%
+                      </button>
+                    ))}
+                  </div>
+                  <p className="set-hint">{t('Makes text and controls larger on desktop without changing your browser zoom.')}</p>
+                </>
+              )}
               <h3>{t('Email')}</h3>
               <Toggle on={s.showSnippets} onChange={(v) => update({ showSnippets: v })} label={t('Show message previews')} hint={t('A line of each email under the subject.')} />
             </>

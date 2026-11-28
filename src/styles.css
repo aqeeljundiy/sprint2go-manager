@@ -13,10 +13,18 @@ body,
 
 body {
   font-family: var(--font);
-  font-size: 14px;
+  font-size: 15px;
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
+}
+@media (min-width: 768px) {
+  html[data-scale='110'] {
+    zoom: 1.1;
+  }
+  html[data-scale='125'] {
+    zoom: 1.25;
+  }
 }
 
 button {

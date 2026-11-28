@@ -214,7 +214,7 @@ export function ClientApp(p: Props) {
   const BAR: [Mode, string, LucideIcon, number?][] = [
     ['home', t('Home'), House],
     ...(v.channels.length ? ([['chat', t('Messages'), MessagesSquare]] as [Mode, string, LucideIcon][]) : []),
-    ...(shared.length ? ([['work', tx('bar', 'Approvals'), BadgeCheck, approvals.length]] as [Mode, string, LucideIcon, number][]) : []),
+    ...(shared.length ? ([['work', t('Work'), BadgeCheck, approvals.length]] as [Mode, string, LucideIcon, number][]) : []),
     ...(v.files.length || access.uploads ? ([['files', t('Files'), HardDrive]] as [Mode, string, LucideIcon][]) : []),
     ...(access.requests ? ([['requests', tx('bar', 'Requests'), Inbox, waitingOnMe.length]] as [Mode, string, LucideIcon, number][]) : []),
   ];

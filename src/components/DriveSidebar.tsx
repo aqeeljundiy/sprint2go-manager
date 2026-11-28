@@ -6,7 +6,7 @@ import { mark, t } from '../i18n';
 /** Drive's sections. The names are English: show them with t(name). */
 /** `phone`: only in the phone's bar (Shared: what came from others, in chat, by email or from guests). */
 export const DRIVE_SECTIONS: { id: DriveSection; name: string; icon: LucideIcon; phone?: boolean }[] = [
-  { id: 'my', name: mark('My Drive'), icon: HardDrive },
+  { id: 'my', name: mark('Company Drive'), icon: HardDrive },
   { id: 'recent', name: mark('Recent'), icon: Clock },
   { id: 'media', name: mark('Photos & videos'), icon: Image },
   { id: 'email', name: mark('From email'), icon: Paperclip },

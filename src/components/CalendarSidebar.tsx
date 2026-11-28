@@ -397,6 +397,20 @@ function CalendarDrawerView(p: Props & { drawer: CalDrawer; calMenu: React.React
               )}
             </div>
           )}
+          {p.toPlan && p.toPlan.length > 0 && p.onPlan && (
+            <div className="ad-group">
+              <DrawerHeading>{t('Plan your tasks')}</DrawerHeading>
+              {p.toPlan.slice(0, 6).map((tk) => (
+                <DrawerRow
+                  key={tk.id}
+                  icon={<CalendarPlus size={16} />}
+                  label={tk.title}
+                  sub={tk.sub}
+                  onClick={() => (d.onClose(), p.onPlan!(tk.id))}
+                />
+              ))}
+            </div>
+          )}
           <DrawerRow icon={<Plus size={20} />} label={t('Add a calendar')} onClick={() => (d.onClose(), onAddCalendar())} />
           <DrawerDivider />
           <DrawerRow icon={<Settings size={20} />} label={t('Settings')} onClick={() => (d.onClose(), setSettings(true))} />

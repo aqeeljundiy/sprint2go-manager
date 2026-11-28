@@ -68,11 +68,12 @@ interface Props {
   onCreate?: () => void; // "Create an account" (the local server only)
   onForget: (id: string) => void;
   sub?: string; // the line under the title when signing in is for something (connecting an AI app)
+  startAdding?: boolean; // start directly on the email/password form (while still letting Back return to signed-in accounts)
 }
 
 /** "Choose an account", like Google's account chooser. */
-export function SignIn({ signedIn, onPick, onSignIn, onForget, realPasswords, onCreate, sub }: Props) {
-  const [adding, setAdding] = useState(signedIn.length === 0);
+export function SignIn({ signedIn, onPick, onSignIn, onForget, realPasswords, onCreate, sub, startAdding }: Props) {
+  const [adding, setAdding] = useState(startAdding || signedIn.length === 0);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);

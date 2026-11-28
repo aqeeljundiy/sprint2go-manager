@@ -2457,7 +2457,7 @@ button.chat-members:hover {
 .settings-group {
   display: block;
   margin: 12px 12px 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.05em;
   color: var(--text-3);

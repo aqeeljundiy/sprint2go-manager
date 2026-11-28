@@ -436,6 +436,12 @@ export function VaultView({
           {shown.length > 0 && usable && (
             <Group>
               <GRow icon={Upload} plainIcon label={t('Import logins')} onClick={() => setImporting(true)} />
+              {priv && items.some((it) => it.meta.keys?.[me]) && (
+                <GRow icon={Users} plainIcon label={t('Re-share all')} onClick={() => void reshareAll()} />
+              )}
+              {priv && (
+                <GRow icon={Lock} plainIcon label={t('Lock')} onClick={lock} />
+              )}
             </Group>
           )}
           {shown.length > 0 && <p className="vp-foot">{t('End-to-end encrypted. Copying a password is logged.')}</p>}

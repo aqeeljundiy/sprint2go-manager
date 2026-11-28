@@ -144,7 +144,7 @@ export function TeamsHome({ teams, users, tasks, me, canCreate, actions, onOpen,
           ...(canCreate ? [{ label: t('Delete team'), icon: Trash2, danger: true, group: 'manage', run: () => actions.remove(hit) }] : []),
         ],
   );
-  if (phone && teams.length)
+  if (phone)
     return (
       <section className="tasks-pane view-enter tdir-pane">
         <TopBar app="teams" search={false} /> {/* one search: the field in the list */}
@@ -159,7 +159,16 @@ export function TeamsHome({ teams, users, tasks, me, canCreate, actions, onOpen,
           </div>
         )}
         <div className="tracking-scroll">
-          <TeamsPhone key={part} teams={teams} users={users} tasks={tasks} me={me} actions={actions} onOpen={onOpen} people={part === 'people'} />
+          {teams.length === 0 && part !== 'people' ? (
+            <EmptyState
+              icon={<Users size={22} />}
+              title={t('No teams yet')}
+              text={t('Group people by department, like Design, Video or Finance.')}
+              action={canCreate ? <button type="button" className="primary-btn" onClick={onNew}><Plus size={16} /> {t('New team')}</button> : undefined}
+            />
+          ) : (
+            <TeamsPhone key={part} teams={teams} users={users} tasks={tasks} me={me} actions={actions} onOpen={onOpen} people={part === 'people'} />
+          )}
         </div>
       </section>
     );

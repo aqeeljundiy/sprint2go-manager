@@ -144,33 +144,37 @@ export function NewWorkspace({ userId, userName, onCreate, onClose }: { userId: 
   );
 }
 
-export function NewAccount({ workspace, userId, onAdd, onClose }: { workspace: Workspace; userId: string; onAdd: (a: Account) => void; onClose: () => void }) {
+export function NewAccount({ workspace, userId, users = [], onAdd, onClose }: { workspace: Workspace; userId: string; users?: User[]; onAdd: (a: Account) => void; onClose: () => void }) {
   // A new mailbox here goes on any of the company's domains (primary first); one at another provider is typed in full.
   const doms = usableDomains(workspace);
+  const members = users.filter((u) => workspace.members.some((m) => m.userId === u.id));
   const [typed, setTyped] = useState(primaryDomain(workspace) ? `@${primaryDomain(workspace)}` : '');
   const [local, setLocal] = useState('');
   const [domain, setDomain] = useState(doms[0] ?? '');
   const [name, setName] = useState('');
   const [kind, setKind] = useState<Account['kind']>('personal');
+  const [ownerId, setOwnerId] = useState(userId);
+  const [sharedUsers, setSharedUsers] = useState<string[]>([userId]);
   const [provider, setProvider] = useState<MailProvider>(workspace.emailSetup === 'keep' && workspace.emailProvider ? workspace.emailProvider : 'sprint2go');
   const split = provider === 'sprint2go' && doms.length > 0;
   const email = split ? `${local.trim().toLowerCase()}@${domain}` : typed;
   const setEmail = setTyped;
   const taken = workspace.accounts.some((a) => a.email === email.trim().toLowerCase());
-  const valid = isEmail(email) && !taken;
+  const assigned = kind === 'shared' ? (sharedUsers.length ? sharedUsers : [userId]) : [ownerId || userId];
+  const valid = isEmail(email) && !taken && assigned.length > 0;
 
   const add = () =>
-    valid && onAdd({ id: uid(), email: email.trim().toLowerCase(), name: name.trim() || (kind === 'shared' ? workspace.name : email.split('@')[0]), kind, connected: false, users: [userId], provider });
+    valid && onAdd({ id: uid(), email: email.trim().toLowerCase(), name: name.trim() || (kind === 'shared' ? workspace.name : email.split('@')[0]), kind, connected: false, users: assigned, provider });
 
   return (
-    <Modal title={t('Add an account to {company}', { company: workspace.name })} onClose={onClose}>
+    <Modal title={t('Add a mailbox to {company}', { company: workspace.name })} onClose={onClose}>
       <div className="modal-body">
         <SmoothHeight>
         <div className="kind-pick">
           <button className={kind === 'personal' ? 'on' : ''} onClick={() => setKind('personal')}>
             <UserRound size={18} />
-            <strong>{t('Personal')}</strong>
-            <small>{t('Your own address')}</small>
+            <strong>{t('Personal mailbox')}</strong>
+            <small>{t('For one team member')}</small>
           </button>
           <button className={kind === 'shared' ? 'on' : ''} onClick={() => setKind('shared')}>
             <Users size={18} />
@@ -178,6 +182,33 @@ export function NewAccount({ workspace, userId, onAdd, onClose }: { workspace: W
             <small>hello@, support@, sales@</small>
           </button>
         </div>
+        {members.length > 0 && kind === 'personal' && (
+          <div className="field">
+            <label>{t('Who uses this mailbox?')}</label>
+            <Select<string>
+              value={ownerId}
+              onChange={setOwnerId}
+              label={t('Who uses this mailbox?')}
+              options={members.map((u) => ({ value: u.id, label: u.id === userId ? `${u.name} (${t('You')})` : u.name, hint: u.email }))}
+            />
+            <small>{t('Only this person can read and send from this mailbox.')}</small>
+          </div>
+        )}
+        {members.length > 1 && kind === 'shared' && (
+          <div className="field">
+            <label>{t('Who can open this shared inbox?')}</label>
+            {members.map((u) => (
+              <label key={u.id} className="check-row">
+                <input
+                  type="checkbox"
+                  checked={sharedUsers.includes(u.id)}
+                  onChange={(e) => setSharedUsers((x) => (e.target.checked ? [...x, u.id] : x.length > 1 ? x.filter((i) => i !== u.id) : x))}
+                />
+                <span>{u.id === userId ? `${u.name} (${t('You')})` : u.name}</span>
+              </label>
+            ))}
+          </div>
+        )}
         <div className="field">
           <label>{t('Where does this mailbox live?')}</label>
           <div className="aw-tones wrap">
@@ -213,7 +244,7 @@ export function NewAccount({ workspace, userId, onAdd, onClose }: { workspace: W
             placeholder={t('name@business.com')}
           />
           )}
-          {taken && <small className="err">{t('That account is already added.')}</small>}
+          {taken && <small className="err">{t('That mailbox is already added.')}</small>}
         </div>
         <div className="field">
           <label>{t('Name people see')}</label>
@@ -234,7 +265,7 @@ export function NewAccount({ workspace, userId, onAdd, onClose }: { workspace: W
           {t('Cancel')}
         </button>
         <button className="primary-btn" onClick={add} disabled={!valid}>
-          {t('Add account')}
+          {t('Add mailbox')}
         </button>
       </footer>
     </Modal>
@@ -243,7 +274,7 @@ export function NewAccount({ workspace, userId, onAdd, onClose }: { workspace: W
 
 const PALETTE = ['#10b981', '#f59e0b', '#0ea5e9', '#d946ef', '#ef4444', '#14b8a6', '#8b5cf6'];
 
-/** Invite a colleague: creates their user, their mailbox, and gives them shared inboxes. */
+/** Invite a colleague: either add an existing Sprint2Go user or create a new user + optional mailbox. */
 export function InviteMember({
   workspace,
   users,
@@ -256,6 +287,9 @@ export function InviteMember({
   onClose: () => void;
 }) {
   const doms = usableDomains(workspace); // primary first: the address starts there
+  const availableExisting = users.filter((u) => !u.deletedAt && !u.clientOf && !workspace.members.some((m) => m.userId === u.id));
+  const [inviteKind, setInviteKind] = useState<'new' | 'existing'>(availableExisting.length ? 'new' : 'new');
+  const [existingId, setExistingId] = useState<string>(availableExisting[0]?.id ?? '');
   const [domain, setDomain] = useState(doms[0] ?? '');
   const [name, setName] = useState('');
   const [local, setLocal] = useState('');
@@ -263,12 +297,21 @@ export function InviteMember({
   const [mailbox, setMailbox] = useState(true);
   const shared = workspace.accounts.filter((a) => a.kind === 'shared');
   const [access, setAccess] = useState<string[]>(shared.map((a) => a.id));
+  const existingUser = availableExisting.find((u) => u.id === existingId);
   const email = `${local.trim().toLowerCase()}@${domain}`;
-  const exists = users.some((u) => u.email === email) || workspace.accounts.some((a) => a.email === email);
-  const valid = name.trim() && /^[a-z0-9._+-]+$/i.test(local.trim()) && domain && !exists;
+  const exists = users.some((u) => u.email.toLowerCase() === email) || workspace.accounts.some((a) => a.email.toLowerCase() === email);
+  const boxTaken = workspace.accounts.some((a) => a.email.toLowerCase() === email);
+  const validNew = Boolean(name.trim() && /^[a-z0-9._+-]+$/i.test(local.trim()) && domain && !exists);
+  const validExisting = Boolean(existingUser && (!mailbox || (/^[a-z0-9._+-]+$/i.test(local.trim()) && domain && !boxTaken)));
+  const valid = inviteKind === 'existing' ? validExisting : validNew;
 
   const invite = () => {
     if (!valid) return;
+    if (inviteKind === 'existing' && existingUser) {
+      const box: Account | null = mailbox && local.trim() && domain ? { id: uid(), email, name: existingUser.name, kind: 'personal', connected: false, users: [existingUser.id] } : null;
+      onInvite(existingUser, role, box, access);
+      return;
+    }
     const user: User = { id: uid(), name: name.trim(), email, title: '', color: PALETTE[users.length % PALETTE.length] };
     const box: Account | null = mailbox ? { id: uid(), email, name: name.trim(), kind: 'personal', connected: false, users: [user.id] } : null;
     onInvite(user, role, box, access);
@@ -278,30 +321,87 @@ export function InviteMember({
     <Modal title={t('Invite someone to {company}', { company: workspace.name })} onClose={onClose}>
       <div className="modal-body">
         <SmoothHeight>
-        <div className="field">
-          <label>{t('Full name')}</label>
-          <input
-            autoFocus
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (!local || local === name.split(' ')[0].toLowerCase()) setLocal(e.target.value.split(' ')[0].toLowerCase());
-            }}
-            placeholder={t('e.g. Isabel Hayes')}
-          />
-        </div>
-        <div className="field">
-          <label>{t('Their email address')}</label>
-          <div className="email-split">
-            <input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="isabel" onKeyDown={(e) => e.key === 'Enter' && invite()} />
-            {doms.length > 1 ? <Select<string> value={domain} onChange={setDomain} label={t('Domain')} title={t('Domain')} className="sel-flat" width={220} options={doms.map((d) => ({ value: d, label: `@${d}` }))} /> : <span>@{domain || t('add a domain in settings')}</span>}
+        {availableExisting.length > 0 && (
+          <div className="segmented wide" role="tablist" style={{ marginBottom: 14 }}>
+            <button type="button" role="tab" aria-selected={inviteKind === 'new'} className={inviteKind === 'new' ? 'on' : ''} onClick={() => setInviteKind('new')}>
+              {t('New person')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inviteKind === 'existing'}
+              className={inviteKind === 'existing' ? 'on' : ''}
+              onClick={() => {
+                setInviteKind('existing');
+                setMailbox(false);
+                if (existingUser) setLocal(existingUser.name.split(' ')[0].toLowerCase());
+              }}
+            >
+              {t('Existing login')}
+            </button>
           </div>
-          {exists && <small className="err">{t('Someone already uses that address.')}</small>}
-        </div>
-        <label className="check-row">
-          <input type="checkbox" checked={mailbox} onChange={(e) => setMailbox(e.target.checked)} />
-          {t('Create a {product} mailbox for them', { product: product.name })}
-        </label>
+        )}
+        {inviteKind === 'existing' && availableExisting.length > 0 ? (
+          <>
+            <div className="field">
+              <label>{t('Choose an existing user')}</label>
+              <Select<string>
+                value={existingId}
+                onChange={(id) => {
+                  setExistingId(id);
+                  const u = availableExisting.find((x) => x.id === id);
+                  if (u) setLocal(u.name.split(' ')[0].toLowerCase());
+                }}
+                label={t('Choose an existing user')}
+                options={availableExisting.map((u) => ({ value: u.id, label: u.name, hint: u.email }))}
+              />
+              <small>{t('They keep their current sign-in email and get access to this workspace too.')}</small>
+            </div>
+            {domain && (
+              <label className="check-row">
+                <input type="checkbox" checked={mailbox} onChange={(e) => setMailbox(e.target.checked)} />
+                {t('Also create a mailbox for them on @{domain}', { domain })}
+              </label>
+            )}
+            {mailbox && domain && (
+              <div className="field">
+                <label>{t('Their mailbox address')}</label>
+                <div className="email-split">
+                  <input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="isabel" onKeyDown={(e) => e.key === 'Enter' && invite()} />
+                  {doms.length > 1 ? <Select<string> value={domain} onChange={setDomain} label={t('Domain')} title={t('Domain')} className="sel-flat" width={220} options={doms.map((d) => ({ value: d, label: `@${d}` }))} /> : <span>@{domain}</span>}
+                </div>
+                {boxTaken && <small className="err">{t('That mailbox is already added.')}</small>}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="field">
+              <label>{t('Full name')}</label>
+              <input
+                autoFocus
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (!local || local === name.split(' ')[0].toLowerCase()) setLocal(e.target.value.split(' ')[0].toLowerCase());
+                }}
+                placeholder={t('e.g. Isabel Hayes')}
+              />
+            </div>
+            <div className="field">
+              <label>{t('Their sign-in email')}</label>
+              <div className="email-split">
+                <input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="isabel" onKeyDown={(e) => e.key === 'Enter' && invite()} />
+                {doms.length > 1 ? <Select<string> value={domain} onChange={setDomain} label={t('Domain')} title={t('Domain')} className="sel-flat" width={220} options={doms.map((d) => ({ value: d, label: `@${d}` }))} /> : <span>@{domain || t('add a domain in settings')}</span>}
+              </div>
+              {exists && <small className="err">{t('Someone already uses that address.')}</small>}
+            </div>
+            <label className="check-row">
+              <input type="checkbox" checked={mailbox} onChange={(e) => setMailbox(e.target.checked)} />
+              {t('Create a {product} mailbox for them', { product: product.name })}
+            </label>
+          </>
+        )}
         {mailbox && workspace.emailSetup === 'mix' && (
           <small className="muted">
             {t('Mail for {address} comes through {provider}.', { address: local.trim() ? email : t('their address'), provider: providerLabel(workspace.emailProvider ?? 'google') })} {notAtProvider(workspace.emailProvider ?? 'google')}

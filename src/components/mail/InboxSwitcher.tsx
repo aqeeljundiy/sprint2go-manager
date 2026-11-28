@@ -26,6 +26,9 @@ export function InboxSwitcher(p: {
   const phone = usePhone();
   const more = useRef<HTMLButtonElement>(null);
   const boxes = p.accounts.filter((a) => !a.temp);
+  const personal = boxes.filter((a) => a.kind !== 'shared' && !p.delegated?.has(a.id));
+  const shared = boxes.filter((a) => a.kind === 'shared');
+  const delegatedBoxes = boxes.filter((a) => a.kind !== 'shared' && p.delegated?.has(a.id));
   const temps = p.accounts.filter((a) => a.temp);
   const iconOf = (a: Account): LucideIcon => (a.temp ? Timer : a.kind === 'shared' ? Users : p.delegated?.has(a.id) ? UserRoundCheck : Inbox);
   const subOf = (a: Account) => {
@@ -34,13 +37,16 @@ export function InboxSwitcher(p: {
     return [a.temp ? lifeLeft(a) : p.delegated?.has(a.id) ? t('Delegated to you') : a.kind === 'shared' ? t('Shared inbox') : null, bad, n ? tn(n, '{n} unread', '{n} unread') : null].filter(Boolean).join(' · ');
   };
   const many = boxes.length > 1 || temps.length > 0;
+  const groups = [personal.length > 0, shared.length > 0, delegatedBoxes.length > 0, temps.length > 0].filter(Boolean).length;
   const menu = useActionMenu(
     () => [
       ...(many ? [{ label: t('All inboxes'), icon: Layers, hint: p.unread.all ? tn(p.unread.all, '{n} unread', '{n} unread') : undefined, checked: p.active === 'all', run: () => p.onPick('all') }] : []),
-      ...boxes.map((a) => ({ label: a.email, icon: iconOf(a), hint: subOf(a) || undefined, checked: p.active === a.id, group: 'boxes', heading: temps.length ? t('Mailboxes') : undefined, run: () => p.onPick(a.id) })),
+      ...personal.map((a) => ({ label: a.email, icon: iconOf(a), hint: subOf(a) || undefined, checked: p.active === a.id, group: 'personal', heading: groups > 1 ? t('Your mailboxes') : undefined, run: () => p.onPick(a.id) })),
+      ...shared.map((a) => ({ label: a.email, icon: iconOf(a), hint: subOf(a) || undefined, checked: p.active === a.id, group: 'shared', heading: t('Shared inboxes'), run: () => p.onPick(a.id) })),
+      ...delegatedBoxes.map((a) => ({ label: a.email, icon: iconOf(a), hint: subOf(a) || undefined, checked: p.active === a.id, group: 'delegated', heading: t('Delegated to you'), run: () => p.onPick(a.id) })),
       ...temps.map((a) => ({ label: a.email, icon: Timer, hint: subOf(a) || undefined, checked: p.active === a.id, group: 'temp', heading: t('Temporary addresses'), run: () => p.onPick(a.id) })),
       ...(p.onNewTemp ? [{ label: t('New temporary address'), icon: Plus, hint: t('Made in seconds, deleted by itself'), group: 'add', run: p.onNewTemp }] : []),
-      ...(p.onAddAccount ? [{ label: t('Add an email address'), icon: Plus, group: 'add', run: p.onAddAccount }] : []),
+      ...(p.onAddAccount ? [{ label: t('Add a mailbox'), icon: Plus, group: 'add', run: p.onAddAccount }] : []),
     ],
     // A menu by the button on computers; a sheet from the bottom on phones.
     { menu: !phone, className: 'inbox-switch-menu', title: many ? t('Inboxes') : t('Add an address'), width: 320 /* a whole address fits */ },

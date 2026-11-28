@@ -237,9 +237,12 @@ export function TasksView(p: Props) {
   const [waTo, setWaTo] = useState<ClientPerson | null>(null); // a WhatsApp message being written to this guest
   const [inviteEmail, setInviteEmail] = useState('');
 
-  // A team or project that's gone (deleted, or this device remembered one from another company): back to My tasks.
+  // A team, project or person that's gone (deleted, or this device remembered one from another company): back to My tasks.
   const scopeRef = p.scope as { kind: string; id?: string };
-  const gone = (scopeRef.kind === 'team' && !p.teams.some((t) => t.id === scopeRef.id)) || (scopeRef.kind === 'project' && !p.clients.some((c) => c.id === scopeRef.id));
+  const gone =
+    (scopeRef.kind === 'team' && !p.teams.some((t) => t.id === scopeRef.id)) ||
+    ((scopeRef.kind === 'project' || scopeRef.kind === 'client') && !p.clients.some((c) => c.id === scopeRef.id)) ||
+    (scopeRef.kind === 'person' && !p.users.some((u) => u.id === scopeRef.id));
   const scope: TaskScope = gone ? { kind: 'mine' } : p.scope;
   const client = scope.kind === 'client' ? p.clients.find((c) => c.id === scope.id) : undefined;
   const project = scope.kind === 'project' ? p.clients.find((c) => c.id === scope.id) : undefined;
@@ -272,7 +275,7 @@ export function TasksView(p: Props) {
       case 'myclients':
         return work.filter((t) => t.clientId && p.myClientIds.includes(t.clientId));
       case 'delegated':
-        return work.filter((t) => t.createdBy === p.me && t.userId !== p.me);
+        return work.filter((t) => t.createdBy === p.me && !doers(t).includes(p.me));
       case 'client':
         return work.filter((t) => t.clientId === scope.id && (!scope.teamId || t.teamId === scope.teamId));
       case 'team':
@@ -503,7 +506,7 @@ export function TasksView(p: Props) {
     ? team.members
         .map((id) => {
           const u = person(id);
-          const mine = open.filter((t) => t.userId === id);
+          const mine = open.filter((t) => doers(t).includes(id));
           return u ? { u, open: mine.length, late: mine.filter(late).length, week: mine.filter((t) => t.due && t.due <= dayStr(new Date(Date.now() + 7 * 86_400_000))).length } : null;
         })
         .filter(Boolean) as { u: User; open: number; late: number; week: number }[]

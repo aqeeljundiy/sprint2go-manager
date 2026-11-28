@@ -3,7 +3,7 @@ import type { User, Workspace } from './types';
 import { SIGNED_IN_DEFAULT, USERS, WORKSPACES } from './data/workspaces';
 import { usePersisted, usePrefsSync, useSettings } from './settings';
 import { applyRemote, useStored } from './store';
-import { connect, loadMailInfo, probe, reloadAll, server, setDemo, signIn, signOut, type Session } from './sync';
+import { connect, loadMailInfo, probe, reloadAll, server, setDemo, signIn, signOut, switchUser, type Session } from './sync';
 import { trying, startOver, endTryOut } from './tryOut';
 import { SAMPLE_COMPANY } from './sandbox';
 import { DemoBar, ResetDemoDialog, openDemoCompany, useDemoState } from './components/DemoCompany';
@@ -34,6 +34,7 @@ import { useAppLanguage } from './i18n/useLang';
 export default function Root() {
   const [mode, setMode] = useState<'probing' | 'demo' | 'signed-out' | 'two-step' | 'ready'>('probing');
   const [session, setSession] = useState<Session | null>(null);
+  const [addingAccount, setAddingAccount] = useState(false);
   const invite = new URLSearchParams(location.search).get('invite');
   const [signingUp, setSigningUp] = useState(() => location.pathname === '/signup');
   const admin = location.pathname.startsWith('/admin'); // the operator backend: its own screens, its own API
@@ -104,10 +105,29 @@ export default function Root() {
   if (mode === 'ready' && session?.suspended) return <Suspended reason={session.suspended.reason} />;
   if (admin && !trying && (mode === 'ready' || mode === 'demo')) return <AdminApp />;
   if (connecting && mode === 'ready' && session && !session.suspended) return <ConnectApp actingAs={session.actingAs} />;
+  if (mode === 'ready' && session && addingAccount)
+    return (
+      <SignIn
+        sub={t('Sign in with another email on this browser. Your current login stays signed in so you can switch back any time.')}
+        startAdding
+        users={session.accounts ?? []}
+        signedIn={session.accounts ?? []}
+        realPasswords
+        onPick={(id) => (id === session.me ? setAddingAccount(false) : void switchUser(id))}
+        onForget={() => {}}
+        onSignIn={async (email, password) => {
+          const r = await signIn(email, password);
+          if ('error' in r) return r.error;
+          if (r.twoStep) return (setAddingAccount(false), setSession({ me: r.me, twoStep: r.twoStep, email, companies: r.companies }), setMode('two-step'), null);
+          location.reload();
+          return null;
+        }}
+      />
+    );
   if (mode === 'ready' && session)
     return (
       <>
-        <ServerRoot me={session.me} />
+        <ServerRoot me={session.me} accounts={session.accounts} onAddAccount={() => setAddingAccount(true)} />
         <InstallPrompt />
         {session.actingAs && <ActingBanner operator={session.actingAs} />}
         {session.maintenance && (
@@ -145,27 +165,28 @@ function Suspended({ reason }: { reason: string }) {
   );
 }
 
-/** Signed in to the local server: one person per browser, everything saved in the database. */
-function ServerRoot({ me }: { me: string }) {
+/** Signed in to the local server: supports multiple signed-in accounts per browser, everything saved in the database. */
+function ServerRoot({ me, accounts, onAddAccount }: { me: string; accounts?: User[]; onAddAccount: () => void }) {
   const [users, setUsers] = useStored('users');
   const [workspaces, setWorkspaces] = useStored('workspaces');
   const user = users.find((u) => u.id === me);
   // Only a client somewhere (no workspace of their own): straight to their portal.
   if (user && !workspaces.some((w) => w.members.some((m) => m.userId === me))) return <ClientRoot me={user} />;
   if (!user) return <NoWorkspace email="" onBack={() => void signOut()} />;
+  const signedInList = accounts?.length ? accounts : [user];
   return (
     <>
     <PausedBanner workspaces={workspaces} me={me} />
     <App
       key={user.id}
       user={user}
-      signedInUsers={[user]}
+      signedInUsers={signedInList}
       allUsers={users}
       workspaces={workspaces}
       setWorkspaces={setWorkspaces}
       onWorkspace={setAIWorkspace}
-      onSwitchUser={() => {}}
-      onAddUser={() => void signOut()}
+      onSwitchUser={(id) => void switchUser(id)}
+      onAddUser={onAddAccount}
       onSignOut={() => void signOut()}
       onInvite={async (u) => {
         setUsers((list) => (list.some((x) => x.id === u.id) ? list : [...list, u]));

@@ -22,9 +22,13 @@ interface Props {
   addLabel?: string;
   /** Their own demo company when it isn't open yet (not made, or hidden): opening it makes it or shows it again. */
   demo?: { busy?: boolean; onOpen: () => void } | null;
+  /** The signed-in login email that owns access to these workspaces. */
+  loginEmail?: string;
+  /** Jump to switch/add another login email (for workspaces under a different email). */
+  onSwitchLogin?: () => void;
 }
 
-export function WorkspaceSwitcher({ workspaces, current, unread, onSwitch, onAdd, onSettings, portals = [], currentPortal, onPortal, onHome, addLabel = t('Add a workspace'), demo }: Props) {
+export function WorkspaceSwitcher({ workspaces, current, unread, onSwitch, onAdd, onSettings, portals = [], currentPortal, onPortal, onHome, addLabel = t('Add a workspace'), demo, loginEmail, onSwitchLogin }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -61,7 +65,11 @@ export function WorkspaceSwitcher({ workspaces, current, unread, onSwitch, onAdd
 
       {open && (
         <div className="ws-menu" role="menu">
-          {workspaces.length > 0 && <div className="ws-menu-title">{t('Workspaces')}</div>}
+          {workspaces.length > 0 && (
+            <div className="ws-menu-title">
+              {loginEmail ? t('Workspaces for {email}', { email: loginEmail }) : t('Workspaces')}
+            </div>
+          )}
           {workspaces.map((w, i) => (
             <button key={w.id} className={`ws-item ${w.id === current.id && !currentPortal ? 'on' : ''}`} onClick={() => pick(() => onSwitch(w.id))}>
               <WorkspaceLogo ws={w} size={32} />
@@ -77,7 +85,7 @@ export function WorkspaceSwitcher({ workspaces, current, unread, onSwitch, onAdd
                 <small>
                   {isSandbox(w)
                     ? t('Your own copy to try things in')
-                    : `${tn(w.accounts.filter((a) => !a.temp).length, '{n} account', '{n} accounts')} · ${primaryDomain(w) || t('no domain')}`}
+                    : `${tn(w.accounts.filter((a) => !a.temp).length, '{n} mailbox', '{n} mailboxes')} · ${primaryDomain(w) || t('no domain')}`}
                 </small>
               </span>
               {unread[w.id] ? <span className="ws-unread">{unread[w.id]}</span> : null}
@@ -131,6 +139,14 @@ export function WorkspaceSwitcher({ workspaces, current, unread, onSwitch, onAdd
             <button className="am-item" onClick={() => pick(onSettings)}>
               <Settings2 size={16} /> {t('Workspace settings')}
             </button>
+          )}
+          {onSwitchLogin && (
+            <>
+              <div className="am-sep" />
+              <button className="am-item" onClick={() => pick(onSwitchLogin)}>
+                <ChevronsUpDown size={16} /> {t('Use a different login email')}
+              </button>
+            </>
           )}
         </div>
       )}

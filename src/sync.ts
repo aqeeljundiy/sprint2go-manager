@@ -36,6 +36,7 @@ const remember = (k: CollectionKey, docs: Doc[]) => (synced[k] = new Map(docs.ma
 /** Is there a local server, and is someone signed in? */
 export interface Session {
   me: string;
+  accounts?: { id: string; name: string; email: string; title: string; color: string; photo?: string }[]; // all accounts signed in on this browser
   actingAs?: string; // an operator is looking at the app as this person
   operator?: boolean; // this person may open the operator backend
   suspended?: { at: string; by: string; reason: string }; // this account can't do anything
@@ -79,6 +80,13 @@ const forgetPushDevice = () =>
     new Promise((r) => setTimeout(r, 1500)),
   ]).catch(() => {});
 export const signOut = () => forgetPushDevice().then(clearOffline).then(() => fetch('/api/logout', { method: 'POST' })).then(() => location.reload());
+export async function switchUser(userId: string): Promise<boolean> {
+  const r = await fetch('/api/switch-user', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ userId }) });
+  if (!r.ok) return false;
+  await clearOffline().catch(() => {});
+  location.reload();
+  return true;
+}
 export async function changePassword(current: string, next: string): Promise<string | null> {
   const r = await fetch('/api/password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ current, next }) });
   return r.ok ? null : ((await r.json().catch(() => null))?.error ?? 'Could not change the password.');
