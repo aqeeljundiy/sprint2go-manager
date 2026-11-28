@@ -636,9 +636,23 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                   const u = users.find((x) => x.id === m.userId);
                   if (!u) return null;
                   const owners = ws.members.filter((x) => x.role === 'owner').length;
+                  const myBoxes = ws.accounts.filter((a) => !a.temp && a.kind === 'personal' && a.users.includes(m.userId));
+                  const boxList = myBoxes.map((b) => b.email);
+                  const loginDiff = boxList.length > 0 && !boxList.some((e) => e.toLowerCase() === u.email.toLowerCase());
+                  const sub = boxList.length
+                    ? `${boxList.join(', ')}${loginDiff ? ` · ${t('login: {email}', { email: u.email })}` : ''}`
+                    : u.email;
+                  const badBox = myBoxes.find((b) => !stateOf(b).ok);
+                  const boxState = myBoxes.length ? stateOf(badBox ?? myBoxes[0]) : null;
                   return (
-                    <div key={m.userId} className={`acct-row${leaving ? ' row-leaving' : ''}`}>
-                      <PersonCell person={u} badges={m.userId === me && <Badge tone="accent">{t('You')}</Badge>} />
+                    <div key={m.userId} className={`acct-block${leaving ? ' row-leaving' : ''}`}>
+                    <div className="acct-row">
+                      <PersonCell person={u} sub={sub} badges={m.userId === me && <Badge tone="accent">{t('You')}</Badge>} />
+                      {boxState && (
+                        <span title={boxState.hint}>
+                          <Badge tone={boxState.ok ? 'good' : 'warn'}>{boxState.label}</Badge>
+                        </span>
+                      )}
                       {canManage && m.userId !== me && !(m.role === 'owner' && owners === 1) ? (
                         <Select<Role>
                           value={m.role}
@@ -654,11 +668,41 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                       ) : (
                         <span className="role-tag">{roleName(m.role)}</span>
                       )}
+                      {canManage && myBoxes.length > 0 && ws.accounts.length > 1 && (
+                        <button
+                          className={`icon-btn sm${accessOpen === `member:${m.userId}` ? ' on' : ''}`}
+                          title={t('Manage mailboxes for {name}', { name: u.name })}
+                          onClick={() => setAccessOpen((x) => (x === `member:${m.userId}` ? null : `member:${m.userId}`))}
+                        >
+                          <Inbox size={14} />
+                        </button>
+                      )}
                       {canManage && m.userId !== me && m.role !== 'owner' && (
                         <button className="icon-btn sm" title={t('Remove from workspace')} onClick={() => onRemoveMember(m.userId)}>
                           <Trash2 size={14} />
                         </button>
                       )}
+                    </div>
+                    <SmoothHeight>
+                    {accessOpen === `member:${m.userId}` && myBoxes.length > 0 && (
+                      <div className="access-panel">
+                        <small>{t('Personal mailboxes for {name}', { name: u.name })}</small>
+                        {myBoxes.map((b) => (
+                          <div key={b.id} className="access-row">
+                            <span className="acct-info">
+                              <strong>{b.email}</strong>
+                            </span>
+                            <span title={stateOf(b).hint}><Badge tone={stateOf(b).ok ? 'good' : 'warn'}>{stateOf(b).label}</Badge></span>
+                            {ws.accounts.length > 1 && (
+                              <button className="icon-btn sm" title={t('Remove mailbox')} onClick={() => onRemoveAccount(b.id)}>
+                                <Trash2 size={14} />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    </SmoothHeight>
                     </div>
                   );
                 })}
@@ -677,9 +721,11 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                 </>
               )}
 
-              <h3>{t('Mailboxes')}</h3>
+              <h3>{t('Shared inboxes')}</h3>
               <div className="acct-list">
-                {accountRows.map(({ item: a, leaving }) => (
+                {accountRows
+                  .filter(({ item: a }) => a.kind === 'shared' || !a.users.some((uid2) => ws.members.some((m) => m.userId === uid2)))
+                  .map(({ item: a, leaving }) => (
                   <div key={a.id} className={`acct-block${leaving ? ' row-leaving' : ''}`}>
                   <div className="acct-row">
                     <span className="acct-icon">{a.kind === 'shared' ? <Users size={16} /> : <Inbox size={16} />}</span>
@@ -687,8 +733,8 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                       <strong>{a.email}</strong>
                       <small>
                         {a.kind === 'shared'
-                          ? `${t('Shared inbox')} · ${a.users.length ? t('opened by {names}', { names: a.users.map(nameOf).join(', ') }) : t('opened by nobody')}`
-                          : `${t('Personal mailbox')} · ${a.users.length ? t('used by {names}', { names: a.users.map(nameOf).join(', ') }) : t('unassigned')}`}
+                          ? (a.users.length ? t('Opened by {names}', { names: a.users.map(nameOf).join(', ') }) : t('Opened by nobody'))
+                          : t('Unassigned mailbox')}
                       </small>
                     </span>
                     <span title={stateOf(a).hint}><Badge tone={stateOf(a).ok ? 'good' : 'warn'}>{stateOf(a).label}</Badge></span>
@@ -697,7 +743,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                         className={`ghost-btn outline sm access-btn ${accessOpen === a.id ? 'on' : ''}`}
                         onClick={() => setAccessOpen((x) => (x === a.id ? null : a.id))}
                       >
-                        <KeyRound size={13} /> {a.kind === 'shared' ? t('Access') : t('Owner')} <ChevronDown size={13} className="chev" />
+                        <KeyRound size={13} /> {a.kind === 'shared' ? t('Access') : t('Assign')} <ChevronDown size={13} className="chev" />
                       </button>
                     )}
                     {canManage && ws.accounts.length > 1 && (
@@ -709,7 +755,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                   <SmoothHeight>
                   {accessOpen === a.id && (
                     <div className="access-panel">
-                      <small>{a.kind === 'shared' ? t('Who can read and send from {email}', { email: a.email }) : t('Who uses {email}', { email: a.email })}</small>
+                      <small>{a.kind === 'shared' ? t('Who can read and send from {email}', { email: a.email }) : t('Assign {email} to a member', { email: a.email })}</small>
                       {a.kind === 'personal' ? (
                         <Select<string>
                           value={a.users[0] ?? ''}
@@ -754,7 +800,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                 ))}
                 {canManage && (
                   <button className="acct-add" onClick={onAddAccount}>
-                    <Plus size={16} /> <span>{t('Add a mailbox')}</span>
+                    <Plus size={16} /> <span>{t('Add a shared inbox or mailbox')}</span>
                   </button>
                 )}
               </div>
