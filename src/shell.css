@@ -32,7 +32,7 @@ body.resizing-x * {
 
 .app {
   display: flex;
-  height: 100dvh;
+  height: 100%;
   padding: 8px;
   gap: 8px;
 }

@@ -524,7 +524,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
             <>
               <h2>{t('Workspace')}</h2>
               <p className="set-intro">
-                {demo?.inDemo ? t('This is your demo company: change anything here, nothing leaves it. Billing, AI keys, mail delivery and security are set in your real company.') : t('Each business gets its own brand, email accounts, calendar and drive.')}
+                {demo?.inDemo ? t('This is your demo company: change anything here, nothing leaves it. Billing, AI keys, mail delivery and security are set in your real company.') : t('Each business gets its own brand, mailboxes, calendar and drive.')}
               </p>
               {onPhone ? (
                 <div className="set-rows">
