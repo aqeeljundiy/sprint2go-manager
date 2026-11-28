@@ -5,6 +5,8 @@ import type { Lang } from './i18n';
 
 export type ThemePref = 'light' | 'dark' | 'system';
 export type Density = 'comfortable' | 'compact';
+export type UiScale = 100 | 115 | 125 | 130;
+export const DEFAULT_SCALE: UiScale = 125;
 
 export interface Settings {
   name: string;
@@ -20,6 +22,7 @@ export interface Settings {
   theme: ThemePref;
   accent: string;
   density: Density;
+  scale?: UiScale; // desktop UI zoom: 100, 110 or 125
   undoSend: number; // seconds
   // What alerts this person's phones and computers when they're away (the server reads these: server/notifyPush.ts).
   notifyMessages: boolean; // direct messages, mentions, replies
@@ -163,8 +166,9 @@ export function useSettings(user: { id: string; name: string; title: string; col
     apply();
     mq.addEventListener('change', apply);
     root.dataset.density = settings.density;
+    root.dataset.scale = String(settings.scale ?? DEFAULT_SCALE);
     return () => mq.removeEventListener('change', apply);
-  }, [settings.theme, settings.density]);
+  }, [settings.theme, settings.density, settings.scale]);
 
   const update = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
   return [settings, update] as const;

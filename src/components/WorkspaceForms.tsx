@@ -15,34 +15,41 @@ import { t, tn } from '../i18n';
 
 const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 
-/** Logo picker + brand colour, shared by "new workspace" and settings. */
+const WORKSPACE_EMOJIS = ['🚀', '⚡', '🌿', '🎨', '💼', '🏢', '🔥', '✨', '🎯', '📦', '🧠', '🌍'];
+
+/** Logo picker + emoji icon + brand colour, shared by "new workspace" and settings. */
 export function BrandFields({
   value,
   onChange,
 }: {
-  value: Pick<Workspace, 'name' | 'logo' | 'color'>;
+  value: Pick<Workspace, 'name' | 'logo' | 'emoji' | 'color'>;
   onChange: (p: Partial<Workspace>) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="brand-fields">
       <div className="logo-pick">
-        <button className="logo-drop" onClick={() => input.current?.click()} title={t('Upload logo')}>
+        <button type="button" className="logo-drop" onClick={() => input.current?.click()} title={t('Upload logo')}>
           <WorkspaceLogo ws={value} size={64} />
           <span className="logo-over">
             <ImagePlus size={18} />
           </span>
         </button>
         <div>
-          <strong>{t('Logo')}</strong>
-          <small>{t('PNG, JPG or SVG · square works best')}</small>
+          <strong>{t('Logo or emoji')}</strong>
+          <small>{t('Upload an image, or pick an emoji below')}</small>
           <div className="logo-actions">
-            <button className="ghost-btn outline sm" onClick={() => input.current?.click()}>
+            <button type="button" className="ghost-btn outline sm" onClick={() => input.current?.click()}>
               {t('Upload')}
             </button>
             {value.logo && (
-              <button className="ghost-btn sm" onClick={() => onChange({ logo: undefined })}>
+              <button type="button" className="ghost-btn sm" onClick={() => onChange({ logo: undefined })}>
                 {t('Remove')}
+              </button>
+            )}
+            {!value.logo && value.emoji && (
+              <button type="button" className="ghost-btn sm" onClick={() => onChange({ emoji: undefined })}>
+                {t('Use initials')}
               </button>
             )}
           </div>
@@ -54,10 +61,37 @@ export function BrandFields({
           hidden
           onChange={async (e) => {
             const f = e.target.files?.[0];
-            if (f) onChange({ logo: await readLogo(f) });
+            if (f) onChange({ logo: await readLogo(f), emoji: undefined });
             e.target.value = '';
           }}
         />
+      </div>
+      <div className="field">
+        <label>{t('Workspace emoji')}</label>
+        <div className="ws-emoji-row">
+          {WORKSPACE_EMOJIS.map((em) => (
+            <button
+              key={em}
+              type="button"
+              className={`ws-emoji-btn${!value.logo && value.emoji === em ? ' on' : ''}`}
+              onClick={() => onChange({ emoji: value.emoji === em && !value.logo ? undefined : em, logo: undefined })}
+              aria-label={em}
+            >
+              {em}
+            </button>
+          ))}
+          <input
+            className="ws-emoji-input"
+            value={value.logo ? '' : (value.emoji ?? '')}
+            onChange={(e) => {
+              const v = e.target.value.trim();
+              onChange({ emoji: v ? [...v].slice(0, 2).join('') : undefined, logo: undefined });
+            }}
+            placeholder="😀"
+            aria-label={t('Custom emoji')}
+            maxLength={4}
+          />
+        </div>
       </div>
       <div className="field">
         <label>{t('Brand colour')}</label>
@@ -91,7 +125,7 @@ export function Modal({ title, children, onClose }: { title: string; children: R
 }
 
 export function NewWorkspace({ userId, userName, onCreate, onClose }: { userId: string; userName: string; onCreate: (w: Workspace) => void; onClose: () => void }) {
-  const [ws, setWs] = useState<Pick<Workspace, 'name' | 'logo' | 'color'>>({ name: '', color: WORKSPACE_COLORS[2] });
+  const [ws, setWs] = useState<Pick<Workspace, 'name' | 'logo' | 'emoji' | 'color'>>({ name: '', color: WORKSPACE_COLORS[2] });
   const [email, setEmail] = useState('');
   const [name, setName] = useState(userName);
   const domain = email.split('@')[1] ?? '';
@@ -103,6 +137,7 @@ export function NewWorkspace({ userId, userName, onCreate, onClose }: { userId: 
       id: uid(),
       name: ws.name.trim(),
       logo: ws.logo,
+      emoji: ws.emoji,
       color: ws.color,
       domains: domain ? [domain.toLowerCase()] : [],
       primaryDomain: domain ? domain.toLowerCase() : undefined,
@@ -144,33 +179,37 @@ export function NewWorkspace({ userId, userName, onCreate, onClose }: { userId: 
   );
 }
 
-export function NewAccount({ workspace, userId, onAdd, onClose }: { workspace: Workspace; userId: string; onAdd: (a: Account) => void; onClose: () => void }) {
+export function NewAccount({ workspace, userId, users = [], onAdd, onClose }: { workspace: Workspace; userId: string; users?: User[]; onAdd: (a: Account) => void; onClose: () => void }) {
   // A new mailbox here goes on any of the company's domains (primary first); one at another provider is typed in full.
   const doms = usableDomains(workspace);
+  const members = users.filter((u) => workspace.members.some((m) => m.userId === u.id));
   const [typed, setTyped] = useState(primaryDomain(workspace) ? `@${primaryDomain(workspace)}` : '');
   const [local, setLocal] = useState('');
   const [domain, setDomain] = useState(doms[0] ?? '');
   const [name, setName] = useState('');
   const [kind, setKind] = useState<Account['kind']>('personal');
+  const [ownerId, setOwnerId] = useState(userId);
+  const [sharedUsers, setSharedUsers] = useState<string[]>([userId]);
   const [provider, setProvider] = useState<MailProvider>(workspace.emailSetup === 'keep' && workspace.emailProvider ? workspace.emailProvider : 'sprint2go');
   const split = provider === 'sprint2go' && doms.length > 0;
   const email = split ? `${local.trim().toLowerCase()}@${domain}` : typed;
   const setEmail = setTyped;
   const taken = workspace.accounts.some((a) => a.email === email.trim().toLowerCase());
-  const valid = isEmail(email) && !taken;
+  const assigned = kind === 'shared' ? (sharedUsers.length ? sharedUsers : [userId]) : [ownerId || userId];
+  const valid = isEmail(email) && !taken && assigned.length > 0;
 
   const add = () =>
-    valid && onAdd({ id: uid(), email: email.trim().toLowerCase(), name: name.trim() || (kind === 'shared' ? workspace.name : email.split('@')[0]), kind, connected: false, users: [userId], provider });
+    valid && onAdd({ id: uid(), email: email.trim().toLowerCase(), name: name.trim() || (kind === 'shared' ? workspace.name : email.split('@')[0]), kind, connected: false, users: assigned, provider });
 
   return (
-    <Modal title={t('Add an account to {company}', { company: workspace.name })} onClose={onClose}>
+    <Modal title={t('Add a mailbox to {company}', { company: workspace.name })} onClose={onClose}>
       <div className="modal-body">
         <SmoothHeight>
         <div className="kind-pick">
           <button className={kind === 'personal' ? 'on' : ''} onClick={() => setKind('personal')}>
             <UserRound size={18} />
-            <strong>{t('Personal')}</strong>
-            <small>{t('Your own address')}</small>
+            <strong>{t('Personal mailbox')}</strong>
+            <small>{t('For one team member')}</small>
           </button>
           <button className={kind === 'shared' ? 'on' : ''} onClick={() => setKind('shared')}>
             <Users size={18} />
@@ -178,6 +217,33 @@ export function NewAccount({ workspace, userId, onAdd, onClose }: { workspace: W
             <small>hello@, support@, sales@</small>
           </button>
         </div>
+        {members.length > 0 && kind === 'personal' && (
+          <div className="field">
+            <label>{t('Who uses this mailbox?')}</label>
+            <Select<string>
+              value={ownerId}
+              onChange={setOwnerId}
+              label={t('Who uses this mailbox?')}
+              options={members.map((u) => ({ value: u.id, label: u.id === userId ? `${u.name} (${t('You')})` : u.name, hint: u.email }))}
+            />
+            <small>{t('Only this person can read and send from this mailbox.')}</small>
+          </div>
+        )}
+        {members.length > 1 && kind === 'shared' && (
+          <div className="field">
+            <label>{t('Who can open this shared inbox?')}</label>
+            {members.map((u) => (
+              <label key={u.id} className="check-row">
+                <input
+                  type="checkbox"
+                  checked={sharedUsers.includes(u.id)}
+                  onChange={(e) => setSharedUsers((x) => (e.target.checked ? [...x, u.id] : x.length > 1 ? x.filter((i) => i !== u.id) : x))}
+                />
+                <span>{u.id === userId ? `${u.name} (${t('You')})` : u.name}</span>
+              </label>
+            ))}
+          </div>
+        )}
         <div className="field">
           <label>{t('Where does this mailbox live?')}</label>
           <div className="aw-tones wrap">

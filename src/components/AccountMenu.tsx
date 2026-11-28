@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { HardDrive, Keyboard, LogOut, Monitor, Moon, ServerCog, Settings as Cog, Sun, UserPlus, UserRound, LifeBuoy } from 'lucide-react';
+import { Keyboard, LogOut, Monitor, Moon, ServerCog, Settings as Cog, Sun, UserPlus, UserRound, LifeBuoy } from 'lucide-react';
 import { server } from '../sync';
 import type { Person, User } from '../types';
 import type { Settings, ThemePref } from '../settings';
-import { fmtSize } from '../data/drive';
 import { Avatar } from './Avatar';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 import { adminHome } from '../surface';
 
 export type SettingsSection = 'workspace' | 'email' | 'agency' | 'permissions' | 'teams' | 'stages' | 'clients' | 'apps' | 'meetings' | 'ai' | 'billing' | 'storage' | 'security' | 'import' | 'account' | 'appearance' | 'mail' | 'notifications' | 'shortcuts' | 'developer' | 'myapps' | 'help' | 'mailapps' | 'mailaccess' | 'mailstorage' | 'mailgroups' | 'mailrules' | 'domains' | 'ai-apps'; // ai-apps: Connect AI apps (AiAppsPage.tsx); before it, the last four: Mail for teams (src/components/mail/)
@@ -13,8 +12,9 @@ export type SettingsSection = 'workspace' | 'email' | 'agency' | 'permissions' |
 interface Props {
   me: Person & { color?: string };
   settings: Settings;
-  used: number;
-  quota: number;
+  used?: number;
+  quota?: number;
+  workspaceCount?: number;
   onSettings: (s: SettingsSection) => void;
   onTheme: (t: ThemePref) => void;
   onSignOut: () => void;
@@ -24,7 +24,7 @@ interface Props {
   onAddUser: () => void;
 }
 
-export function AccountMenu({ me, settings, used, quota, onSettings, onTheme, onSignOut, onClose, others, onSwitchUser, onAddUser }: Props) {
+export function AccountMenu({ me, settings, workspaceCount, onSettings, onTheme, onSignOut, onClose, others, onSwitchUser, onAddUser }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,8 +40,6 @@ export function AccountMenu({ me, settings, used, quota, onSettings, onTheme, on
     };
   }, [onClose]);
 
-  const pct = Math.max(1, Math.round((used / quota) * 100));
-
   return (
     <div className="account-menu" ref={ref} role="menu">
       <div className="am-head">
@@ -49,7 +47,7 @@ export function AccountMenu({ me, settings, used, quota, onSettings, onTheme, on
         <div>
           <strong>{me.name}</strong>
           <small>{t('Signed in as {email}', { email: me.email })}</small>
-          {settings.title && <small>{settings.title}</small>}
+          {workspaceCount ? <small>{tn(workspaceCount, '{n} workspace', '{n} workspaces')}</small> : settings.title ? <small>{settings.title}</small> : null}
         </div>
       </div>
 
@@ -66,26 +64,16 @@ export function AccountMenu({ me, settings, used, quota, onSettings, onTheme, on
       </div>
 
       <button className="am-item" onClick={() => onSettings('account')}>
-        <UserRound size={16} /> {t('Account')}
+        <UserRound size={16} /> {t('Account & sign-in')}
       </button>
       <button className="am-item" onClick={() => onSettings('appearance')}>
-        <Cog size={16} /> {t('Settings')}
+        <Cog size={16} /> {t('Personal settings')}
       </button>
       <button className="am-item" onClick={() => onSettings('help')}>
         <LifeBuoy size={16} /> {t('Help & support')}
       </button>
       <button className="am-item" onClick={() => onSettings('shortcuts')}>
         <Keyboard size={16} /> {t('Keyboard shortcuts')}
-      </button>
-      <button className="am-item am-storage" onClick={() => onSettings('storage')}>
-        <HardDrive size={16} />
-        <span>
-          {t('Storage')}
-          <span className="bar">
-            <span style={{ width: `${pct}%` }} />
-          </span>
-          <small>{t('{used} of {total} used', { used: fmtSize(used), total: fmtSize(quota) })}</small>
-        </span>
       </button>
       <div className="am-sep" />
       {others.length > 0 && <div className="am-label">{t('Also signed in here')}</div>}

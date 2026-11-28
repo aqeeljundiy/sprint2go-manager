@@ -377,6 +377,7 @@ export interface Workspace {
   name: string;
   color: string; // brand colour, used as the app accent
   logo?: string; // data URL of an uploaded logo
+  emoji?: string; // optional emoji icon when no logo image is uploaded
   domains: string[];
   primaryDomain?: string; // the main domain (one of domains); missing means domains[0]. Read it with primaryDomain(ws), src/domains.ts
   /** Per domain, what the server's record check last saw: who holds it and whether the mail records are in place. Set by the server. */

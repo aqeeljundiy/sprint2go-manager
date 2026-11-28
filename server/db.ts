@@ -104,12 +104,24 @@ db.exec('INSERT OR IGNORE INTO login_emails (email, user_id, at) SELECT email, u
 /** How many extra sign-in emails one person may keep. */
 export const MAX_LOGIN_EMAILS = 5;
 /**
- * The sign-in for an email: the account's own email, or one of its verified extra sign-in emails. `email` is always
- * the account's own (main) sign-in email.
+ * The sign-in for an email: the account's own email, one of its verified extra sign-in emails, or any personal
+ * mailbox owned solely by that user across their active workspaces. `email` is always the account's own (main) sign-in email.
  */
 export function findLogin(email: string) {
-  return (db.prepare('SELECT user_id, email, pw_hash FROM logins WHERE email = ?').get(email) ??
+  const direct = (db.prepare('SELECT user_id, email, pw_hash FROM logins WHERE email = ?').get(email) ??
     db.prepare('SELECT l.user_id, l.email, l.pw_hash FROM login_emails e JOIN logins l ON l.user_id = e.user_id WHERE e.email = ?').get(email)) as { user_id: string; email: string; pw_hash: string } | undefined;
+  if (direct) return direct;
+  const want = email.trim().toLowerCase();
+  if (!want) return undefined;
+  for (const ws of allDocs('workspaces') as { accounts?: { email?: string; kind?: string; temp?: unknown; users?: string[] }[]; members?: { userId: string }[] }[]) {
+    const box = (ws.accounts ?? []).find((a) => a.kind === 'personal' && !a.temp && Array.isArray(a.users) && a.users.length === 1 && String(a.email ?? '').toLowerCase() === want);
+    if (!box) continue;
+    const ownerId = box.users![0];
+    if (!(ws.members ?? []).some((m) => m.userId === ownerId)) continue;
+    const found = db.prepare('SELECT user_id, email, pw_hash FROM logins WHERE user_id = ?').get(ownerId) as { user_id: string; email: string; pw_hash: string } | undefined;
+    if (found) return found;
+  }
+  return undefined;
 }
 /** A person's extra sign-in emails, oldest first. */
 export const loginEmailsOf = (userId: string) => (db.prepare('SELECT email FROM login_emails WHERE user_id = ? ORDER BY at, email').all(userId) as { email: string }[]).map((r) => r.email);

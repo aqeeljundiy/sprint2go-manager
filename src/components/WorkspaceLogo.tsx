@@ -4,13 +4,21 @@ import { brand } from '../terms';
 import { isPhone } from '../mobile/media';
 import { phoneAvatar } from './Avatar';
 
-export function WorkspaceLogo({ ws, size: asked = 28 }: { ws: Pick<Workspace, 'name' | 'logo' | 'color'>; size?: number }) {
+export function WorkspaceLogo({ ws, size: asked = 28 }: { ws: Pick<Workspace, 'name' | 'logo' | 'emoji' | 'color'>; size?: number }) {
   // Phones: the picture sizes of the system and a tile's corners (10).
   const phone = isPhone();
   const size = phone ? phoneAvatar(asked) : asked;
   const radius = phone ? 'var(--r-tile)' : size * 0.26;
   return ws.logo ? (
     <img className="ws-logo" src={ws.logo} alt="" width={size} height={size} style={{ width: size, height: size, flex: 'none', aspectRatio: '1 / 1', objectFit: 'cover', borderRadius: radius }} />
+  ) : ws.emoji ? (
+    <span
+      className="ws-logo ws-mono"
+      style={{ width: size, height: size, borderRadius: radius, background: ws.color, fontSize: size * 0.56, lineHeight: 1 }}
+      aria-hidden="true"
+    >
+      {ws.emoji}
+    </span>
   ) : (
     <span
       className="ws-logo ws-mono"
@@ -50,10 +58,11 @@ export function readLogo(file: File): Promise<string> {
 /** Sets the browser tab title and icon to the workspace's brand. */
 export function applyBranding(ws: Workspace) {
   document.title = brand.white ? ws.name : `${ws.name} · sprint2go`; // an agency's clients see only names they know
+  const markText = (ws.emoji || initials(ws.name)).replace(/[<&>]/g, '');
   const icon =
     ws.logo ??
     `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="${ws.color}"/><text x="16" y="21" font-family="Plus Jakarta Sans,Arial" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">${initials(ws.name).replace(/[<&>]/g, '')}</text></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="${ws.color}"/><text x="16" y="${ws.emoji ? 22 : 21}" font-family="Plus Jakarta Sans,Arial" font-size="${ws.emoji ? 17 : 14}" font-weight="700" fill="#fff" text-anchor="middle">${markText}</text></svg>`,
     )}`;
   let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   if (!link) {

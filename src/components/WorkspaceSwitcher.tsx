@@ -31,11 +31,13 @@ interface Props {
   elsewhere?: OtherSignIn[];
   onElsewhere?: (userId: string, workspaceId: string) => void;
   onAddAccount?: () => void;
+  loginEmail?: string;
+  onSwitchLogin?: () => void;
 }
 
 const roleWord = (r: Role) => (r === 'owner' ? t('Owner') : r === 'admin' ? t('Admin') : t('Member'));
 
-export function WorkspaceSwitcher({ workspaces, current, unread, onSwitch, onAdd, onSettings, portals = [], currentPortal, onPortal, onHome, addLabel = t('Add a workspace'), demo, roles, signedInAs, elsewhere = [], onElsewhere, onAddAccount }: Props) {
+export function WorkspaceSwitcher({ workspaces, current, unread, onSwitch, onAdd, onSettings, portals = [], currentPortal, onPortal, onHome, addLabel = t('Add a workspace'), demo, roles, signedInAs, elsewhere = [], onElsewhere, onAddAccount, loginEmail }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -72,7 +74,7 @@ export function WorkspaceSwitcher({ workspaces, current, unread, onSwitch, onAdd
 
       {open && (
         <div className="ws-menu" role="menu">
-          {workspaces.length > 0 && <div className="ws-menu-title">{elsewhere.length && signedInAs ? t('Signed in as {email}', { email: signedInAs }) : t('Workspaces')}</div>}
+          {workspaces.length > 0 && <div className="ws-menu-title">{signedInAs || loginEmail ? t('Workspaces for {email}', { email: signedInAs || loginEmail! }) : t('Workspaces')}</div>}
           {workspaces.map((w, i) => (
             <button key={w.id} className={`ws-item ${w.id === current.id && !currentPortal ? 'on' : ''}`} onClick={() => pick(() => onSwitch(w.id))}>
               <WorkspaceLogo ws={w} size={32} />
@@ -90,7 +92,7 @@ export function WorkspaceSwitcher({ workspaces, current, unread, onSwitch, onAdd
                     ? t('Your own copy to try things in')
                     : roles?.[w.id]
                       ? `${roleWord(roles[w.id])} · ${primaryDomain(w) || t('no domain')}`
-                      : `${tn(w.accounts.filter((a) => !a.temp).length, '{n} account', '{n} accounts')} · ${primaryDomain(w) || t('no domain')}`}
+                      : `${tn(w.accounts.filter((a) => !a.temp).length, '{n} mailbox', '{n} mailboxes')} · ${primaryDomain(w) || t('no domain')}`}
                 </small>
               </span>
               {unread[w.id] ? <span className="ws-unread">{unread[w.id]}</span> : null}

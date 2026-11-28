@@ -833,7 +833,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
     return r;
   }, [threads, workspaces]);
 
-  const switchWorkspace = (id: string) => {
+  const switchWorkspace = (id: string, keepSettings = false) => {
     if (id === ws.id) return;
     setWsId(id);
     setActiveAccount('all');
@@ -844,8 +844,8 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
     setDriveFolder(null);
     setSelectedEventId(null);
     setSidebarOpen(false);
-    if (mode === 'settings') setMode(lastMode);
-    if (isPhone()) setLauncherState(true); // phones: the new company opens on its launcher
+    if (mode === 'settings' && !keepSettings) setMode(lastMode);
+    if (isPhone() && !keepSettings) setLauncherState(true); // phones: the new company opens on its launcher
   };
 
   /* ---------------- The demo company (src/sandbox.ts, server/sandbox.ts) ---------------- */
@@ -955,6 +955,46 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   };
   /** What the open Compose holds right now (Compose fills this in). */
   const composeNow = useRef<(() => Outgoing | null) | null>(null);
+  const openComposeRef = useRef((to: string) => {
+    const p = allUsers.find((u) => u.email.toLowerCase() === to.toLowerCase());
+    openCompose({
+      initial: {
+        to: [{ name: p?.name ?? to, email: to }],
+        cc: [],
+        subject: '',
+        html: settings.signature,
+        text: '',
+        files: [],
+        track: settings.trackByDefault,
+        trackOptions: DEFAULT_TRACK_OPTIONS,
+        fromId: (myAccounts.find((a) => a.kind === 'personal') ?? myAccounts[0])?.id ?? '',
+      },
+    });
+  });
+  openComposeRef.current = (to: string) => {
+    const p = allUsers.find((u) => u.email.toLowerCase() === to.toLowerCase());
+    openCompose({
+      initial: {
+        to: [{ name: p?.name ?? to, email: to }],
+        cc: [],
+        subject: '',
+        html: settings.signature,
+        text: '',
+        files: [],
+        track: settings.trackByDefault,
+        trackOptions: DEFAULT_TRACK_OPTIONS,
+        fromId: (myAccounts.find((a) => a.kind === 'personal') ?? myAccounts[0])?.id ?? '',
+      },
+    });
+  };
+  useEffect(() => {
+    const onReq = (e: Event) => {
+      const to = (e as CustomEvent<{ to?: string }>).detail?.to;
+      if (to) openComposeRef.current(to);
+    };
+    window.addEventListener('s2g:compose', onReq);
+    return () => window.removeEventListener('s2g:compose', onReq);
+  }, []);
 
   const open = useCallback(
     (row: string) => {
@@ -4856,6 +4896,8 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
               setSettingsSection('workspace');
               go('settings');
             }}
+            loginEmail={user.email}
+            onSwitchLogin={onAddUser}
             demo={demoEntry}
             {...switcherAccounts}
           />
@@ -4869,6 +4911,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
           <AccountMenu
             me={ME}
             settings={settings}
+            workspaceCount={workspaces.filter((w) => !isSandbox(w)).length}
             used={usage.mail + usage.drive}
             quota={usage.quota}
             onTheme={(theme) => updateSettings({ theme })}
@@ -6120,6 +6163,8 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
             usage={usage}
             onMenu={() => setSidebarOpen(true)}
             workspace={ws}
+            workspaces={workspaces}
+            onSwitchWorkspace={(id) => switchWorkspace(id, true)}
             onWorkspace={(p) => patchWorkspace(ws.id, p)}
             onHolidays={(country) => {
               patchWorkspace(ws.id, { holidays: country ? { country } : undefined });
@@ -6399,6 +6444,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
         <NewAccount
           workspace={ws}
           userId={user.id}
+          users={allUsers}
           onClose={() => setNewAcct(false)}
           onAdd={(a) => {
             patchWorkspace(ws.id, { accounts: [...ws.accounts, a] });
@@ -6434,13 +6480,18 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
               : undefined
           }
           onInvite={(u, r, box, shared) => {
-            onInvite(u);
+            const already = allUsers.some((x) => x.id === u.id);
+            if (!already) onInvite(u);
             patchWorkspace(ws.id, {
               members: [...ws.members, { userId: u.id, role: r }],
               accounts: [...ws.accounts.map((a) => (shared.includes(a.id) ? { ...a, users: [...a.users, u.id] } : a)), ...(box ? [box] : [])],
             });
             setInviting(false);
-            showToast({ text: t('Invited {name}. They can sign in as {email}', { name: u.name, email: u.email }) });
+            showToast({
+              text: already
+                ? t('Added {name} to {company}. They sign in as {email}', { name: u.name, company: ws.name, email: u.email })
+                : t('Invited {name}. They can sign in as {email}', { name: u.name, email: u.email }),
+            });
           }}
         />
       )}

@@ -144,7 +144,7 @@ export function TeamsHome({ teams, users, tasks, me, canCreate, actions, onOpen,
           ...(canCreate ? [{ label: t('Delete team'), icon: Trash2, danger: true, group: 'manage', run: () => actions.remove(hit) }] : []),
         ],
   );
-  if (phone && teams.length)
+  if (phone)
     return (
       <section className="tasks-pane view-enter tdir-pane">
         <TopBar app="teams" search={false} /> {/* one search: the field in the list */}
@@ -159,7 +159,16 @@ export function TeamsHome({ teams, users, tasks, me, canCreate, actions, onOpen,
           </div>
         )}
         <div className="tracking-scroll">
-          <TeamsPhone key={part} teams={teams} users={users} tasks={tasks} me={me} actions={actions} onOpen={onOpen} people={part === 'people'} />
+          {teams.length === 0 && part !== 'people' ? (
+            <EmptyState
+              icon={<Users size={22} />}
+              title={t('No teams yet')}
+              text={t('Group people by department, like Design, Video or Finance.')}
+              action={canCreate ? <button type="button" className="primary-btn" onClick={onNew}><Plus size={16} /> {t('New team')}</button> : undefined}
+            />
+          ) : (
+            <TeamsPhone key={part} teams={teams} users={users} tasks={tasks} me={me} actions={actions} onOpen={onOpen} people={part === 'people'} />
+          )}
         </div>
       </section>
     );
@@ -306,7 +315,7 @@ function PersonRow({ u, teams, onOpen }: { u: User; teams: Team[]; onOpen: (id: 
   const theirs = teams.filter((tm) => tm.members.includes(u.id));
   const menu = useActionMenu(
     () => [
-      ...(u.email ? [{ label: t('Email {name}', { name: u.name.split(' ')[0] }), icon: Mail, run: () => void (location.href = `mailto:${u.email}`) }] : []),
+      ...(u.email ? [{ label: t('Email {name}', { name: u.name.split(' ')[0] }), icon: Mail, run: () => void window.dispatchEvent(new CustomEvent('s2g:compose', { detail: { to: u.email } })) }] : []),
       ...theirs.map((tm) => ({ label: t('Open {team}', { team: tm.name }), icon: Users, run: () => onOpen(tm.id) })),
     ],
     {
@@ -346,7 +355,7 @@ function MemberRow({ u, tm, teams, me, manage, actions }: { u: User; tm: Team; t
   };
   const menu = useActionMenu(
     () => [
-      ...(u.email ? [{ label: t('Email {name}', { name: u.name.split(' ')[0] }), icon: Mail, run: () => void (location.href = `mailto:${u.email}`) }] : []),
+      ...(u.email ? [{ label: t('Email {name}', { name: u.name.split(' ')[0] }), icon: Mail, run: () => void window.dispatchEvent(new CustomEvent('s2g:compose', { detail: { to: u.email } })) }] : []),
       ...(manage && tm.leadId !== u.id ? [{ label: t('Make lead'), icon: Crown, run: () => actions.patch(tm.id, { leadId: u.id }) }] : []),
       ...(u.id === me && !manage ? [{ label: t('Leave'), icon: LogOut, danger: true, group: 'end', run: () => actions.leave(tm) }] : []),
       ...(manage ? [{ label: t('Remove from team'), icon: X, danger: true, group: 'end', run: remove }] : []),

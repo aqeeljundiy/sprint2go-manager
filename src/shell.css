@@ -32,7 +32,7 @@ body.resizing-x * {
 
 .app {
   display: flex;
-  height: 100dvh;
+  height: 100%;
   padding: 8px;
   gap: 8px;
 }
@@ -947,14 +947,93 @@ aside.sidebar.collapsed .sb-panel .compose-btn {
 .settings-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 16px 20px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
   border-bottom: 1px solid var(--border);
+}
+.settings-head-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.settings-head-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 .settings-head h1 {
   margin: 0;
-  font-size: 20px;
+  font-size: 18px;
+  line-height: 1.2;
   letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.set-scope-sub {
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.settings-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.settings-nav-jump {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.settings-nav-jump button {
+  width: 100%;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.set-list-scope {
+  padding: 8px 16px 4px;
+}
+.settings-subtabs {
+  margin-bottom: 20px;
+  max-width: 100% !important;
+  flex-wrap: wrap;
+}
+.ws-emoji-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ws-emoji-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  background: var(--surface-2);
+  transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.ws-emoji-btn:hover {
+  background: var(--hover);
+  transform: scale(1.06);
+}
+.ws-emoji-btn.on {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.ws-emoji-input {
+  width: 48px !important;
+  height: 34px;
+  padding: 0 6px !important;
+  text-align: center;
+  font-size: 16px;
+  border-radius: 9px;
 }
 .settings-body {
   flex: 1;

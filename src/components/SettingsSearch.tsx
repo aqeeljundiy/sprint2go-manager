@@ -6,7 +6,7 @@ import { flashOption, searchSettings } from '../settingsIndex';
 import { Group, GRow } from './ui/Grouped';
 import { EmptyState } from './ui/EmptyState';
 
-type Page = { id: string; name: string; icon: LucideIcon };
+type Page = { id: string; name: string; icon: LucideIcon; scope?: string };
 
 /** A search field over Settings: page names and the options inside them. Empty, it shows the normal list. */
 export function SettingsSearch({ pages, phone, onOpen, children }: { pages: Page[]; phone: boolean; onOpen: (id: string) => void; children: ReactNode }) {
@@ -14,6 +14,7 @@ export function SettingsSearch({ pages, phone, onOpen, children }: { pages: Page
   const field = useRef<HTMLInputElement>(null);
   const hits = useMemo(() => searchSettings(q, pages), [q, pages]);
   const iconOf = (id: string) => pages.find((p) => p.id === id)?.icon ?? Search;
+  const scopeOf = (id: string) => pages.find((p) => p.id === id)?.scope;
 
   // "/" focuses the field on desktop, unless you're already typing somewhere.
   useEffect(() => {
@@ -68,19 +69,23 @@ export function SettingsSearch({ pages, phone, onOpen, children }: { pages: Page
             <EmptyState compact text={t('Nothing in Settings matches “{q}”', { q: q.trim() })} />
           ) : phone ? (
             <Group>
-              {hits.map((h) => (
-                <GRow key={h.id + (h.option ?? '')} icon={iconOf(h.id)} plainIcon label={h.option ?? h.page} sub={h.option ? h.page : undefined} onClick={() => open(h.id, h.option)} />
-              ))}
+              {hits.map((h) => {
+                const sc = scopeOf(h.id);
+                const sub = [sc, h.option ? h.page : null].filter(Boolean).join(' · ') || undefined;
+                return <GRow key={h.id + (h.option ?? '')} icon={iconOf(h.id)} plainIcon label={h.option ?? h.page} sub={sub} onClick={() => open(h.id, h.option)} />;
+              })}
             </Group>
           ) : (
             hits.map((h) => {
               const Icon = iconOf(h.id);
+              const sc = scopeOf(h.id);
+              const sub = [sc, h.option ? h.page : null].filter(Boolean).join(' · ');
               return (
                 <button key={h.id + (h.option ?? '')} type="button" role="listitem" className="set-search-hit" onClick={() => open(h.id, h.option)}>
                   <Icon size={16} />
                   <span>
                     <strong>{h.option ?? h.page}</strong>
-                    {h.option && <small>{h.page}</small>}
+                    {sub && <small>{sub}</small>}
                   </span>
                 </button>
               );

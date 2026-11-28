@@ -577,7 +577,14 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
   );
   /* ---- Talk time, the speaker filter, find in transcript, speaker labels, moments, recap ---- */
   const lines = useMemo(() => m.transcript ?? [], [m.transcript]);
-  const userOf = (name: string) => (name ? (p.users.find((u) => u.name === name) ?? p.users.find((u) => u.name.split(' ')[0] === name.split(' ')[0])) : undefined);
+  const userOf = (name: string) => {
+    if (!name) return undefined;
+    const exact = p.users.find((u) => u.name.toLowerCase() === name.toLowerCase());
+    if (exact) return exact;
+    const first = name.split(' ')[0].toLowerCase();
+    const byFirst = p.users.filter((u) => u.name.split(' ')[0].toLowerCase() === first);
+    return byFirst.length === 1 ? byFirst[0] : undefined;
+  };
   // Each line lasts until the next one starts, but no longer than its words take to say (about 150 a minute), so
   // a silence or a gap in the transcript doesn't count as talking.
   const talk = useMemo(() => {
@@ -2089,6 +2096,8 @@ export function ShareDialog({ m, onSave, onOff, onPreview, onClose, toast }: { m
     </>
   );
   // Phones: a sheet with its grab handle and one full-width button; turning the link off is a quiet line in it.
+  const [confirmOff, setConfirmOff] = useState(false);
+  const turnOff = () => (confirmOff ? onOff() : setConfirmOff(true));
   if (phone)
     return (
       <Sheet
@@ -2103,8 +2112,8 @@ export function ShareDialog({ m, onSave, onOff, onPreview, onClose, toast }: { m
       >
         {body}
         {link && (
-          <button type="button" className="link-btn danger-text m-share-off" onClick={() => confirm(t('Turn off this link? People who have it will no longer see the meeting.')) && onOff()}>
-            {t('Turn off link')}
+          <button type="button" className="link-btn danger-text m-share-off" onClick={turnOff}>
+            {confirmOff ? t('Tap again to turn off link') : t('Turn off link')}
           </button>
         )}
       </Sheet>
@@ -2127,8 +2136,8 @@ export function ShareDialog({ m, onSave, onOff, onPreview, onClose, toast }: { m
         </div>
         <footer className="modal-foot">
           {link && (
-            <button className="ghost-btn danger-text" onClick={() => confirm(t('Turn off this link? People who have it will no longer see the meeting.')) && onOff()}>
-              {t('Turn off link')}
+            <button className="ghost-btn danger-text" onClick={turnOff}>
+              {confirmOff ? t('Confirm turn off') : t('Turn off link')}
             </button>
           )}
           <span className="spacer" />
