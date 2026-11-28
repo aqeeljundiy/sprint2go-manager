@@ -102,10 +102,12 @@ export default function Root() {
       void loadApp().catch(() => {});
       return setMode('demo');
     }
+    // Run /api/me and /api/caps in parallel to save a full network round-trip on boot.
+    const capsPromise = loadCaps();
     void probe().then(async (r) => {
       if (r !== 'signed-out' && !admin && !connecting) void loadApp().catch(() => {}); // alongside caps and their data
       if (r === 'none') return setMode('demo');
-      await loadCaps(); // what this server can do, before anything shows (features that can't work stay hidden)
+      await capsPromise; // what this server can do, before anything shows (features that can't work stay hidden)
       if (r === 'signed-out') {
         warmApp();
         return setMode('signed-out');
@@ -116,7 +118,7 @@ export default function Root() {
       server.flags = r.flags ?? [];
       setDemo(r.demo ?? null); // their own demo company
       void loadMailInfo();
-      if (!r.suspended && !admin && !connecting) await connect(applyRemote); // the consent screen needs none of the app's data
+      if (!r.suspended && !admin && !connecting) await connect(applyRemote, r.me); // instant boot from cache + two-phase cold load
       setMode('ready');
     });
   }, [invite, admin, connecting]);

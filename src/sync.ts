@@ -8,7 +8,7 @@ import { store } from './store';
 import { isSandboxId, type DemoState } from './sandbox';
 import { t } from './i18n';
 // Mail offline (src/components/mail/offline.ts): the copy on this device when there's no connection.
-import { clearOffline, offlineState, rememberSession } from './components/mail/offline';
+import { clearOffline, keepOffline, offlineState, rememberSession } from './components/mail/offline';
 
 type Doc = { id: string; [k: string]: unknown };
 
@@ -120,6 +120,7 @@ export async function connect(apply: <K extends CollectionKey>(k: K, v: Collecti
       if (local.length) pushChange(k, latest[k] as Collections[typeof k]);
     }
     if (!only || only.includes('threads')) (live.mailAt = Date.now()), liveChanged();
+    if (!only && me) void keepOffline(me, latest as Partial<Collections>);
   };
   reload = load;
   // Stale-while-revalidate boot: if this user already has a local snapshot in Cache Storage, paint immediately
@@ -138,7 +139,9 @@ export async function connect(apply: <K extends CollectionKey>(k: K, v: Collecti
     void load().catch(() => {});
   } else {
     try {
-      await load();
+      // Cold boot: load lightweight shell collections first so the UI paints immediately, then hydrate full state in the background.
+      await load(['users', 'workspaces', 'prefs', 'statuses', 'teams', 'clients', 'todos', 'events', 'channels']);
+      void load().catch(() => {});
     } catch (e) {
       // No connection (the installed app, offline): open on the copy kept on this device, and connect once it's back.
       const noConnection = e instanceof TypeError || !navigator.onLine; // fetch fails this way only without a connection
