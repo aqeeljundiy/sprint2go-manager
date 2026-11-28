@@ -5402,7 +5402,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
                       done: ws.emailSetup === 'none' || (mailIn && mailOut),
                       onOpen: () => (setSettingsSection('email'), go('settings')),
                     },
-                    { key: 'people', label: t('Your team'), hint: ws.members.length > 1 ? tn(ws.members.length, '{n} person in', '{n} people in') : t('Invite the people you work with'), done: ws.members.length > 1, onOpen: () => (setSettingsSection('workspace'), go('settings')) },
+                    { key: 'people', label: t('Your team'), hint: ws.members.length > 1 ? tn(ws.members.length, '{n} person in', '{n} people in') : t('Invite the people you work with'), done: ws.members.length > 1, onOpen: () => (setSettingsSection('members'), go('settings')) },
                     { key: 'brand', label: t('Logo and colour'), hint: ws.logo ? t('Set') : t('Your logo on the app and in shared spaces'), done: !!ws.logo, onOpen: () => (setSettingsSection('workspace'), go('settings')) },
                     { key: 'plan', label: t('Plan'), hint: ws.plan?.unlimited ? t('Unlimited') : ws.plan?.payment ? t('Payment set up') : ws.plan?.trialEnds ? t('Trial ends {date}; pick a plan before then', { date: fmtDay(ws.plan.trialEnds) }) : t('Pick a plan'), done: !!ws.plan?.payment || ws.plan?.tier === 'free' || !!ws.plan?.unlimited, onOpen: () => (setSettingsSection('billing'), go('settings')) },
                   ]

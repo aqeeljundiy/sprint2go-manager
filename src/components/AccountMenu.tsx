@@ -7,7 +7,7 @@ import { Avatar } from './Avatar';
 import { t, tn } from '../i18n';
 import { adminHome } from '../surface';
 
-export type SettingsSection = 'workspace' | 'email' | 'agency' | 'permissions' | 'teams' | 'stages' | 'clients' | 'apps' | 'meetings' | 'ai' | 'billing' | 'storage' | 'security' | 'import' | 'account' | 'appearance' | 'mail' | 'notifications' | 'shortcuts' | 'developer' | 'myapps' | 'help' | 'mailapps' | 'mailaccess' | 'mailstorage' | 'mailgroups' | 'mailrules' | 'domains' | 'ai-apps'; // ai-apps: Connect AI apps (AiAppsPage.tsx); before it, the last four: Mail for teams (src/components/mail/)
+export type SettingsSection = 'workspace' | 'members' | 'mailboxes' | 'email' | 'agency' | 'permissions' | 'teams' | 'stages' | 'clients' | 'apps' | 'meetings' | 'ai' | 'billing' | 'storage' | 'security' | 'import' | 'account' | 'appearance' | 'mail' | 'notifications' | 'shortcuts' | 'developer' | 'myapps' | 'help' | 'mailapps' | 'mailaccess' | 'mailstorage' | 'mailgroups' | 'mailrules' | 'domains' | 'ai-apps'; // ai-apps: Connect AI apps (AiAppsPage.tsx); before it, the last four: Mail for teams (src/components/mail/)
 
 interface Props {
   me: Person & { color?: string };

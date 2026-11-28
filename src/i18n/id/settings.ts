@@ -680,6 +680,10 @@ const id: Record<string, string> = {
   'With access ({n})': 'Punya akses ({n})',
   '{email} added to your Mail': '{email} ditambahkan ke Mail Anda',
   '{email} is now a shared inbox': '{email} sekarang menjadi kotak masuk bersama',
+  'General': 'Umum',
+  'People in {company} and their personal company mailboxes.': 'Anggota di {company} beserta kotak surat pribadi perusahaan mereka.',
+  'Team inboxes opened by more than one person, such as team@ or hello@.': 'Kotak masuk tim yang dibuka lebih dari satu orang, seperti team@ atau hello@.',
+  'this workspace': 'workspace ini',
 };
 
 export default id;

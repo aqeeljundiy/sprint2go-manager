@@ -3455,7 +3455,7 @@ p.trial-note > svg:first-child {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 0 0 8px;
+  margin: -2px 16px 8px 64px;
   font-size: 12px;
   color: var(--text-2);
 }

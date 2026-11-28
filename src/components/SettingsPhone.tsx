@@ -114,7 +114,7 @@ export function MembersPhone({ ws, users, me, canManage, onRole, onRemove, onInv
           const p = users.find((x) => x.id === mm.userId);
           if (!p) return null;
           const myBoxes = ws.accounts.filter((a) => !a.temp && a.kind === 'personal' && a.users.includes(mm.userId));
-          const boxText = myBoxes.length ? myBoxes.map((b) => b.email).join(', ') : p.email;
+          const boxText = myBoxes.length > 1 ? `${myBoxes[0].email} (+${myBoxes.length - 1})` : myBoxes.length === 1 ? myBoxes[0].email : p.email;
           return (
             <GRow
               key={mm.userId}

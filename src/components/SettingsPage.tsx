@@ -68,7 +68,9 @@ import { LANGS, getLang, mark, t, tn, type Lang, tx } from '../i18n';
 import { fmtDate, fmtTime } from '../i18n/format';
 
 const SECTIONS: { id: SettingsSection; name: string; icon: LucideIcon; group: 'Company' | 'You' }[] = [
-  { id: 'workspace', name: mark('General & email'), icon: Building2, group: 'Company' },
+  { id: 'workspace', name: mark('General'), icon: Building2, group: 'Company' },
+  { id: 'members', name: mark('Members'), icon: UserPlus, group: 'Company' },
+  { id: 'mailboxes', name: mark('Shared inboxes'), icon: Inbox, group: 'Company' },
   { id: 'domains', name: mark('Domains'), icon: Globe, group: 'Company' },
   { id: 'email', name: mark('Email delivery'), icon: Send, group: 'Company' },
   { id: 'permissions', name: mark('Permissions'), icon: KeySquare, group: 'Company' },
@@ -212,8 +214,8 @@ const PHONE_PERSONAL_GROUPS: { id: string; head: () => string; rows: SettingsSec
 ];
 
 const PHONE_WORKSPACE_GROUPS: { id: string; head: () => string; rows: SettingsSection[] }[] = [
-  { id: 'company', head: () => t('Company'), rows: ['workspace', 'teams', 'permissions', 'clients', 'agency'] },
-  { id: 'email', head: () => t('Email'), rows: ['domains', 'email', 'mailgroups', 'mailrules', 'import'] },
+  { id: 'company', head: () => t('Company'), rows: ['workspace', 'members', 'teams', 'permissions', 'clients', 'agency'] },
+  { id: 'email', head: () => t('Email'), rows: ['mailboxes', 'domains', 'email', 'mailgroups', 'mailrules', 'import'] },
   { id: 'work', head: () => t('Work'), rows: ['stages', 'apps', 'meetings', 'ai'] },
   { id: 'plan', head: () => t('Plan and data'), rows: ['billing', 'storage', 'security'] },
 ];
@@ -236,9 +238,9 @@ const DESKTOP_PERSONAL_NAV: NavBucket[] = [
 ];
 
 const DESKTOP_WORKSPACE_NAV: NavBucket[] = [
-  { id: 'workspace', label: () => t('General & mailboxes'), icon: Building2, tabs: ['workspace'] },
-  { id: 'people', label: () => t('People & access'), icon: Users, tabs: ['teams', 'permissions', 'clients', 'agency'] },
-  { id: 'email', label: () => t('Email & domains'), icon: Globe, tabs: ['domains', 'email', 'mailgroups', 'mailrules'] },
+  { id: 'workspace', label: () => t('General'), icon: Building2, tabs: ['workspace'] },
+  { id: 'people', label: () => t('People & access'), icon: Users, tabs: ['members', 'teams', 'permissions', 'clients', 'agency'] },
+  { id: 'email', label: () => t('Email & domains'), icon: Globe, tabs: ['mailboxes', 'domains', 'email', 'mailgroups', 'mailrules'] },
   { id: 'work', label: () => t('Apps & workflow'), icon: LayoutGrid, tabs: ['apps', 'stages', 'meetings'] },
   { id: 'ai', label: () => t('AI'), icon: Sparkles, tabs: ['ai'] },
   { id: 'billing', label: () => t('Plan & storage'), icon: CreditCard, tabs: ['billing', 'storage'] },
@@ -525,25 +527,13 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
           )}
           {section === 'workspace' && (
             <>
-              <h2>{t('Workspace')}</h2>
+              <h2>{t('General')}</h2>
               <p className="set-intro">
                 {demo?.inDemo ? t('This is your demo company: change anything here, nothing leaves it. Billing, AI keys, mail delivery and security are set in your real company.') : t('Each business gets its own brand, mailboxes, calendar and drive.')}
               </p>
               {onPhone ? (
                 <div className="set-rows">
                   <WorkspacePhone ws={ws} canManage={canManage} onWorkspace={onWorkspace} onHolidays={onHolidays} holidayCal={holidayCal} onDomains={canManage ? () => onSection('domains') : undefined} />
-                  <MembersPhone ws={ws} users={users} me={me} canManage={canManage} onRole={onRole} onRemove={onRemoveMember} onInvite={onInvite} />
-                  {ws.emailSetup === 'mix' && !demo?.inDemo && (
-                    <Group footer={t('{domain} stays with {provider}, which passes mail for addresses it doesn’t know on to {product}.', { domain: primaryDomain(ws) || t('Your domain'), provider: providerLabel(ws.emailProvider), product: product.name })}>
-                      <GRow label={t('Mail routing')} value={ws.mailRouting?.lastCheck ? (ws.mailRouting.lastCheck.ok ? t('Working') : t('Check the rule')) : ws.mailRouting?.verifiedAt ? t('Working') : t('Not checked yet')} onClick={() => setRoutingOpen(true)} />
-                    </Group>
-                  )}
-                  <MailboxesPhone ws={ws} users={users} me={me} canManage={canManage} nameOf={nameOf} onAccess={onAccess} onAdd={onAddAccount} onRemove={onRemoveAccount} stateOf={stateOf} />
-                  {routingOpen && (
-                    <PushScreen title={t('Mail routing')} onBack={() => setRoutingOpen(false)} className="settings-push set-routing">
-                      <div className="settings-content">{routingBlock}</div>
-                    </PushScreen>
-                  )}
                 </div>
               ) : (
               <>
@@ -628,27 +618,45 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
               </fieldset>
               </>
               )}
+            </>
+          )}
 
-              {!onPhone && (
-              <>
-              <h3>{t('Members')}</h3>
+          {section === 'members' && (
+            <>
+              <h2>{t('Members')}</h2>
+              <p className="set-intro">{t('People in {company} and their personal company mailboxes.', { company: ws.name || t('this workspace') })}</p>
+              {onPhone ? (
+                <div className="set-rows">
+                  <MembersPhone ws={ws} users={users} me={me} canManage={canManage} onRole={onRole} onRemove={onRemoveMember} onInvite={onInvite} />
+                </div>
+              ) : (
               <div className="acct-list">
                 {memberRows.map(({ item: m, leaving }) => {
                   const u = users.find((x) => x.id === m.userId);
                   if (!u) return null;
                   const owners = ws.members.filter((x) => x.role === 'owner').length;
                   const myBoxes = ws.accounts.filter((a) => !a.temp && a.kind === 'personal' && a.users.includes(m.userId));
-                  const boxList = myBoxes.map((b) => b.email);
-                  const loginDiff = boxList.length > 0 && !boxList.some((e) => e.toLowerCase() === u.email.toLowerCase());
-                  const sub = boxList.length
-                    ? `${boxList.join(', ')}${loginDiff ? ` · ${t('login: {email}', { email: u.email })}` : ''}`
-                    : u.email;
+                  const primaryBox = myBoxes[0]?.email ?? u.email;
+                  const extraBoxes = myBoxes.slice(1);
                   const badBox = myBoxes.find((b) => !stateOf(b).ok);
                   const boxState = myBoxes.length ? stateOf(badBox ?? myBoxes[0]) : null;
                   return (
                     <div key={m.userId} className={`acct-block${leaving ? ' row-leaving' : ''}`}>
                     <div className="acct-row">
-                      <PersonCell person={u} sub={sub} badges={m.userId === me && <Badge tone="accent">{t('You')}</Badge>} />
+                      <PersonCell
+                        person={u}
+                        sub={primaryBox}
+                        badges={
+                          <>
+                            {m.userId === me && <Badge tone="accent">{t('You')}</Badge>}
+                            {extraBoxes.length > 0 && (
+                              <span title={extraBoxes.map((b) => b.email).join(', ')}>
+                                <Badge>{`+${extraBoxes.length}`}</Badge>
+                              </span>
+                            )}
+                          </>
+                        }
+                      />
                       {boxState && (
                         <span title={boxState.hint}>
                           <Badge tone={boxState.ok ? 'good' : 'warn'}>{boxState.label}</Badge>
@@ -740,6 +748,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                                   title={t('Convert to a shared inbox so multiple people can open it')}
                                   onClick={() => {
                                     onWorkspace({ accounts: ws.accounts.map((a) => (a.id === b.id ? { ...a, kind: 'shared' } : a)) });
+                                    onSection('mailboxes');
                                     setAccessOpen(b.id);
                                     admin.toast(t('{email} is now a shared inbox', { email: b.email }));
                                   }}
@@ -769,7 +778,30 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                   </button>
                 )}
               </div>
+              )}
+            </>
+          )}
 
+          {section === 'mailboxes' && (
+            <>
+              <h2>{t('Shared inboxes')}</h2>
+              <p className="set-intro">{t('Team inboxes opened by more than one person, such as team@ or hello@.')}</p>
+              {onPhone ? (
+                <div className="set-rows">
+                  {ws.emailSetup === 'mix' && !demo?.inDemo && (
+                    <Group footer={t('{domain} stays with {provider}, which passes mail for addresses it doesn’t know on to {product}.', { domain: primaryDomain(ws) || t('Your domain'), provider: providerLabel(ws.emailProvider), product: product.name })}>
+                      <GRow label={t('Mail routing')} value={ws.mailRouting?.lastCheck ? (ws.mailRouting.lastCheck.ok ? t('Working') : t('Check the rule')) : ws.mailRouting?.verifiedAt ? t('Working') : t('Not checked yet')} onClick={() => setRoutingOpen(true)} />
+                    </Group>
+                  )}
+                  <MailboxesPhone ws={ws} users={users} me={me} canManage={canManage} nameOf={nameOf} onAccess={onAccess} onAdd={onAddAccount} onRemove={onRemoveAccount} stateOf={stateOf} />
+                  {routingOpen && (
+                    <PushScreen title={t('Mail routing')} onBack={() => setRoutingOpen(false)} className="settings-push set-routing">
+                      <div className="settings-content">{routingBlock}</div>
+                    </PushScreen>
+                  )}
+                </div>
+              ) : (
+              <>
               {ws.emailSetup === 'mix' && !demo?.inDemo && (
                 <>
                   <h3>{t('Mail routing')}</h3>
@@ -777,7 +809,6 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                 </>
               )}
 
-              <h3>{t('Shared inboxes')}</h3>
               <div className="acct-list">
                 {accountRows
                   .filter(({ item: a }) => a.kind === 'shared' || !a.users.some((uid2) => ws.members.some((m) => m.userId === uid2)))

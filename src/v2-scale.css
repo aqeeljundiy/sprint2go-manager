@@ -12645,7 +12645,12 @@ html:where(.s2v2),
 }
 :where(:root.s2v2) .delivery-note {
     gap: 4px;
-    margin: 0 0 8px
+    margin: -2px 16px 8px 64px
+}
+@media (max-width: 767px) {
+    :where(:root.s2v2) .gm-reader .delivery-note {
+        margin: var(--sp-2) 16px var(--sp-2) 56px
+    }
 }
 :where(:root.s2v2:not(.s2v2-admin)) .delivery-note {
     font-size: 12px
