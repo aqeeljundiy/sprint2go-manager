@@ -101,6 +101,8 @@ export async function handleApi(
     const mine = accounts.filter((a) => (a.users ?? []).includes(me) && !a.temp);
     const manage = accounts.filter((a) => !a.temp && (mine.includes(a) || (isAdmin(ws, me) && (!a.provider || a.provider === 'sprint2go'))));
     const pst = mailApps.popStatus();
+    const adminView = isAdmin(ws, me);
+    const silentIds = new Set(manage.flatMap((a) => delegation.delegatesOf(a).filter((d) => d.silent).map((d) => `${a.id}:${d.userId}`)));
     json(res, 200, {
       mailboxes: manage.map((a) => ({
         id: a.id,
@@ -109,14 +111,14 @@ export async function handleApi(
         kind: a.kind,
         mine: mine.includes(a),
         delegable: delegation.delegable(a) && delegation.mayManage(ws, a, me),
-        delegates: delegation.delegatesOf(a),
+        delegates: adminView ? delegation.delegatesOf(a) : delegation.delegatesOf(a).filter((d) => !d.silent),
         forwarding: mayForward(ws, a, me) ? forwarding.stateOf(ws, a.id) : null,
         held: compliance.mailboxHeld(ws, a.id),
       })),
       delegatedToMe: accounts.filter((a) => delegation.delegateOf(a, me)).map((a) => ({ id: a.id, email: a.email, name: a.name, owners: a.users ?? [], send: delegation.delegateOf(a, me)!.send })),
       pop: { ...pst, host: mailer.MAIL_HOST, prefs: pop3.prefsOf(me) },
       domains: ws.domains ?? [],
-      log: audit.forAccounts(ws.id, manage.map((a) => a.id), 60),
+      log: audit.forAccounts(ws.id, manage.map((a) => a.id), 60).filter((e: any) => adminView || !String(e.action ?? '').startsWith('delegate.') || !silentIds.has(`${e.accountId}:${String(e.detail ?? '').split(' ')[0]}`)),
     });
     return true;
   }
@@ -130,8 +132,8 @@ export async function handleApi(
       const r = delegation.setDelegates(ws, String(b.accountId ?? ''), b.delegates, me);
       const next = saveWs(ws.id, (w) => ({ ...w, accounts: (w.accounts ?? []).map((a: any) => (a.id === r.account.id ? { ...a, delegates: r.account.delegates } : a)) }), me);
       delegation.logChanges(ws.id, r.account.id, me, r.changes);
-      // The people given access hear about it (and where to find the mailbox).
-      const added = r.changes.filter((x) => x.action === 'delegate.grant').map((x) => x.detail.split(' ')[0]);
+      // The people given access hear about it (unless it's silent admin access or the actor added themselves).
+      const added = r.changes.filter((x) => x.action === 'delegate.grant' && !x.silent).map((x) => x.detail.split(' ')[0]).filter((id) => id !== me);
       const owner = String((db.getDoc('users', me) as any)?.name ?? '');
       if (added.length) deps.notify(added, ws.id, msg('{name} gave you access to {email}. Pick it in Mail’s list of inboxes.', { name: owner, email: r.account.email ?? '' }), '/mail');
       json(res, 200, { delegates: (next.accounts ?? []).find((a: any) => a.id === r.account.id)?.delegates ?? [] });

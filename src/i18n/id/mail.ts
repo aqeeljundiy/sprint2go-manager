@@ -691,6 +691,7 @@ const id: Record<string, string> = {
   // v2 inbox: the whole inbox, no tab filter
   'All mail in the inbox': 'Semua email di kotak masuk',
   'Everything in the inbox, every tab together': 'Semua isi kotak masuk, semua tab sekaligus',
+  'Remove from my Mail': 'Hapus dari Mail saya',
 };
 
 export default id;

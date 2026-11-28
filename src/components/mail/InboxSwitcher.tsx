@@ -2,7 +2,7 @@
 // inboxes, each mailbox (unread and any problem under it), the temporary addresses, and the ways to add one.
 // It replaced a long list of every address under "Inboxes" (Gmail's account picker, Superhuman's split switcher).
 import { useRef } from 'react';
-import { ChevronsUpDown, Inbox, Layers, MoreHorizontal, Plus, Timer, UserRoundCheck, Users, type LucideIcon } from 'lucide-react';
+import { ChevronsUpDown, Inbox, Layers, MoreHorizontal, Plus, Timer, UserRoundCheck, Users, X, type LucideIcon } from 'lucide-react';
 import type { Account } from '../../types';
 import type { MailState } from '../../mailStatus';
 import { useActionMenu } from '../ui/ActionSheet';
@@ -21,6 +21,7 @@ export function InboxSwitcher(p: {
   onNewTemp?: () => void;
   onAddAccount?: () => void;
   onTempMenu?: (a: Account, anchor: HTMLElement) => void;
+  onStopDelegated?: (a: Account) => void;
 }) {
   const btn = useRef<HTMLButtonElement>(null);
   const phone = usePhone();
@@ -71,6 +72,11 @@ export function InboxSwitcher(p: {
       {cur?.temp && p.onTempMenu && (
         <button ref={more} type="button" className="icon-btn sm sb-label" title={t('Copy, share or delete')} aria-label={t('Copy, share or delete')} onClick={() => more.current && p.onTempMenu!(cur, more.current)}>
           <MoreHorizontal size={15} />
+        </button>
+      )}
+      {cur && !cur.temp && p.delegated?.has(cur.id) && p.onStopDelegated && (
+        <button type="button" className="icon-btn sm sb-label" title={t('Remove from my Mail')} aria-label={t('Remove from my Mail')} onClick={() => p.onStopDelegated!(cur)}>
+          <X size={15} />
         </button>
       )}
       {menu.menu}

@@ -13,6 +13,8 @@ export interface Delegate {
   send: SendMode;
   by: string;
   at: string;
+  /** Admin-granted oversight access: hidden from non-admin mailbox owners' personal Mailbox access page. */
+  silent?: boolean;
 }
 type Account = { id: string; email?: string; name?: string; kind?: string; users?: string[]; provider?: string; temp?: unknown; groupId?: string; delegates?: Delegate[] };
 type Ws = { id: string; members: { userId: string; role: string }[]; accounts?: Account[] };
@@ -33,11 +35,12 @@ export class DelegationError extends Error {}
  * The mailbox's new delegates, checked: people of the company who aren't already on the mailbox, at most 25. Who gave
  * access and when stay as they were for someone already there. Returns the account and the lines for the mail log.
  */
-export function setDelegates(ws: Ws, accountId: string, asked: unknown, me: string, now = new Date().toISOString()): { account: Account; changes: { action: string; detail: string }[] } {
+export function setDelegates(ws: Ws, accountId: string, asked: unknown, me: string, now = new Date().toISOString()): { account: Account; changes: { action: string; detail: string; silent?: boolean }[] } {
   const a = (ws.accounts ?? []).find((x) => x.id === accountId);
   if (!a || !delegable(a)) throw new DelegationError(mark('Only someone’s own mailbox can be shared this way. Shared inboxes have their own people.'));
   if (!mayManage(ws, a, me)) throw new DelegationError(mark('Only the mailbox’s owner or an admin can give access to it.'));
   const members = new Set(ws.members.map((m) => m.userId));
+  const actorIsAdmin = ws.members.some((m) => m.userId === me && m.role !== 'member');
   const before = delegatesOf(a);
   const out: Delegate[] = [];
   for (const d of (Array.isArray(asked) ? asked : []).slice(0, 25) as any[]) {
@@ -45,15 +48,16 @@ export function setDelegates(ws: Ws, accountId: string, asked: unknown, me: stri
     if (!members.has(userId) || (a.users ?? []).includes(userId) || out.some((x) => x.userId === userId)) continue;
     const send: SendMode = d?.send === 'behalf' ? 'behalf' : 'as';
     const old = before.find((x) => x.userId === userId);
-    out.push(old ? { ...old, send } : { userId, send, by: me, at: now });
+    const silent = actorIsAdmin && d?.silent ? true : old?.silent ? true : undefined;
+    out.push(old ? { ...old, send, ...(silent ? { silent: true } : {}) } : { userId, send, by: me, at: now, ...(silent ? { silent: true } : {}) });
   }
-  const changes: { action: string; detail: string }[] = [];
+  const changes: { action: string; detail: string; silent?: boolean }[] = [];
   for (const d of out) {
     const old = before.find((x) => x.userId === d.userId);
-    if (!old) changes.push({ action: 'delegate.grant', detail: `${d.userId} can read and send from ${a.email} (${d.send === 'behalf' ? 'on behalf of the owner' : 'as the mailbox'})` });
-    else if (old.send !== d.send) changes.push({ action: 'delegate.change', detail: `${d.userId} now sends ${d.send === 'behalf' ? 'on behalf of the owner' : 'as the mailbox'}` });
+    if (!old) changes.push({ action: 'delegate.grant', detail: `${d.userId} can read and send from ${a.email} (${d.send === 'behalf' ? 'on behalf of the owner' : 'as the mailbox'})`, silent: d.silent });
+    else if (old.send !== d.send) changes.push({ action: 'delegate.change', detail: `${d.userId} now sends ${d.send === 'behalf' ? 'on behalf of the owner' : 'as the mailbox'}`, silent: d.silent });
   }
-  for (const d of before) if (!out.some((x) => x.userId === d.userId)) changes.push({ action: 'delegate.revoke', detail: `${d.userId} no longer opens ${a.email}` });
+  for (const d of before) if (!out.some((x) => x.userId === d.userId)) changes.push({ action: 'delegate.revoke', detail: `${d.userId} no longer opens ${a.email}`, silent: d.silent });
   return { account: { ...a, delegates: out.length ? out : undefined }, changes };
 }
 

@@ -5104,6 +5104,24 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
         onNewTemp={() => setTempDialog({})}
         onNewProject={enabled.has('projects') ? () => (newProjectFlow(), setSidebarOpen(false)) : undefined}
         onTempMenu={(a, el) => ((tempAnchor.current = el), setTempMenu(a))}
+        onStopDelegated={imAdmin ? async (a) => {
+          const next = (a.delegates ?? []).filter((d) => d.userId !== user.id).map((d) => ({ userId: d.userId, send: d.send, ...(d.silent ? { silent: true } : {}) }));
+          try {
+            if (server.on) {
+              const r = await fetch('/api/mail/delegates', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workspaceId: ws.id, accountId: a.id, delegates: next }) });
+              if (!r.ok) throw new Error();
+              const d = (await r.json()) as { delegates?: Account['delegates'] };
+              patchWorkspace(ws.id, { accounts: ws.accounts.map((x) => (x.id === a.id ? { ...x, delegates: d.delegates?.length ? d.delegates : undefined } : x)) });
+            } else {
+              const local = (a.delegates ?? []).filter((d) => d.userId !== user.id);
+              patchWorkspace(ws.id, { accounts: ws.accounts.map((x) => (x.id === a.id ? { ...x, delegates: local.length ? local : undefined } : x)) });
+            }
+            if (activeAccount === a.id) setActiveAccount('all');
+            showToast({ text: t('Removed {email} from your Mail', { email: a.email }) });
+          } catch {
+            showToast({ text: t('Couldn’t update mailbox access. Try again.') });
+          }
+        } : undefined}
         onAccountFilter={(id) => {
           setActiveAccount(id);
           setSelectedId(null);

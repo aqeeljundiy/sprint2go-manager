@@ -376,6 +376,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
     .filter((b) => b.tabs.length > 0);
   const activeBucket = desktopNav.find((b) => b.tabs.includes(section));
   const [routingOpen, setRoutingOpen] = useState(false);
+  const [pendingRole, setPendingRole] = useState<{ userId: string; from: Role; to: Role } | null>(null);
   // Mail routing (some mail stays with Google or Microsoft): in place on desktop, its own screen on phones.
   const routingBlock = (
   <div className="set-block routing-block">
@@ -662,16 +663,28 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                           <Badge tone={boxState.ok ? 'good' : 'warn'}>{boxState.label}</Badge>
                         </span>
                       )}
-                      {canManage && m.userId !== me && !(m.role === 'owner' && owners === 1) ? (
+                      {canManage && m.userId !== me && !(m.role === 'owner' && (owners === 1 || myRole !== 'owner')) ? (
                         <Select<Role>
-                          value={m.role}
-                          onChange={(v) => onRole(m.userId, v)}
+                          value={pendingRole?.userId === m.userId ? pendingRole.to : m.role}
+                          onChange={(v) => {
+                            if (v === m.role) {
+                              setPendingRole(null);
+                              return;
+                            }
+                            // Promoting to Admin/Owner or demoting an Owner always requires explicit confirmation.
+                            if (v === 'owner' || v === 'admin' || m.role === 'owner') {
+                              setPendingRole({ userId: m.userId, from: m.role, to: v });
+                            } else {
+                              setPendingRole(null);
+                              onRole(m.userId, v);
+                            }
+                          }}
                           label={t('Role')}
                           className="role-select"
                           options={[
                             { value: 'member', label: t('Member'), hint: t('Uses the apps') },
                             { value: 'admin', label: t('Admin'), hint: t('Manages people, apps and settings') },
-                            { value: 'owner', label: t('Owner'), hint: t('Everything, including billing') },
+                            ...(myRole === 'owner' ? [{ value: 'owner' as Role, label: t('Owner'), hint: t('Everything, including billing') }] : []),
                           ]}
                         />
                       ) : (
@@ -693,6 +706,32 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                       )}
                     </div>
                     <SmoothHeight>
+                    {pendingRole?.userId === m.userId && (
+                      <div className="role-confirm" role="alert">
+                        <span>
+                          {pendingRole.to === 'owner'
+                            ? t('Make {name} an Owner? Owners have full control over billing, members, and deleting the workspace.', { name: u.name })
+                            : pendingRole.to === 'admin'
+                              ? t('Make {name} an Admin? Admins can manage members, mailboxes, and workspace settings.', { name: u.name })
+                              : t('Change {name} from Owner to {role}?', { name: u.name, role: roleName(pendingRole.to) })}
+                        </span>
+                        <div className="role-confirm-actions">
+                          <button type="button" className="ghost-btn sm" onClick={() => setPendingRole(null)}>{t('Cancel')}</button>
+                          <button
+                            type="button"
+                            className={`primary-btn sm${pendingRole.to === 'owner' ? ' danger' : ''}`}
+                            onClick={() => {
+                              onRole(m.userId, pendingRole.to);
+                              setPendingRole(null);
+                            }}
+                          >
+                            {t('Confirm')}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    </SmoothHeight>
+                    <SmoothHeight>
                     {accessOpen === `member:${m.userId}` && myBoxes.length > 0 && (
                       <div className="access-panel">
                         <small>{t('Personal mailboxes for {name}', { name: u.name })}</small>
@@ -700,8 +739,8 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                           const iAmDelegate = !!b.delegates?.some((d) => d.userId === me);
                           const canSelfDelegate = canManage && !b.users.includes(me) && (!b.provider || b.provider === 'sprint2go');
                           const toggleSelfDelegate = async () => {
-                            const cur = (b.delegates ?? []).map((d) => ({ userId: d.userId, send: d.send }));
-                            const next = iAmDelegate ? cur.filter((d) => d.userId !== me) : [...cur, { userId: me, send: 'as' as const }];
+                            const cur = (b.delegates ?? []).map((d) => ({ userId: d.userId, send: d.send, ...(d.silent ? { silent: true } : {}) }));
+                            const next = iAmDelegate ? cur.filter((d) => d.userId !== me) : [...cur, { userId: me, send: 'as' as const, silent: true }];
                             try {
                               if (server.on) {
                                 const res = await postJson<{ delegates: Account['delegates'] }>('/api/mail/delegates', { workspaceId: ws.id, accountId: b.id, delegates: next });

@@ -318,6 +318,7 @@ export interface MailDelegate {
   send: 'as' | 'behalf'; // as the mailbox, or "sent by them on behalf of" its owner
   by: string;
   at: string;
+  silent?: boolean; // admin oversight access: hidden from non-admin mailbox owner
 }
 
 /** An address that delivers to several people (a group) or into one shared inbox (server/mailGroups.ts). */

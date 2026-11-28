@@ -684,6 +684,9 @@ const id: Record<string, string> = {
   'People in {company} and their personal company mailboxes.': 'Anggota di {company} beserta kotak surat pribadi perusahaan mereka.',
   'Team inboxes opened by more than one person, such as team@ or hello@.': 'Kotak masuk tim yang dibuka lebih dari satu orang, seperti team@ atau hello@.',
   'this workspace': 'workspace ini',
+  'Change {name} from Owner to {role}?': 'Ubah {name} dari Pemilik menjadi {role}?',
+  'Make {name} an Admin? Admins can manage members, mailboxes, and workspace settings.': 'Jadikan {name} Admin? Admin bisa mengelola anggota, kotak surat, dan pengaturan workspace.',
+  'Make {name} an Owner? Owners have full control over billing, members, and deleting the workspace.': 'Jadikan {name} Pemilik? Pemilik punya kendali penuh atas tagihan, anggota, dan penghapusan workspace.',
 };
 
 export default id;

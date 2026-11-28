@@ -102,6 +102,7 @@ interface Props {
   onAddAccount?: () => void;
   onNewProject?: () => void;
   onTempMenu?: (a: Account, anchor: HTMLElement) => void;
+  onStopDelegated?: (a: Account) => void;
   view: View;
   labels: Label[];
   /** Mail's Labels under the folders (src/components/mail/Labels.tsx: the tree, folds, + and each label's menu). */
@@ -223,6 +224,7 @@ export function Sidebar(props: Props) {
                   onNewTemp={props.onNewTemp}
                   onAddAccount={props.onAddAccount}
                   onTempMenu={props.onTempMenu}
+                  onStopDelegated={props.onStopDelegated}
                 />
                 <div className="nav-heading sb-label">{t('Folders')}</div>
                 <nav className="nav">
@@ -360,6 +362,7 @@ function PhoneMailDrawer(props: Props & { pm: NonNullable<Props['phoneMail']>; i
             onNewTemp={props.onNewTemp}
             onAddAccount={props.onAddAccount}
             onTempMenu={props.onTempMenu}
+            onStopDelegated={props.onStopDelegated}
           />
         </div>
         <nav className="gm-nav-group" aria-label={t('Inboxes')}>

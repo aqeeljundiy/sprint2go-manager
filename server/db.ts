@@ -104,12 +104,21 @@ db.exec('INSERT OR IGNORE INTO login_emails (email, user_id, at) SELECT email, u
 /** How many extra sign-in emails one person may keep. */
 export const MAX_LOGIN_EMAILS = 5;
 /**
+ * Direct sign-in lookup: ONLY the account's own sign-in email or verified extra sign-in emails.
+ * Must be used for password resets so an employer who controls a workspace-assigned mailbox
+ * can never trigger a reset for a user's personal blended Sprint2Go account.
+ */
+export function findDirectLogin(email: string) {
+  return (db.prepare('SELECT user_id, email, pw_hash FROM logins WHERE email = ?').get(email) ??
+    db.prepare('SELECT l.user_id, l.email, l.pw_hash FROM login_emails e JOIN logins l ON l.user_id = e.user_id WHERE e.email = ?').get(email)) as { user_id: string; email: string; pw_hash: string } | undefined;
+}
+
+/**
  * The sign-in for an email: the account's own email, one of its verified extra sign-in emails, or any personal
  * mailbox owned solely by that user across their active workspaces. `email` is always the account's own (main) sign-in email.
  */
 export function findLogin(email: string) {
-  const direct = (db.prepare('SELECT user_id, email, pw_hash FROM logins WHERE email = ?').get(email) ??
-    db.prepare('SELECT l.user_id, l.email, l.pw_hash FROM login_emails e JOIN logins l ON l.user_id = e.user_id WHERE e.email = ?').get(email)) as { user_id: string; email: string; pw_hash: string } | undefined;
+  const direct = findDirectLogin(email);
   if (direct) return direct;
   const want = email.trim().toLowerCase();
   if (!want) return undefined;

@@ -2049,7 +2049,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       const mail = String((await body(req)).email ?? '').trim().toLowerCase();
       // Per address too: no one fills someone's inbox with reset codes from many places.
       if (tooMany(`reset:${ipOf(req)}`, 10, 60 * 60_000) || (mail && tooMany(`reset-to:${mail}`, 5, 60 * 60_000))) return json(res, 429, { error: mark('Too many attempts. Try again later.') });
-      const login = mail && db.findLogin(mail);
+      const login = mail && db.findDirectLogin(mail);
       // The answer is the same whether the email is known or not.
       if (login) {
         const code = newCode();
@@ -2068,7 +2068,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       if (++c.tries > 5) return (codes.delete(`reset:${mail}`), json(res, 429, { error: mark('Too many tries. Ask for a new code.') }));
       if (String(code ?? '').replace(/\D/g, '') !== c.code) return json(res, 400, { error: mark('That code isn’t right.') });
       if (typeof password !== 'string' || password.length < 8) return json(res, 400, { error: mark('Use at least 8 characters.') });
-      const login = db.findLogin(mail);
+      const login = db.findDirectLogin(mail);
       if (!login) return json(res, 404, { error: mark('No account with this email.') });
       // An email code alone doesn't get past two-step sign-in: the code from the app (or a backup code) comes first.
       const second = twostep.resetNeedsCode(login.user_id, twoStep);
