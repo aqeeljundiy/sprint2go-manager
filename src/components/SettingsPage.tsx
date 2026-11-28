@@ -215,17 +215,31 @@ const PHONE_WORKSPACE_GROUPS: { id: string; head: () => string; rows: SettingsSe
   { id: 'plan', head: () => t('Plan and data'), rows: ['billing', 'storage', 'security'] },
 ];
 
-const DESKTOP_PERSONAL_GROUPS: { id: string; head: () => string; rows: SettingsSection[] }[] = [
-  { id: 'acct', head: () => t('Account'), rows: ['account', 'appearance', 'notifications', 'myapps', 'ai-apps'] },
-  { id: 'mymail', head: () => t('Your mail'), rows: ['mail', 'mailapps', 'mailaccess', 'mailstorage'] },
-  { id: 'other', head: () => t('Other'), rows: ['shortcuts', 'help', 'developer'] },
+interface NavBucket {
+  id: string;
+  label: () => string;
+  icon: LucideIcon;
+  tabs: SettingsSection[];
+}
+
+const DESKTOP_PERSONAL_NAV: NavBucket[] = [
+  { id: 'account', label: () => t('Account'), icon: UserRound, tabs: ['account'] },
+  { id: 'appearance', label: () => t('Appearance'), icon: Palette, tabs: ['appearance'] },
+  { id: 'notifications', label: () => t('Notifications'), icon: Bell, tabs: ['notifications'] },
+  { id: 'mymail', label: () => t('Your mail'), icon: PenLine, tabs: ['mail', 'mailapps', 'mailaccess', 'mailstorage'] },
+  { id: 'myapps', label: () => t('Apps & AI'), icon: LayoutGrid, tabs: ['myapps', 'ai-apps'] },
+  { id: 'shortcuts', label: () => t('Shortcuts'), icon: Keyboard, tabs: ['shortcuts'] },
+  { id: 'help', label: () => t('Help & support'), icon: LifeBuoy, tabs: ['help', 'developer'] },
 ];
 
-const DESKTOP_WORKSPACE_GROUPS: { id: string; head: () => string; rows: SettingsSection[] }[] = [
-  { id: 'company', head: () => t('Company'), rows: ['workspace', 'teams', 'permissions', 'clients', 'agency'] },
-  { id: 'email', head: () => t('Email'), rows: ['domains', 'email', 'mailgroups', 'mailrules'] },
-  { id: 'work', head: () => t('Work'), rows: ['apps', 'stages', 'meetings', 'ai'] },
-  { id: 'plan', head: () => t('Plan & data'), rows: ['billing', 'storage', 'security', 'import'] },
+const DESKTOP_WORKSPACE_NAV: NavBucket[] = [
+  { id: 'workspace', label: () => t('General & mailboxes'), icon: Building2, tabs: ['workspace'] },
+  { id: 'people', label: () => t('People & access'), icon: Users, tabs: ['teams', 'permissions', 'clients', 'agency'] },
+  { id: 'email', label: () => t('Email & domains'), icon: Globe, tabs: ['domains', 'email', 'mailgroups', 'mailrules'] },
+  { id: 'work', label: () => t('Apps & workflow'), icon: LayoutGrid, tabs: ['apps', 'stages', 'meetings'] },
+  { id: 'ai', label: () => t('AI'), icon: Sparkles, tabs: ['ai'] },
+  { id: 'billing', label: () => t('Plan & storage'), icon: CreditCard, tabs: ['billing', 'storage'] },
+  { id: 'security', label: () => t('Security & data'), icon: ShieldCheck, tabs: ['security', 'import'] },
 ];
 
 function SettingsList({
@@ -351,8 +365,11 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
   };
   const companyLabel = ws.name || t('Workspace');
   const searchPages = sections.map((x) => ({ ...x, scope: x.group === 'You' ? t('You') : companyLabel }));
-  const desktopGroups = scope === 'personal' ? DESKTOP_PERSONAL_GROUPS : DESKTOP_WORKSPACE_GROUPS;
   const hasSection = new Set(sections.map((x) => x.id));
+  const desktopNav = (scope === 'personal' ? DESKTOP_PERSONAL_NAV : DESKTOP_WORKSPACE_NAV)
+    .map((b) => ({ ...b, tabs: b.tabs.filter((id) => hasSection.has(id)) }))
+    .filter((b) => b.tabs.length > 0);
+  const activeBucket = desktopNav.find((b) => b.tabs.includes(section));
   const [routingOpen, setRoutingOpen] = useState(false);
   // Mail routing (some mail stays with Google or Microsoft): in place on desktop, its own screen on phones.
   const routingBlock = (
@@ -451,18 +468,13 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
       <div className="settings-body">
         <nav className="settings-nav">
           <SettingsSearch pages={searchPages} phone={false} onOpen={(id) => onSection(id as SettingsSection)}>
-          {desktopGroups.map((g) => {
-            const rows = g.rows.filter((id) => hasSection.has(id)).map((id) => sections.find((x) => x.id === id)!);
-            if (!rows.length) return null;
+          {desktopNav.map((b) => {
+            const Icon = b.icon;
+            const on = b.tabs.includes(section);
             return (
-              <span key={g.id} className="settings-nav-item">
-                <span className="settings-group">{g.head()}</span>
-                {rows.map(({ id, name, icon: Icon }) => (
-                  <button key={id} className={section === id ? 'on' : ''} onClick={() => onSection(id)} title={t(name)}>
-                    <Icon size={16} /> <span className="nav-name">{t(name)}</span>
-                  </button>
-                ))}
-              </span>
+              <button key={b.id} className={on ? 'on' : ''} onClick={() => onSection(b.tabs[0])} title={b.label()}>
+                <Icon size={16} /> <span className="nav-name">{b.label()}</span>
+              </button>
             );
           })}
           <div className="settings-nav-jump">
@@ -495,6 +507,19 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
 
         <SectionScreen phone={phone} open={sectionOpen} title={t(SECTIONS.find((x) => x.id === section)?.name ?? 'Settings')} onBack={() => setSectionOpen(false)}>
         <div className="settings-content" key={section}>
+          {!phone && !embedded && activeBucket && activeBucket.tabs.length > 1 && (
+            <div className="settings-subtabs segmented" role="tablist" aria-label={activeBucket.label()}>
+              {activeBucket.tabs.map((id) => {
+                const sec = sections.find((x) => x.id === id);
+                if (!sec) return null;
+                return (
+                  <button key={id} type="button" role="tab" aria-selected={section === id} className={section === id ? 'on' : ''} onClick={() => onSection(id)}>
+                    {t(sec.name)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {section === 'workspace' && (
             <>
               <h2>{t('Workspace')}</h2>
