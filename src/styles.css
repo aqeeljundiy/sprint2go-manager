@@ -13,17 +13,21 @@ body,
 
 body {
   font-family: var(--font);
-  font-size: 15px;
+  font-size: 14px;
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
 @media (min-width: 768px) {
-  html[data-scale='110'] {
-    zoom: 1.1;
-  }
+  html:not([data-scale]),
   html[data-scale='125'] {
     zoom: 1.25;
+  }
+  html[data-scale='115'] {
+    zoom: 1.15;
+  }
+  html[data-scale='130'] {
+    zoom: 1.3;
   }
 }
 

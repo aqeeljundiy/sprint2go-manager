@@ -897,13 +897,13 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                 <>
                   <h3>{t('Interface scale')}</h3>
                   <div className="segmented">
-                    {([100, 110, 125] as const).map((sc) => (
-                      <button key={sc} className={(s.scale ?? 100) === sc ? 'on' : ''} onClick={() => update({ scale: sc })}>
+                    {([100, 115, 125, 130] as const).map((sc) => (
+                      <button key={sc} className={(s.scale ?? 125) === sc ? 'on' : ''} onClick={() => update({ scale: sc })}>
                         {sc}%
                       </button>
                     ))}
                   </div>
-                  <p className="set-hint">{t('Makes text and controls larger on desktop without changing your browser zoom.')}</p>
+                  <p className="set-hint">{t('125% is the default on desktop. Adjust here without changing your browser zoom.')}</p>
                 </>
               )}
               <h3>{t('Email')}</h3>

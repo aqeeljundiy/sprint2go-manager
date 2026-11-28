@@ -5,7 +5,8 @@ import type { Lang } from './i18n';
 
 export type ThemePref = 'light' | 'dark' | 'system';
 export type Density = 'comfortable' | 'compact';
-export type UiScale = 100 | 110 | 125;
+export type UiScale = 100 | 115 | 125 | 130;
+export const DEFAULT_SCALE: UiScale = 125;
 
 export interface Settings {
   name: string;
@@ -166,7 +167,7 @@ export function useSettings(user: { id: string; name: string; title: string; col
     apply();
     mq.addEventListener('change', apply);
     root.dataset.density = settings.density;
-    root.dataset.scale = String(settings.scale ?? 100);
+    root.dataset.scale = String(settings.scale ?? DEFAULT_SCALE);
     return () => mq.removeEventListener('change', apply);
   }, [settings.theme, settings.density, settings.scale]);
 
