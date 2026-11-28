@@ -7,6 +7,7 @@ import { once } from 'node:events';
 import { extname, join, normalize } from 'node:path';
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { Readable } from 'node:stream';
+import { gzipSync } from 'node:zlib';
 import * as db from './db.ts';
 import * as ai from './ai.ts';
 import { AIError, isModelGone, keyHint, testKey, type AIConfig } from './llm.ts';
@@ -749,7 +750,15 @@ async function sendCode(to: string, what: 'signup' | 'reset' | 'backup', code: s
 const json = (res: ServerResponse, status: number, data: unknown) => {
   res.statusCode = status;
   res.setHeader('content-type', 'application/json');
-  res.end(JSON.stringify(lang.localize(res, data)));
+  const raw = JSON.stringify(lang.localize(res, data));
+  const ae = String(res.req?.headers['accept-encoding'] ?? '');
+  if (raw.length > 2048 && ae.includes('gzip')) {
+    res.setHeader('content-encoding', 'gzip');
+    res.setHeader('vary', 'Accept-Encoding');
+    res.end(gzipSync(raw, { level: 6 }));
+    return;
+  }
+  res.end(raw);
 };
 
 /* ---------- live updates (server-sent events) ---------- */

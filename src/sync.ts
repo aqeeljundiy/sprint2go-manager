@@ -99,8 +99,8 @@ let es: EventSource | null = null;
 let reload: ((only?: CollectionKey[]) => Promise<void>) | null = null;
 let listen: (() => void) | null = null;
 
-/** Loads everything this person can see, then starts listening for changes. */
-export async function connect(apply: <K extends CollectionKey>(k: K, v: Collections[K]) => void) {
+/** Loads everything this person can see, then starts listening for changes. Boots instantly from local cache when available. */
+export async function connect(apply: <K extends CollectionKey>(k: K, v: Collections[K]) => void, me?: string) {
   const load = async (only?: CollectionKey[]) => {
     const r = await fetch(only?.length ? `/api/state?only=${only.join(',')}` : '/api/state');
     if (r.status === 401) {
@@ -122,31 +122,47 @@ export async function connect(apply: <K extends CollectionKey>(k: K, v: Collecti
     if (!only || only.includes('threads')) (live.mailAt = Date.now()), liveChanged();
   };
   reload = load;
-  try {
-    await load();
-  } catch (e) {
-    // No connection (the installed app, offline): open on the copy kept on this device, and connect once it's back.
-    const noConnection = e instanceof TypeError || !navigator.onLine; // fetch fails this way only without a connection
-    const snap = noConnection ? await offlineState() : null;
-    if (!snap) throw e;
-    for (const k of Object.keys(snap.state) as CollectionKey[]) {
-      remember(k, toDocs(k, snap.state[k]));
-      latest[k] = snap.state[k];
-      apply(k, snap.state[k] as Collections[typeof k]);
+  // Stale-while-revalidate boot: if this user already has a local snapshot in Cache Storage, paint immediately
+  // and refresh fresh server state in the background (like Gmail / Linear) instead of blocking on a loading screen.
+  const cached = me ? await offlineState().catch(() => null) : null;
+  const warm = Boolean(cached && cached.session?.me === me && Array.isArray(cached.state.users) && Array.isArray(cached.state.workspaces));
+  if (warm && cached) {
+    for (const k of Object.keys(cached.state) as CollectionKey[]) {
+      remember(k, toDocs(k, cached.state[k]));
+      latest[k] = cached.state[k];
+      apply(k, cached.state[k] as Collections[typeof k]);
     }
     server.on = true;
-    Object.assign(live, { offline: true, down: true, mailAt: Date.parse(snap.at) || 0 });
+    live.mailAt = Date.parse(cached.at) || 0;
     liveChanged();
-    const back = () => {
-      removeEventListener('online', back);
-      void load().then(
-        () => (Object.assign(live, { offline: false }), liveChanged()),
-        () => addEventListener('online', back),
-      );
-    };
-    addEventListener('online', back); // the live connection below keeps retrying by itself meanwhile
+    void load().catch(() => {});
+  } else {
+    try {
+      await load();
+    } catch (e) {
+      // No connection (the installed app, offline): open on the copy kept on this device, and connect once it's back.
+      const noConnection = e instanceof TypeError || !navigator.onLine; // fetch fails this way only without a connection
+      const snap = noConnection ? await offlineState() : null;
+      if (!snap) throw e;
+      for (const k of Object.keys(snap.state) as CollectionKey[]) {
+        remember(k, toDocs(k, snap.state[k]));
+        latest[k] = snap.state[k];
+        apply(k, snap.state[k] as Collections[typeof k]);
+      }
+      server.on = true;
+      Object.assign(live, { offline: true, down: true, mailAt: Date.parse(snap.at) || 0 });
+      liveChanged();
+      const back = () => {
+        removeEventListener('online', back);
+        void load().then(
+          () => (Object.assign(live, { offline: false }), liveChanged()),
+          () => addEventListener('online', back),
+        );
+      };
+      addEventListener('online', back); // the live connection below keeps retrying by itself meanwhile
+    }
+    server.on = true;
   }
-  server.on = true;
   listen = () => {
     es?.close();
     let first = true;

@@ -15,34 +15,41 @@ import { t, tn } from '../i18n';
 
 const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 
-/** Logo picker + brand colour, shared by "new workspace" and settings. */
+const WORKSPACE_EMOJIS = ['🚀', '⚡', '🌿', '🎨', '💼', '🏢', '🔥', '✨', '🎯', '📦', '🧠', '🌍'];
+
+/** Logo picker + emoji icon + brand colour, shared by "new workspace" and settings. */
 export function BrandFields({
   value,
   onChange,
 }: {
-  value: Pick<Workspace, 'name' | 'logo' | 'color'>;
+  value: Pick<Workspace, 'name' | 'logo' | 'emoji' | 'color'>;
   onChange: (p: Partial<Workspace>) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="brand-fields">
       <div className="logo-pick">
-        <button className="logo-drop" onClick={() => input.current?.click()} title={t('Upload logo')}>
+        <button type="button" className="logo-drop" onClick={() => input.current?.click()} title={t('Upload logo')}>
           <WorkspaceLogo ws={value} size={64} />
           <span className="logo-over">
             <ImagePlus size={18} />
           </span>
         </button>
         <div>
-          <strong>{t('Logo')}</strong>
-          <small>{t('PNG, JPG or SVG · square works best')}</small>
+          <strong>{t('Logo or emoji')}</strong>
+          <small>{t('Upload an image, or pick an emoji below')}</small>
           <div className="logo-actions">
-            <button className="ghost-btn outline sm" onClick={() => input.current?.click()}>
+            <button type="button" className="ghost-btn outline sm" onClick={() => input.current?.click()}>
               {t('Upload')}
             </button>
             {value.logo && (
-              <button className="ghost-btn sm" onClick={() => onChange({ logo: undefined })}>
+              <button type="button" className="ghost-btn sm" onClick={() => onChange({ logo: undefined })}>
                 {t('Remove')}
+              </button>
+            )}
+            {!value.logo && value.emoji && (
+              <button type="button" className="ghost-btn sm" onClick={() => onChange({ emoji: undefined })}>
+                {t('Use initials')}
               </button>
             )}
           </div>
@@ -54,10 +61,37 @@ export function BrandFields({
           hidden
           onChange={async (e) => {
             const f = e.target.files?.[0];
-            if (f) onChange({ logo: await readLogo(f) });
+            if (f) onChange({ logo: await readLogo(f), emoji: undefined });
             e.target.value = '';
           }}
         />
+      </div>
+      <div className="field">
+        <label>{t('Workspace emoji')}</label>
+        <div className="ws-emoji-row">
+          {WORKSPACE_EMOJIS.map((em) => (
+            <button
+              key={em}
+              type="button"
+              className={`ws-emoji-btn${!value.logo && value.emoji === em ? ' on' : ''}`}
+              onClick={() => onChange({ emoji: value.emoji === em && !value.logo ? undefined : em, logo: undefined })}
+              aria-label={em}
+            >
+              {em}
+            </button>
+          ))}
+          <input
+            className="ws-emoji-input"
+            value={value.logo ? '' : (value.emoji ?? '')}
+            onChange={(e) => {
+              const v = e.target.value.trim();
+              onChange({ emoji: v ? [...v].slice(0, 2).join('') : undefined, logo: undefined });
+            }}
+            placeholder="😀"
+            aria-label={t('Custom emoji')}
+            maxLength={4}
+          />
+        </div>
       </div>
       <div className="field">
         <label>{t('Brand colour')}</label>
@@ -91,7 +125,7 @@ function Modal({ title, children, onClose }: { title: string; children: React.Re
 }
 
 export function NewWorkspace({ userId, userName, onCreate, onClose }: { userId: string; userName: string; onCreate: (w: Workspace) => void; onClose: () => void }) {
-  const [ws, setWs] = useState<Pick<Workspace, 'name' | 'logo' | 'color'>>({ name: '', color: WORKSPACE_COLORS[2] });
+  const [ws, setWs] = useState<Pick<Workspace, 'name' | 'logo' | 'emoji' | 'color'>>({ name: '', color: WORKSPACE_COLORS[2] });
   const [email, setEmail] = useState('');
   const [name, setName] = useState(userName);
   const domain = email.split('@')[1] ?? '';
@@ -103,6 +137,7 @@ export function NewWorkspace({ userId, userName, onCreate, onClose }: { userId: 
       id: uid(),
       name: ws.name.trim(),
       logo: ws.logo,
+      emoji: ws.emoji,
       color: ws.color,
       domains: domain ? [domain.toLowerCase()] : [],
       primaryDomain: domain ? domain.toLowerCase() : undefined,

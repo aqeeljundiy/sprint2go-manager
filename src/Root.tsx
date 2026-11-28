@@ -63,9 +63,11 @@ export default function Root() {
       .then((d: { pricing?: PricingOverride } | null) => applyPricing(d?.pricing), () => {});
     // "Try it without signing up": the demo in this tab, without asking the server who's signed in.
     if (trying) return setMode('demo');
+    // Run /api/me and /api/caps in parallel to save a full network round-trip on boot.
+    const capsPromise = loadCaps();
     void probe().then(async (r) => {
       if (r === 'none') return setMode('demo');
-      await loadCaps(); // what this server can do, before anything shows (features that can't work stay hidden)
+      await capsPromise; // what this server can do, before anything shows (features that can't work stay hidden)
       if (r === 'signed-out') return setMode('signed-out');
       setSession(r);
       if (r.twoStep) return setMode('two-step'); // the password is done; the code (or setting it up) comes first
@@ -73,7 +75,7 @@ export default function Root() {
       server.flags = r.flags ?? [];
       setDemo(r.demo ?? null); // their own demo company
       void loadMailInfo();
-      if (!r.suspended && !admin && !connecting) await connect(applyRemote); // the consent screen needs none of the app's data
+      if (!r.suspended && !admin && !connecting) await connect(applyRemote, r.me); // instant boot from cache if available
       setMode('ready');
     });
   }, [invite, admin, connecting]);

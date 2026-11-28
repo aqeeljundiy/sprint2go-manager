@@ -49,8 +49,8 @@ export async function keepOffline(userId: string, state: Partial<Collections>) {
     /* storage full or blocked: the app simply needs a connection */
   }
 }
-/** Only what Mail and the shell need to open: people, companies, your settings. */
-const KEEP: CollectionKey[] = ['users', 'workspaces', 'prefs', 'statuses'];
+/** What the shell and primary apps need to paint instantly from local cache before fresh sync completes. */
+const KEEP: CollectionKey[] = ['users', 'workspaces', 'prefs', 'statuses', 'teams', 'clients', 'todos', 'events', 'channels'];
 const pick = (state: Partial<Collections>) => Object.fromEntries(KEEP.filter((k) => k in state).map((k) => [k, state[k]]));
 
 /** The copy kept on this device: when it was kept, the session to open with, and the collections. */

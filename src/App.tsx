@@ -943,6 +943,46 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   };
   /** What the open Compose holds right now (Compose fills this in). */
   const composeNow = useRef<(() => Outgoing | null) | null>(null);
+  const openComposeRef = useRef((to: string) => {
+    const p = allUsers.find((u) => u.email.toLowerCase() === to.toLowerCase());
+    openCompose({
+      initial: {
+        to: [{ name: p?.name ?? to, email: to }],
+        cc: [],
+        subject: '',
+        html: settings.signature,
+        text: '',
+        files: [],
+        track: settings.trackByDefault,
+        trackOptions: DEFAULT_TRACK_OPTIONS,
+        fromId: (myAccounts.find((a) => a.kind === 'personal') ?? myAccounts[0])?.id ?? '',
+      },
+    });
+  });
+  openComposeRef.current = (to: string) => {
+    const p = allUsers.find((u) => u.email.toLowerCase() === to.toLowerCase());
+    openCompose({
+      initial: {
+        to: [{ name: p?.name ?? to, email: to }],
+        cc: [],
+        subject: '',
+        html: settings.signature,
+        text: '',
+        files: [],
+        track: settings.trackByDefault,
+        trackOptions: DEFAULT_TRACK_OPTIONS,
+        fromId: (myAccounts.find((a) => a.kind === 'personal') ?? myAccounts[0])?.id ?? '',
+      },
+    });
+  };
+  useEffect(() => {
+    const onReq = (e: Event) => {
+      const to = (e as CustomEvent<{ to?: string }>).detail?.to;
+      if (to) openComposeRef.current(to);
+    };
+    window.addEventListener('s2g:compose', onReq);
+    return () => window.removeEventListener('s2g:compose', onReq);
+  }, []);
 
   const open = useCallback(
     (row: string) => {

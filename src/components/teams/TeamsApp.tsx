@@ -315,7 +315,7 @@ function PersonRow({ u, teams, onOpen }: { u: User; teams: Team[]; onOpen: (id: 
   const theirs = teams.filter((tm) => tm.members.includes(u.id));
   const menu = useActionMenu(
     () => [
-      ...(u.email ? [{ label: t('Email {name}', { name: u.name.split(' ')[0] }), icon: Mail, run: () => void (location.href = `mailto:${u.email}`) }] : []),
+      ...(u.email ? [{ label: t('Email {name}', { name: u.name.split(' ')[0] }), icon: Mail, run: () => void window.dispatchEvent(new CustomEvent('s2g:compose', { detail: { to: u.email } })) }] : []),
       ...theirs.map((tm) => ({ label: t('Open {team}', { team: tm.name }), icon: Users, run: () => onOpen(tm.id) })),
     ],
     {
@@ -355,7 +355,7 @@ function MemberRow({ u, tm, teams, me, manage, actions }: { u: User; tm: Team; t
   };
   const menu = useActionMenu(
     () => [
-      ...(u.email ? [{ label: t('Email {name}', { name: u.name.split(' ')[0] }), icon: Mail, run: () => void (location.href = `mailto:${u.email}`) }] : []),
+      ...(u.email ? [{ label: t('Email {name}', { name: u.name.split(' ')[0] }), icon: Mail, run: () => void window.dispatchEvent(new CustomEvent('s2g:compose', { detail: { to: u.email } })) }] : []),
       ...(manage && tm.leadId !== u.id ? [{ label: t('Make lead'), icon: Crown, run: () => actions.patch(tm.id, { leadId: u.id }) }] : []),
       ...(u.id === me && !manage ? [{ label: t('Leave'), icon: LogOut, danger: true, group: 'end', run: () => actions.leave(tm) }] : []),
       ...(manage ? [{ label: t('Remove from team'), icon: X, danger: true, group: 'end', run: remove }] : []),

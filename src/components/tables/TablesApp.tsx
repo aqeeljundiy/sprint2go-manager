@@ -245,11 +245,22 @@ export function TablesHome({ tables, rows, clients, onOpen, onNew, onMenu, onRen
   const phone = usePhone();
   const rowMenu = useTableMenu({ onOpen, onRename, onDelete }); // phones: hold a row
   // Phones: Notion's home, as iOS grouped rows under who they belong to: the table's tile, its name, how many rows.
-  if (phone && tables.length)
+  if (phone)
     return (
       <section className="tasks-pane view-enter g-page tb-home-phone">
         <div className="tracking-scroll">
-          {groups.map((g) => (
+          {!tables.length ? (
+            <EmptyState
+              icon={<Table2 size={20} />}
+              title={t('No tables yet')}
+              text={t('Track anything in rows and columns: content calendars, orders, shoots or vendors.')}
+              action={
+                <button type="button" className="primary-btn" onClick={onNew}>
+                  <Plus size={15} /> {t('New table')}
+                </button>
+              }
+            />
+          ) : groups.map((g) => (
             <Group key={g.id || 'company'} title={g.name}>
               {g.list.map((tb) => (
                 <button key={tb.id} type="button" className="g-row has-icon tb-home-row" onClick={() => onOpen(tb.id)} {...rowMenu.bind(tb)}>
