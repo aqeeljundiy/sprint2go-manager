@@ -94,12 +94,26 @@ export async function setLogin(userId: string, email: string, pw: string) {
 export const deleteLogin = (userId: string) => (db.prepare('DELETE FROM login_backup WHERE user_id = ?').run(userId), db.prepare('DELETE FROM logins WHERE user_id = ?').run(userId));
 export const hasLogin = (userId: string) => !!db.prepare('SELECT 1 FROM logins WHERE user_id = ?').get(userId);
 /**
- * The sign-in for an email: the account's own email, or its verified backup email (Settings, Account), so losing a
- * company mailbox never locks anyone out of their other companies. `email` is always the account's own sign-in email.
+ * The sign-in for an email: the account's own email, its verified backup email (Settings, Account), or any personal
+ * mailbox owned solely by that user across their workspaces (e.g. aqeel@elkiya.com when signed up as admin@sprint2go.com).
+ * Shared inboxes and temporary addresses can never be used to sign in.
+ * `email` is always the account's own sign-in email.
  */
 export function findLogin(email: string) {
-  return (db.prepare('SELECT user_id, email, pw_hash FROM logins WHERE email = ?').get(email) ??
+  const direct = (db.prepare('SELECT user_id, email, pw_hash FROM logins WHERE email = ?').get(email) ??
     db.prepare('SELECT l.user_id, l.email, l.pw_hash FROM login_backup b JOIN logins l ON l.user_id = b.user_id WHERE b.email = ?').get(email)) as { user_id: string; email: string; pw_hash: string } | undefined;
+  if (direct) return direct;
+  const want = email.trim().toLowerCase();
+  if (!want) return undefined;
+  for (const ws of allDocs('workspaces') as { accounts?: { email?: string; kind?: string; temp?: unknown; users?: string[] }[]; members?: { userId: string }[] }[]) {
+    const box = (ws.accounts ?? []).find((a) => a.kind === 'personal' && !a.temp && Array.isArray(a.users) && a.users.length === 1 && String(a.email ?? '').toLowerCase() === want);
+    if (!box) continue;
+    const ownerId = box.users![0];
+    if (!(ws.members ?? []).some((m) => m.userId === ownerId)) continue;
+    const found = db.prepare('SELECT user_id, email, pw_hash FROM logins WHERE user_id = ?').get(ownerId) as { user_id: string; email: string; pw_hash: string } | undefined;
+    if (found) return found;
+  }
+  return undefined;
 }
 /** A person's backup sign-in email, verified by a code. One each. */
 export const backupEmailOf = (userId: string) => (db.prepare('SELECT email FROM login_backup WHERE user_id = ?').get(userId) as { email: string } | undefined)?.email ?? null;
