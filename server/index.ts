@@ -7,7 +7,6 @@ import { once } from 'node:events';
 import { extname, join, normalize } from 'node:path';
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { gzipSync } from 'node:zlib';
 import * as db from './db.ts';
 import * as ai from './ai.ts';
 import { AIError, isModelGone, keyHint, testKey, type AIConfig } from './llm.ts';
