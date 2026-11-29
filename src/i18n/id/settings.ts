@@ -687,6 +687,28 @@ const id: Record<string, string> = {
   'Change {name} from Owner to {role}?': 'Ubah {name} dari Pemilik menjadi {role}?',
   'Make {name} an Admin? Admins can manage members, mailboxes, and workspace settings.': 'Jadikan {name} Admin? Admin bisa mengelola anggota, kotak surat, dan pengaturan workspace.',
   'Make {name} an Owner? Owners have full control over billing, members, and deleting the workspace.': 'Jadikan {name} Pemilik? Pemilik punya kendali penuh atas tagihan, anggota, dan penghapusan workspace.',
+  // Google Admin-style Members directory & Member management view
+  'Account status': 'Status akun',
+  'Admins ({n})': 'Admin ({n})',
+  'All ({n})': 'Semua ({n})',
+  'Back to members': 'Kembali ke anggota',
+  'Filter members': 'Filter anggota',
+  'No members here.': 'Tidak ada anggota di sini.',
+  'No personal company mailbox assigned yet.': 'Belum ada kotak surat pribadi perusahaan yang ditetapkan.',
+  'Profile & photo': 'Profil & foto',
+  'Reactivate': 'Aktifkan lagi',
+  'Remove from {company}': 'Hapus dari {company}',
+  'Remove {name} from {company}? Their personal mailboxes will become unassigned.': 'Hapus {name} dari {company}? Kotak surat pribadi mereka akan menjadi belum ditetapkan.',
+  'Revokes access to this workspace. Their personal mailboxes become unassigned.': 'Mencabut akses ke workspace ini. Kotak surat pribadi mereka menjadi belum ditetapkan.',
+  'Search members…': 'Cari anggota…',
+  'Suspend in {company}': 'Tangguhkan di {company}',
+  'Suspend {name} in {company}? They won’t be able to open this workspace until reactivated. Their emails and files stay safe.': 'Tangguhkan {name} di {company}? Mereka tidak bisa membuka workspace ini sampai diaktifkan lagi. Email dan file mereka tetap aman.',
+  'Suspended ({n})': 'Ditangguhkan ({n})',
+  'Suspended in {company}': 'Ditangguhkan di {company}',
+  'Temporarily block access to this workspace without deleting their emails or files.': 'Blokir sementara akses ke workspace ini tanpa menghapus email atau file mereka.',
+  'They cannot open this workspace. Reactivate to restore access.': 'Mereka tidak bisa membuka workspace ini. Aktifkan lagi untuk memulihkan akses.',
+  'Workspace role': 'Peran di workspace',
+  'e.g. Head of Design': 'mis. Kepala Desain',
 };
 
 export default id;

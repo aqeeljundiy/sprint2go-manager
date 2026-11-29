@@ -281,7 +281,7 @@ interface AppProps {
   otherSignIns?: OtherSignIn[];
   onOtherSignIn?: (userId: string, workspaceId: string) => void;
   onWorkspace?: (id: string) => void;
-  onUpdateUser: (patch: Partial<User>) => void;
+  onUpdateUser: (patch: Partial<User>, targetId?: string) => void;
   /** A bar on top of everything (the try-out's "You're trying sprint2go"). */
   topBar?: React.ReactNode;
 }
@@ -6199,6 +6199,17 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
             myRole={role}
             onInvite={() => openInvite()}
             onRole={(uid2, r) => patchWorkspace(ws.id, { members: ws.members.map((m) => (m.userId === uid2 ? { ...m, role: r } : m)) })}
+            onSuspendMember={(uid2, suspended) => {
+              patchWorkspace(ws.id, {
+                members: ws.members.map((m) => (m.userId === uid2 ? { ...m, suspended: suspended ? { at: new Date().toISOString(), by: user.id } : undefined } : m)),
+              });
+              const who = allUsers.find((x) => x.id === uid2)?.name ?? t('Member');
+              showToast({ text: suspended ? t('{name} is suspended in {company}', { name: who, company: ws.name }) : t('{name} can open {company} again', { name: who, company: ws.name }) });
+            }}
+            onUpdateMember={(uid2, patch) => {
+              onUpdateUser(patch, uid2);
+              showToast({ text: t('Profile updated') });
+            }}
             onRemoveMember={(uid2) => {
               patchWorkspace(ws.id, {
                 members: ws.members.filter((m) => m.userId !== uid2),

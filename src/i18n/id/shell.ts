@@ -444,6 +444,9 @@ const id: Record<string, string> = {
   'Workspaces for {email}': 'Workspace untuk {email}',
   '{n} mailboxes': '{n} kotak surat',
   'Added {name} to {company}. They sign in as {email}': '{name} ditambahkan ke {company}. Mereka masuk sebagai {email}',
+  'Profile updated': 'Profil diperbarui',
+  '{name} can open {company} again': '{name} bisa membuka {company} lagi',
+  '{name} is suspended in {company}': '{name} ditangguhkan di {company}',
 };
 
 export default id;

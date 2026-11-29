@@ -236,7 +236,7 @@ function ServerRoot({ me, others }: { me: string; others: OtherSignIn[] }) {
       const { link } = (await r.json()) as { link: string | null };
       return link ? `${location.origin}${link}` : null; // null: they already sign in, nothing to send
       }}
-      onUpdateUser={(patch) => setUsers((list) => list.map((x) => (x.id === user.id ? { ...x, ...patch } : x)))}
+      onUpdateUser={(patch, targetId) => setUsers((list) => list.map((x) => (x.id === (targetId ?? user.id) ? { ...x, ...patch } : x)))}
     />
     {joinDialog}
     </>
@@ -330,7 +330,7 @@ function DemoRoot() {
         setUsers((list) => [...list, u]);
         return Promise.resolve(null);
       }}
-      onUpdateUser={(patch) => setUsers((list) => list.map((x) => (x.id === user.id ? { ...x, ...patch } : x)))}
+      onUpdateUser={(patch, targetId) => setUsers((list) => list.map((x) => (x.id === (targetId ?? user.id) ? { ...x, ...patch } : x)))}
     />
   );
 }

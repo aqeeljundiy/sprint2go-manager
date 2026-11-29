@@ -528,6 +528,8 @@ export type Role = 'owner' | 'admin' | 'member';
 export interface Member {
   userId: string;
   role: Role;
+  /** Workspace-level suspension set by a company admin/owner: blocks access to this workspace only, preserving data. */
+  suspended?: { at: string; by: string };
 }
 
 /** A person who signs in to sprint2go. */

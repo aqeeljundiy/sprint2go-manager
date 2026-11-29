@@ -3549,6 +3549,132 @@ fieldset.plain:disabled {
   gap: 6px;
   margin-left: auto;
 }
+.member-dir-toolbar {
+  padding: 0 0 10px;
+  border-bottom: 0;
+  margin-bottom: 2px;
+}
+.member-dir-row {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.member-dir-row:hover {
+  background: var(--hover);
+}
+.member-dir-chev {
+  color: var(--text-3);
+  flex: none;
+}
+.member-detail {
+  display: grid;
+  gap: 14px;
+}
+.member-detail-back {
+  justify-self: start;
+  margin-left: -6px;
+}
+.member-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.member-detail-head h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.member-detail-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.member-detail-card h3 {
+  margin: 0;
+  font-size: 13.5px;
+}
+.member-detail-card .role-confirm {
+  margin: 0;
+}
+.member-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.member-profile-grid .field {
+  margin: 0;
+}
+.member-detail-save {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.member-team-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.member-team-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.member-team-chip.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.member-team-chip:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.member-team-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.member-boxes {
+  display: grid;
+  gap: 4px;
+}
+.member-lifecycle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.member-lifecycle-row > span {
+  display: grid;
+  gap: 2px;
+}
+.member-lifecycle-row strong {
+  font-size: 13.5px;
+}
+.member-lifecycle-row small {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.member-danger-card {
+  border-color: color-mix(in srgb, var(--danger, #c0392b) 25%, var(--border));
+}
 .access-toolbar {
   display: flex;
   flex-wrap: wrap;

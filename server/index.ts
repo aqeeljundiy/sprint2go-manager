@@ -246,7 +246,7 @@ if (process.env.S2G_PURGE_DEMO === '1' && process.env.NODE_ENV === 'production' 
 
 type Ws = { id: string; members: { userId: string; role: string }[]; accounts?: { id: string }[]; ai?: { jobs?: Record<string, { provider: string; model: string; fallback?: string; typed?: boolean }>; providers?: { id: string; status: string; model?: string }[]; payer?: string } };
 const workspaces = () => db.allDocs('workspaces') as unknown as Ws[];
-const memberOf = (userId: string) => workspaces().filter((w) => w.members.some((m) => m.userId === userId));
+const memberOf = (userId: string) => workspaces().filter((w) => w.members.some((m: any) => m.userId === userId && !m.suspended));
 /** A company with one more member: their role, an optional mailbox of their own, and the shared inboxes they open. */
 function addMember(ws: any, userId: string, role: 'owner' | 'admin' | 'member', mailbox: { email: string; name: string } | null, shared: string[]) {
   const accounts = (ws.accounts ?? []).map((a: any) => (shared.includes(a.id) && !(a.users ?? []).includes(userId) ? { ...a, users: [...(a.users ?? []), userId] } : a));
@@ -1679,7 +1679,19 @@ function applySync(me: string, incoming: any, from: { conn?: string; operator?: 
     if (coll === 'messages') d = chatRules.guardFollow(d, before, me);
     if (coll === 'users') {
       if (d.id === me) return d; // own profile: already shaped
-      if (before) return null; // nobody edits someone else's record
+      if (before) {
+        // A workspace admin/owner may update a teammate's display profile (photo, name, title, department), never their login email or keys.
+        const canEditTeammate = workspaces().some((w) => isAdminOf(me, w.id) && w.members.some((m: any) => m.userId === d.id));
+        if (!canEditTeammate) return null;
+        const { photo, name, title, department } = d as any;
+        return {
+          ...before,
+          ...(typeof name === 'string' && name.trim() ? { name: name.trim() } : {}),
+          photo: 'photo' in (d as any) ? photo : before.photo,
+          title: 'title' in (d as any) ? title : before.title,
+          department: 'department' in (d as any) ? department : before.department,
+        } as db.Doc;
+      }
       if (!admin && mine.size) return null; // new people come in through invites, which admins send
       // One person per sign-in email: a new record can't take an address someone already signs in with.
       if ((d as any).email && db.findLogin(String((d as any).email).toLowerCase())) return (say(mark('Someone already signs in with that email. Invite them and they can accept.')), null);

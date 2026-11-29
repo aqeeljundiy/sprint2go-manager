@@ -7,7 +7,7 @@ import { PushScreen } from './ui/PushScreen';
 import { usePhone } from '../mobile/media';
 import { doneSettingsList, takeSettingsList } from './settingsList';
 import { term, brand as product } from '../terms';
-import { Handshake, Ban, Bell, Building2, ChevronDown, ChevronRight, Columns3, CreditCard, HardDrive, KeyRound, KeySquare, Stamp, LayoutGrid, UserPlus, Inbox, Plus, Sparkles, Trash2, Users, Keyboard, Menu, Palette, PenLine, ShieldCheck, UserRound, Video, type LucideIcon, FlaskConical, Send, LifeBuoy, FolderInput, Search, ArrowUpDown, X } from 'lucide-react';
+import { Handshake, Ban, Bell, Building2, ChevronDown, ChevronRight, Columns3, CreditCard, HardDrive, KeyRound, KeySquare, Stamp, LayoutGrid, UserPlus, Inbox, Plus, Sparkles, Trash2, Users, Keyboard, Menu, Palette, PenLine, ShieldCheck, UserRound, Video, type LucideIcon, FlaskConical, Send, LifeBuoy, FolderInput, Search, ArrowUpDown, X, ArrowLeft, UserX, UserCheck } from 'lucide-react';
 import { postJson } from './mail/teamsApi';
 import { ACCENTS, type Settings } from '../settings';
 import { mailState, type MailState } from '../mailStatus';
@@ -154,6 +154,8 @@ interface Props {
   myRole: Role;
   onInvite: () => void;
   onRole: (userId: string, role: Role) => void;
+  onSuspendMember?: (userId: string, suspended: boolean) => void;
+  onUpdateMember?: (userId: string, patch: Partial<Pick<User, 'name' | 'photo' | 'title' | 'department'>>) => void;
   onRemoveMember: (userId: string) => void;
   /** Who opens a mailbox; `readOnly` (when given) also sets who of them can only read a shared inbox. */
   onAccess: (accountId: string, users: string[], readOnly?: string[]) => void;
@@ -339,7 +341,7 @@ function SectionScreen({ phone, open, title, onBack, children }: { phone: boolea
   ) : null;
 }
 
-export function SettingsPage({ email, settings: s, update, section, onSection, usage, onMenu, workspace: ws, workspaces, onSwitchWorkspace, onWorkspace, onHolidays, holidayCal, onAddAccount, onRemoveAccount, mailExtras, users, me, onPhoto, onProfile, onPreviewOnboarding, myApps, myRole, onInvite, onRole, onRemoveMember, onAccess, blocked, onUnblock, admin, demo, embedded, mailTeams, accountState }: Props & { embedded?: boolean }) {
+export function SettingsPage({ email, settings: s, update, section, onSection, usage, onMenu, workspace: ws, workspaces, onSwitchWorkspace, onWorkspace, onHolidays, holidayCal, onAddAccount, onRemoveAccount, mailExtras, users, me, onPhoto, onProfile, onPreviewOnboarding, myApps, myRole, onInvite, onRole, onSuspendMember, onUpdateMember, onRemoveMember, onAccess, blocked, onUnblock, admin, demo, embedded, mailTeams, accountState }: Props & { embedded?: boolean }) {
   // Phones: the list of sections, and the one open over it (Settings opened for one section starts on it).
   const onPhone = usePhone();
   const phone = onPhone && !embedded;
@@ -352,7 +354,6 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
   const [routingGuide, setRoutingGuide] = useState(false);
   const [accessType, setAccessType] = useState(''); // Guest access: '' = every project, or one project type
   // A removed member or mailbox folds away instead of vanishing (the remove happens in a dialog or in App).
-  const memberRows = useLeaving(ws.members, (m) => m.userId);
   const accountRows = useLeaving(ws.accounts.filter((a) => !a.temp), (a) => a.id);
   const canManage = myRole !== 'member';
   const realMail = server.on && !caps.demo; // a real server, not the standalone demo
@@ -376,7 +377,6 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
     .filter((b) => b.tabs.length > 0);
   const activeBucket = desktopNav.find((b) => b.tabs.includes(section));
   const [routingOpen, setRoutingOpen] = useState(false);
-  const [pendingRole, setPendingRole] = useState<{ userId: string; from: Role; to: Role } | null>(null);
   // Mail routing (some mail stays with Google or Microsoft): in place on desktop, its own screen on phones.
   const routingBlock = (
   <div className="set-block routing-block">
@@ -445,7 +445,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
             <>
               <WorkspaceLogo ws={ws} size={28} />
               <div className="settings-head-text">
-                <h1>{t('{name} settings', { name: companyLabel })}</h1>
+                <h1>{workspaces && workspaces.length > 1 ? t('Workspace settings') : t('{name} settings', { name: companyLabel })}</h1>
                 <span className="set-scope-sub">{primaryDomain(ws) || t('Workspace')}</span>
               </div>
               {workspaces && workspaces.length > 1 && onSwitchWorkspace && (
@@ -466,7 +466,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
               {t('You')}
             </button>
             <button type="button" role="tab" aria-selected={scope === 'workspace'} className={scope === 'workspace' ? 'on' : ''} onClick={() => switchScope('workspace')}>
-              {companyLabel}
+              {workspaces && workspaces.length > 1 ? t('Workspace') : companyLabel}
             </button>
           </div>
         </div>
@@ -624,199 +624,37 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
 
           {section === 'members' && (
             <>
-              <h2>{t('Members')}</h2>
-              <p className="set-intro">{t('People in {company} and their personal company mailboxes.', { company: ws.name || t('this workspace') })}</p>
               {onPhone ? (
-                <div className="set-rows">
-                  <MembersPhone ws={ws} users={users} me={me} canManage={canManage} onRole={onRole} onRemove={onRemoveMember} onInvite={onInvite} />
-                </div>
+                <>
+                  <h2>{t('Members')}</h2>
+                  <p className="set-intro">{t('People in {company} and their personal company mailboxes.', { company: ws.name || t('this workspace') })}</p>
+                  <div className="set-rows">
+                    <MembersPhone ws={ws} users={users} me={me} canManage={canManage} onRole={onRole} onRemove={onRemoveMember} onInvite={onInvite} />
+                  </div>
+                </>
               ) : (
-              <div className="acct-list">
-                {memberRows.map(({ item: m, leaving }) => {
-                  const u = users.find((x) => x.id === m.userId);
-                  if (!u) return null;
-                  const owners = ws.members.filter((x) => x.role === 'owner').length;
-                  const myBoxes = ws.accounts.filter((a) => !a.temp && a.kind === 'personal' && a.users.includes(m.userId));
-                  const primaryBox = myBoxes[0]?.email ?? u.email;
-                  const extraBoxes = myBoxes.slice(1);
-                  const badBox = myBoxes.find((b) => !stateOf(b).ok);
-                  const boxState = myBoxes.length ? stateOf(badBox ?? myBoxes[0]) : null;
-                  return (
-                    <div key={m.userId} className={`acct-block${leaving ? ' row-leaving' : ''}`}>
-                    <div className="acct-row">
-                      <PersonCell
-                        person={u}
-                        sub={primaryBox}
-                        badges={
-                          <>
-                            {m.userId === me && <Badge tone="accent">{t('You')}</Badge>}
-                            {extraBoxes.length > 0 && (
-                              <span title={extraBoxes.map((b) => b.email).join(', ')}>
-                                <Badge>{`+${extraBoxes.length}`}</Badge>
-                              </span>
-                            )}
-                          </>
-                        }
-                      />
-                      {boxState && (
-                        <span title={boxState.hint}>
-                          <Badge tone={boxState.ok ? 'good' : 'warn'}>{boxState.label}</Badge>
-                        </span>
-                      )}
-                      {canManage && m.userId !== me && !(m.role === 'owner' && (owners === 1 || myRole !== 'owner')) ? (
-                        <Select<Role>
-                          value={pendingRole?.userId === m.userId ? pendingRole.to : m.role}
-                          onChange={(v) => {
-                            if (v === m.role) {
-                              setPendingRole(null);
-                              return;
-                            }
-                            // Promoting to Admin/Owner or demoting an Owner always requires explicit confirmation.
-                            if (v === 'owner' || v === 'admin' || m.role === 'owner') {
-                              setPendingRole({ userId: m.userId, from: m.role, to: v });
-                            } else {
-                              setPendingRole(null);
-                              onRole(m.userId, v);
-                            }
-                          }}
-                          label={t('Role')}
-                          className="role-select"
-                          options={[
-                            { value: 'member', label: t('Member'), hint: t('Uses the apps') },
-                            { value: 'admin', label: t('Admin'), hint: t('Manages people, apps and settings') },
-                            ...(myRole === 'owner' ? [{ value: 'owner' as Role, label: t('Owner'), hint: t('Everything, including billing') }] : []),
-                          ]}
-                        />
-                      ) : (
-                        <span className="role-tag">{roleName(m.role)}</span>
-                      )}
-                      {canManage && myBoxes.length > 0 && (
-                        <button
-                          className={`icon-btn sm${accessOpen === `member:${m.userId}` ? ' on' : ''}`}
-                          title={t('Manage mailboxes for {name}', { name: u.name })}
-                          onClick={() => setAccessOpen((x) => (x === `member:${m.userId}` ? null : `member:${m.userId}`))}
-                        >
-                          <Inbox size={14} />
-                        </button>
-                      )}
-                      {canManage && m.userId !== me && m.role !== 'owner' && (
-                        <button className="icon-btn sm" title={t('Remove from workspace')} onClick={() => onRemoveMember(m.userId)}>
-                          <Trash2 size={14} />
-                        </button>
-                      )}
-                    </div>
-                    <SmoothHeight>
-                    {pendingRole?.userId === m.userId && (
-                      <div className="role-confirm" role="alert">
-                        <span>
-                          {pendingRole.to === 'owner'
-                            ? t('Make {name} an Owner? Owners have full control over billing, members, and deleting the workspace.', { name: u.name })
-                            : pendingRole.to === 'admin'
-                              ? t('Make {name} an Admin? Admins can manage members, mailboxes, and workspace settings.', { name: u.name })
-                              : t('Change {name} from Owner to {role}?', { name: u.name, role: roleName(pendingRole.to) })}
-                        </span>
-                        <div className="role-confirm-actions">
-                          <button type="button" className="ghost-btn sm" onClick={() => setPendingRole(null)}>{t('Cancel')}</button>
-                          <button
-                            type="button"
-                            className={`primary-btn sm${pendingRole.to === 'owner' ? ' danger' : ''}`}
-                            onClick={() => {
-                              onRole(m.userId, pendingRole.to);
-                              setPendingRole(null);
-                            }}
-                          >
-                            {t('Confirm')}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                    </SmoothHeight>
-                    <SmoothHeight>
-                    {accessOpen === `member:${m.userId}` && myBoxes.length > 0 && (
-                      <div className="access-panel">
-                        <small>{t('Personal mailboxes for {name}', { name: u.name })}</small>
-                        {myBoxes.map((b) => {
-                          const iAmDelegate = !!b.delegates?.some((d) => d.userId === me);
-                          const canSelfDelegate = canManage && !b.users.includes(me) && (!b.provider || b.provider === 'sprint2go');
-                          const toggleSelfDelegate = async () => {
-                            const cur = (b.delegates ?? []).map((d) => ({ userId: d.userId, send: d.send, ...(d.silent ? { silent: true } : {}) }));
-                            const next = iAmDelegate ? cur.filter((d) => d.userId !== me) : [...cur, { userId: me, send: 'as' as const, silent: true }];
-                            try {
-                              if (server.on) {
-                                const res = await postJson<{ delegates: Account['delegates'] }>('/api/mail/delegates', { workspaceId: ws.id, accountId: b.id, delegates: next });
-                                onWorkspace({ accounts: ws.accounts.map((a) => (a.id === b.id ? { ...a, delegates: res.delegates?.length ? res.delegates : undefined } : a)) });
-                              } else {
-                                const localDelegates = next.map((d) => ({ ...d, by: me, at: new Date().toISOString() }));
-                                onWorkspace({ accounts: ws.accounts.map((a) => (a.id === b.id ? { ...a, delegates: localDelegates.length ? localDelegates : undefined } : a)) });
-                              }
-                              admin.toast(iAmDelegate ? t('Removed {email} from your Mail', { email: b.email }) : t('{email} added to your Mail', { email: b.email }));
-                            } catch {
-                              admin.toast(t('Couldn’t update mailbox access. Try again.'));
-                            }
-                          };
-                          return (
-                            <div key={b.id} className="access-row mailbox-mgmt-row">
-                              <span className="acct-info">
-                                <strong>{b.email}</strong>
-                                <span title={stateOf(b).hint}><Badge tone={stateOf(b).ok ? 'good' : 'warn'}>{stateOf(b).label}</Badge></span>
-                              </span>
-                              <div className="mailbox-mgmt-actions">
-                                <Select<string>
-                                  value={b.users[0] ?? m.userId}
-                                  onChange={(uid2) => {
-                                    if (!uid2 || uid2 === m.userId) return;
-                                    onAccess(b.id, [uid2], []);
-                                  }}
-                                  label={t('Mailbox owner')}
-                                  width={190}
-                                  options={wsUsers.map((x) => ({ value: x.id, label: x.id === me ? `${x.name} (${t('You')})` : x.name, hint: x.email }))}
-                                />
-                                {canSelfDelegate && (
-                                  <button
-                                    type="button"
-                                    className={`ghost-btn outline sm${iAmDelegate ? ' on' : ''}`}
-                                    title={iAmDelegate ? t('Stop opening this mailbox in your Mail') : t('Open and send from this mailbox using your admin login')}
-                                    onClick={() => void toggleSelfDelegate()}
-                                  >
-                                    <Inbox size={13} /> {iAmDelegate ? t('In your Mail') : t('Open in my Mail')}
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  className="ghost-btn outline sm"
-                                  title={t('Convert to a shared inbox so multiple people can open it')}
-                                  onClick={() => {
-                                    onWorkspace({ accounts: ws.accounts.map((a) => (a.id === b.id ? { ...a, kind: 'shared' } : a)) });
-                                    onSection('mailboxes');
-                                    setAccessOpen(b.id);
-                                    admin.toast(t('{email} is now a shared inbox', { email: b.email }));
-                                  }}
-                                >
-                                  <Users size={13} /> {t('Make shared')}
-                                </button>
-                                {ws.accounts.length > 1 && (
-                                  <button className="icon-btn sm" title={t('Remove mailbox')} onClick={() => onRemoveAccount(b.id)}>
-                                    <Trash2 size={14} />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                        <small className="mailbox-mgmt-hint">{t('Reassign a mailbox to move it to another member, or make it a shared inbox.')}</small>
-                      </div>
-                    )}
-                    </SmoothHeight>
-                    </div>
-                  );
-                })}
-                {canManage && server.on && !demo?.inDemo && <WaitingToJoin workspaceId={ws.id} />}
-                {canManage && (
-                  <button className="acct-add" onClick={onInvite}>
-                    <UserPlus size={16} /> <span>{t('Invite someone')}</span>
-                  </button>
-                )}
-              </div>
+                <MembersAdmin
+                  ws={ws}
+                  users={users}
+                  wsUsers={wsUsers}
+                  me={me}
+                  myRole={myRole}
+                  canManage={canManage}
+                  teams={admin.teams}
+                  onTeams={admin.onTeams}
+                  onRole={onRole}
+                  onSuspendMember={onSuspendMember}
+                  onUpdateMember={onUpdateMember}
+                  onRemoveMember={onRemoveMember}
+                  onInvite={onInvite}
+                  onAccess={onAccess}
+                  onWorkspace={onWorkspace}
+                  onRemoveAccount={onRemoveAccount}
+                  onOpenSharedInbox={(accountId) => (onSection('mailboxes'), setAccessOpen(accountId))}
+                  stateOf={stateOf}
+                  toast={admin.toast}
+                  showWaiting={canManage && server.on && !demo?.inDemo}
+                />
               )}
             </>
           )}
@@ -1548,6 +1386,537 @@ function SharedInboxAccess({
               </div>
             );
           })
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Google Admin Console-style Members directory + click-in Member Management view. */
+function MembersAdmin({
+  ws,
+  users,
+  wsUsers,
+  me,
+  myRole,
+  canManage,
+  teams,
+  onTeams,
+  onRole,
+  onSuspendMember,
+  onUpdateMember,
+  onRemoveMember,
+  onInvite,
+  onAccess,
+  onWorkspace,
+  onRemoveAccount,
+  onOpenSharedInbox,
+  stateOf,
+  toast,
+  showWaiting,
+}: {
+  ws: Workspace;
+  users: User[];
+  wsUsers: User[];
+  me: string;
+  myRole: Role;
+  canManage: boolean;
+  teams: Team[];
+  onTeams: (t: Team[]) => void;
+  onRole: (userId: string, role: Role) => void;
+  onSuspendMember?: (userId: string, suspended: boolean) => void;
+  onUpdateMember?: (userId: string, patch: Partial<Pick<User, 'name' | 'photo' | 'title' | 'department'>>) => void;
+  onRemoveMember: (userId: string) => void;
+  onInvite: () => void;
+  onAccess: (accountId: string, users: string[], readOnly?: string[]) => void;
+  onWorkspace: (patch: Partial<Workspace>) => void;
+  onRemoveAccount: (id: string) => void;
+  onOpenSharedInbox: (accountId: string) => void;
+  stateOf: (a: Account) => MailState;
+  toast: (text: string) => void;
+  showWaiting: boolean;
+}) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'all' | 'admins' | 'suspended'>('all');
+  const [pendingRole, setPendingRole] = useState<{ userId: string; from: Role; to: Role } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'suspend' | 'remove' | null>(null);
+
+  // Reset detail selection when switching workspace
+  useEffect(() => {
+    setSelectedId(null);
+    setPendingRole(null);
+    setConfirmAction(null);
+  }, [ws.id]);
+
+  const selectedMember = selectedId ? ws.members.find((m) => m.userId === selectedId) ?? null : null;
+  const selectedUser = selectedMember ? users.find((u) => u.id === selectedMember.userId) ?? null : null;
+
+  // Editable profile draft for the currently selected member
+  const [draftName, setDraftName] = useState('');
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftDept, setDraftDept] = useState('');
+  useEffect(() => {
+    if (!selectedUser) return;
+    setDraftName(selectedUser.name);
+    setDraftTitle(selectedUser.title ?? '');
+    setDraftDept(selectedUser.department ?? '');
+    setPendingRole(null);
+    setConfirmAction(null);
+  }, [selectedUser?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (selectedMember && selectedUser) {
+    const m = selectedMember;
+    const u = selectedUser;
+    const owners = ws.members.filter((x) => x.role === 'owner').length;
+    const myBoxes = ws.accounts.filter((a) => !a.temp && a.kind === 'personal' && a.users.includes(m.userId));
+    const canEditRole = canManage && m.userId !== me && !(m.role === 'owner' && (owners === 1 || myRole !== 'owner'));
+    const canLifecycle = canManage && m.userId !== me && (m.role !== 'owner' || (myRole === 'owner' && owners > 1));
+    const profileDirty =
+      draftName.trim() !== u.name ||
+      draftTitle.trim() !== (u.title ?? '') ||
+      draftDept.trim() !== (u.department ?? '');
+
+    return (
+      <div className="member-detail">
+        <button type="button" className="ghost-btn sm member-detail-back" onClick={() => setSelectedId(null)}>
+          <ArrowLeft size={14} /> {t('Back to members')}
+        </button>
+
+        <div className="member-detail-head">
+          <div>
+            <h2>
+              {u.name}{' '}
+              {m.userId === me && <Badge tone="accent">{t('You')}</Badge>}{' '}
+              {m.suspended && <Badge tone="warn">{t('Suspended')}</Badge>}
+            </h2>
+            <p className="set-intro">{myBoxes[0]?.email ?? u.email}</p>
+          </div>
+          <span className="role-tag">{roleName(m.role)}</span>
+        </div>
+
+        {/* 1. Profile & Photo (Admin can set employee photo, name, title, department) */}
+        <section className="member-detail-card">
+          <h3>{t('Profile & photo')}</h3>
+          {canManage && onUpdateMember ? (
+            <>
+              <PhotoPicker
+                name={u.name}
+                email={myBoxes[0]?.email ?? u.email}
+                color={u.color}
+                photo={u.photo}
+                size={64}
+                onChange={(photo) => onUpdateMember(u.id, { photo })}
+              />
+              <div className="member-profile-grid">
+                <div className="field">
+                  <label>{t('Name')}</label>
+                  <input value={draftName} onChange={(e) => setDraftName(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label>{t('Job title')}</label>
+                  <input value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} placeholder={t('e.g. Head of Design')} />
+                </div>
+                <div className="field">
+                  <label>{t('Department')}</label>
+                  <input value={draftDept} onChange={(e) => setDraftDept(e.target.value)} placeholder={t('e.g. Design')} />
+                </div>
+              </div>
+              {profileDirty && (
+                <div className="member-detail-save">
+                  <button
+                    type="button"
+                    className="ghost-btn sm"
+                    onClick={() => {
+                      setDraftName(u.name);
+                      setDraftTitle(u.title ?? '');
+                      setDraftDept(u.department ?? '');
+                    }}
+                  >
+                    {t('Cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    className="primary-btn sm"
+                    disabled={!draftName.trim()}
+                    onClick={() =>
+                      onUpdateMember(u.id, {
+                        name: draftName.trim(),
+                        title: draftTitle.trim(),
+                        department: draftDept.trim() || undefined,
+                      })
+                    }
+                  >
+                    {t('Save changes')}
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="acct-row">
+              <PersonCell person={u} sub={[u.title, u.department].filter(Boolean).join(' · ') || u.email} size={40} />
+            </div>
+          )}
+        </section>
+
+        {/* 2. Workspace Access Level (Role) */}
+        <section className="member-detail-card">
+          <h3>{t('Workspace role')}</h3>
+          <div className="member-lifecycle-row">
+            <span>
+              <strong>{roleName(m.role)}</strong>
+              <small>
+                {m.role === 'owner'
+                  ? t('Everything, including billing')
+                  : m.role === 'admin'
+                    ? t('Manages people, apps and settings')
+                    : t('Uses the apps')}
+              </small>
+            </span>
+            {canEditRole && (
+              <Select<Role>
+                value={pendingRole?.userId === m.userId ? pendingRole.to : m.role}
+                onChange={(v) => {
+                  if (v === m.role) return setPendingRole(null);
+                  if (v === 'owner' || v === 'admin' || m.role === 'owner') {
+                    setPendingRole({ userId: m.userId, from: m.role, to: v });
+                  } else {
+                    setPendingRole(null);
+                    onRole(m.userId, v);
+                  }
+                }}
+                label={t('Role')}
+                className="role-select"
+                options={[
+                  { value: 'member', label: t('Member'), hint: t('Uses the apps') },
+                  { value: 'admin', label: t('Admin'), hint: t('Manages people, apps and settings') },
+                  ...(myRole === 'owner' ? [{ value: 'owner' as Role, label: t('Owner'), hint: t('Everything, including billing') }] : []),
+                ]}
+              />
+            )}
+          </div>
+          <SmoothHeight>
+            {pendingRole?.userId === m.userId && (
+              <div className="role-confirm" role="alert">
+                <span>
+                  {pendingRole.to === 'owner'
+                    ? t('Make {name} an Owner? Owners have full control over billing, members, and deleting the workspace.', { name: u.name })
+                    : pendingRole.to === 'admin'
+                      ? t('Make {name} an Admin? Admins can manage members, mailboxes, and workspace settings.', { name: u.name })
+                      : t('Change {name} from Owner to {role}?', { name: u.name, role: roleName(pendingRole.to) })}
+                </span>
+                <div className="role-confirm-actions">
+                  <button type="button" className="ghost-btn sm" onClick={() => setPendingRole(null)}>{t('Cancel')}</button>
+                  <button
+                    type="button"
+                    className={`primary-btn sm${pendingRole.to === 'owner' ? ' danger' : ''}`}
+                    onClick={() => {
+                      onRole(m.userId, pendingRole.to);
+                      setPendingRole(null);
+                    }}
+                  >
+                    {t('Confirm')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </SmoothHeight>
+        </section>
+
+        {/* 3. Teams */}
+        {teams.length > 0 && (
+          <section className="member-detail-card">
+            <h3>{t('Teams')}</h3>
+            <div className="member-team-chips">
+              {teams.map((tm) => {
+                const inTeam = tm.members.includes(u.id);
+                return (
+                  <button
+                    key={tm.id}
+                    type="button"
+                    disabled={!canManage}
+                    className={`member-team-chip${inTeam ? ' on' : ''}`}
+                    onClick={() => {
+                      const next = teams.map((x) =>
+                        x.id === tm.id ? { ...x, members: inTeam ? x.members.filter((id) => id !== u.id) : [...x.members, u.id] } : x,
+                      );
+                      onTeams(next);
+                    }}
+                  >
+                    <span className="member-team-dot" style={{ background: tm.color }} />
+                    {tm.name}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* 4. Personal Mailboxes */}
+        <section className="member-detail-card">
+          <h3>{t('Personal mailboxes')}</h3>
+          {myBoxes.length === 0 ? (
+            <p className="muted small">{t('No personal company mailbox assigned yet.')}</p>
+          ) : (
+            <div className="member-boxes">
+              {myBoxes.map((b) => {
+                const iAmDelegate = !!b.delegates?.some((d) => d.userId === me);
+                const canSelfDelegate = canManage && !b.users.includes(me) && (!b.provider || b.provider === 'sprint2go');
+                const toggleSelfDelegate = async () => {
+                  const cur = (b.delegates ?? []).map((d) => ({ userId: d.userId, send: d.send, ...(d.silent ? { silent: true } : {}) }));
+                  const next = iAmDelegate ? cur.filter((d) => d.userId !== me) : [...cur, { userId: me, send: 'as' as const, silent: true }];
+                  try {
+                    if (server.on) {
+                      const res = await postJson<{ delegates: Account['delegates'] }>('/api/mail/delegates', { workspaceId: ws.id, accountId: b.id, delegates: next });
+                      onWorkspace({ accounts: ws.accounts.map((a) => (a.id === b.id ? { ...a, delegates: res.delegates?.length ? res.delegates : undefined } : a)) });
+                    } else {
+                      const localDelegates = next.map((d) => ({ ...d, by: me, at: new Date().toISOString() }));
+                      onWorkspace({ accounts: ws.accounts.map((a) => (a.id === b.id ? { ...a, delegates: localDelegates.length ? localDelegates : undefined } : a)) });
+                    }
+                    toast(iAmDelegate ? t('Removed {email} from your Mail', { email: b.email }) : t('{email} added to your Mail', { email: b.email }));
+                  } catch {
+                    toast(t('Couldn’t update mailbox access. Try again.'));
+                  }
+                };
+                return (
+                  <div key={b.id} className="access-row mailbox-mgmt-row">
+                    <span className="acct-info">
+                      <strong>{b.email}</strong>
+                      <span title={stateOf(b).hint}><Badge tone={stateOf(b).ok ? 'good' : 'warn'}>{stateOf(b).label}</Badge></span>
+                    </span>
+                    {canManage && (
+                      <div className="mailbox-mgmt-actions">
+                        <Select<string>
+                          value={b.users[0] ?? m.userId}
+                          onChange={(uid2) => {
+                            if (!uid2 || uid2 === m.userId) return;
+                            onAccess(b.id, [uid2], []);
+                          }}
+                          label={t('Mailbox owner')}
+                          width={180}
+                          options={wsUsers.map((x) => ({ value: x.id, label: x.id === me ? `${x.name} (${t('You')})` : x.name, hint: x.email }))}
+                        />
+                        {canSelfDelegate && (
+                          <button
+                            type="button"
+                            className={`ghost-btn outline sm${iAmDelegate ? ' on' : ''}`}
+                            title={iAmDelegate ? t('Stop opening this mailbox in your Mail') : t('Open and send from this mailbox using your admin login')}
+                            onClick={() => void toggleSelfDelegate()}
+                          >
+                            <Inbox size={13} /> {iAmDelegate ? t('In your Mail') : t('Open in my Mail')}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="ghost-btn outline sm"
+                          title={t('Convert to a shared inbox so multiple people can open it')}
+                          onClick={() => {
+                            onWorkspace({ accounts: ws.accounts.map((a) => (a.id === b.id ? { ...a, kind: 'shared' } : a)) });
+                            onOpenSharedInbox(b.id);
+                            toast(t('{email} is now a shared inbox', { email: b.email }));
+                          }}
+                        >
+                          <Users size={13} /> {t('Make shared')}
+                        </button>
+                        {ws.accounts.length > 1 && (
+                          <button className="icon-btn sm" title={t('Remove mailbox')} onClick={() => onRemoveAccount(b.id)}>
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <small className="mailbox-mgmt-hint">{t('Reassign a mailbox to move it to another member, or make it a shared inbox.')}</small>
+            </div>
+          )}
+        </section>
+
+        {/* 5. Account Lifecycle: Suspend / Reactivate / Remove */}
+        {canLifecycle && (
+          <section className="member-detail-card member-danger-card">
+            <h3>{t('Account status')}</h3>
+            {onSuspendMember && (
+              <div className="member-lifecycle-row">
+                <span>
+                  <strong>{m.suspended ? t('Suspended in {company}', { company: ws.name }) : t('Suspend in {company}', { company: ws.name })}</strong>
+                  <small>
+                    {m.suspended
+                      ? t('They cannot open this workspace. Reactivate to restore access.')
+                      : t('Temporarily block access to this workspace without deleting their emails or files.')}
+                  </small>
+                </span>
+                {m.suspended ? (
+                  <button type="button" className="primary-btn sm" onClick={() => onSuspendMember(u.id, false)}>
+                    <UserCheck size={13} /> {t('Reactivate')}
+                  </button>
+                ) : (
+                  <button type="button" className="ghost-btn outline sm" onClick={() => setConfirmAction(confirmAction === 'suspend' ? null : 'suspend')}>
+                    <UserX size={13} /> {t('Suspend')}
+                  </button>
+                )}
+              </div>
+            )}
+            <SmoothHeight>
+              {confirmAction === 'suspend' && onSuspendMember && (
+                <div className="role-confirm" role="alert">
+                  <span>{t('Suspend {name} in {company}? They won’t be able to open this workspace until reactivated. Their emails and files stay safe.', { name: u.name, company: ws.name })}</span>
+                  <div className="role-confirm-actions">
+                    <button type="button" className="ghost-btn sm" onClick={() => setConfirmAction(null)}>{t('Cancel')}</button>
+                    <button
+                      type="button"
+                      className="primary-btn sm danger"
+                      onClick={() => {
+                        onSuspendMember(u.id, true);
+                        setConfirmAction(null);
+                      }}
+                    >
+                      {t('Suspend')}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </SmoothHeight>
+            {m.role !== 'owner' && (
+              <>
+                <div className="member-lifecycle-row">
+                  <span>
+                    <strong>{t('Remove from {company}', { company: ws.name })}</strong>
+                    <small>{t('Revokes access to this workspace. Their personal mailboxes become unassigned.')}</small>
+                  </span>
+                  <button type="button" className="ghost-btn outline sm danger" onClick={() => setConfirmAction(confirmAction === 'remove' ? null : 'remove')}>
+                    <Trash2 size={13} /> {t('Remove')}
+                  </button>
+                </div>
+                <SmoothHeight>
+                  {confirmAction === 'remove' && (
+                    <div className="role-confirm" role="alert">
+                      <span>{t('Remove {name} from {company}? Their personal mailboxes will become unassigned.', { name: u.name, company: ws.name })}</span>
+                      <div className="role-confirm-actions">
+                        <button type="button" className="ghost-btn sm" onClick={() => setConfirmAction(null)}>{t('Cancel')}</button>
+                        <button
+                          type="button"
+                          className="primary-btn sm danger"
+                          onClick={() => {
+                            onRemoveMember(u.id);
+                            setSelectedId(null);
+                          }}
+                        >
+                          {t('Remove')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </SmoothHeight>
+              </>
+            )}
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  const adminCount = ws.members.filter((m) => m.role !== 'member').length;
+  const suspendedCount = ws.members.filter((m) => !!m.suspended).length;
+  const q = query.trim().toLowerCase();
+  const visible = ws.members
+    .map((m) => ({ m, u: users.find((x) => x.id === m.userId) }))
+    .filter((row): row is { m: Workspace['members'][number]; u: User } => !!row.u)
+    .filter(({ m, u }) => {
+      if (filter === 'admins' && m.role === 'member') return false;
+      if (filter === 'suspended' && !m.suspended) return false;
+      if (!q) return true;
+      const boxes = ws.accounts.filter((a) => !a.temp && a.kind === 'personal' && a.users.includes(m.userId));
+      return (
+        u.name.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        (u.title ?? '').toLowerCase().includes(q) ||
+        (u.department ?? '').toLowerCase().includes(q) ||
+        boxes.some((b) => b.email.toLowerCase().includes(q))
+      );
+    });
+
+  return (
+    <>
+      <h2>{t('Members')}</h2>
+      <p className="set-intro">{t('People in {company} and their personal company mailboxes.', { company: ws.name || t('this workspace') })}</p>
+      <div className="access-toolbar member-dir-toolbar">
+        <label className="access-search">
+          <Search size={13} />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('Search members…')}
+            aria-label={t('Search members…')}
+          />
+          {query && (
+            <button type="button" className="access-search-clear" onClick={() => setQuery('')} aria-label={t('Clear search')}>
+              <X size={12} />
+            </button>
+          )}
+        </label>
+        <div className="access-filters" role="group" aria-label={t('Filter members')}>
+          <button type="button" className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>
+            {t('All ({n})', { n: ws.members.length })}
+          </button>
+          <button type="button" className={filter === 'admins' ? 'on' : ''} onClick={() => setFilter('admins')}>
+            {t('Admins ({n})', { n: adminCount })}
+          </button>
+          {suspendedCount > 0 && (
+            <button type="button" className={filter === 'suspended' ? 'on' : ''} onClick={() => setFilter('suspended')}>
+              {t('Suspended ({n})', { n: suspendedCount })}
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="acct-list">
+        {visible.length === 0 ? (
+          <div className="access-empty">{q ? t('No people match “{q}”.', { q: query.trim() }) : t('No members here.')}</div>
+        ) : (
+          visible.map(({ m, u }) => {
+            const myBoxes = ws.accounts.filter((a) => !a.temp && a.kind === 'personal' && a.users.includes(m.userId));
+            const primaryBox = myBoxes[0]?.email ?? u.email;
+            const extraBoxes = myBoxes.slice(1);
+            const badBox = myBoxes.find((b) => !stateOf(b).ok);
+            const boxState = myBoxes.length ? stateOf(badBox ?? myBoxes[0]) : null;
+            const sub = u.title ? `${u.title} · ${primaryBox}` : primaryBox;
+            return (
+              <div key={m.userId} className="acct-block">
+                <button type="button" className="acct-row member-dir-row" onClick={() => setSelectedId(m.userId)}>
+                  <PersonCell
+                    person={u}
+                    sub={sub}
+                    badges={
+                      <>
+                        {m.userId === me && <Badge tone="accent">{t('You')}</Badge>}
+                        {m.suspended && <Badge tone="warn">{t('Suspended')}</Badge>}
+                        {extraBoxes.length > 0 && (
+                          <span title={extraBoxes.map((b) => b.email).join(', ')}>
+                            <Badge>{`+${extraBoxes.length}`}</Badge>
+                          </span>
+                        )}
+                      </>
+                    }
+                  />
+                  {!m.suspended && boxState && (
+                    <span title={boxState.hint}>
+                      <Badge tone={boxState.ok ? 'good' : 'warn'}>{boxState.label}</Badge>
+                    </span>
+                  )}
+                  <span className="role-tag">{roleName(m.role)}</span>
+                  <ChevronRight size={15} className="member-dir-chev" />
+                </button>
+              </div>
+            );
+          })
+        )}
+        {showWaiting && <WaitingToJoin workspaceId={ws.id} />}
+        {canManage && (
+          <button className="acct-add" onClick={onInvite}>
+            <UserPlus size={16} /> <span>{t('Invite someone')}</span>
+          </button>
         )}
       </div>
     </>
