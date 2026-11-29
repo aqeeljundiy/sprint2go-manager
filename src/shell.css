@@ -3114,8 +3114,11 @@ aside.sidebar.collapsed .sb-panel .compose-btn {
 }
 .acct-list {
   display: grid;
+  gap: 2px;
+  padding: 6px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
+  background: var(--surface);
   overflow: hidden;
 }
 .acct-row {
@@ -3123,7 +3126,8 @@ aside.sidebar.collapsed .sb-panel .compose-btn {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--border);
+  border-radius: 9px;
+  transition: background 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .acct-icon {
   display: grid;
@@ -3414,10 +3418,15 @@ fieldset.plain:disabled {
 
 /* Shared inbox access */
 .acct-block {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0;
 }
 .acct-block .acct-row {
   border-bottom: 0;
+}
+.acct-list > .acct-add {
+  margin-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-radius: 0 0 8px 8px;
 }
 .access-btn {
   gap: 4px;
@@ -3549,10 +3558,33 @@ fieldset.plain:disabled {
   gap: 6px;
   margin-left: auto;
 }
+@keyframes memberDrillIn {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes memberListIn {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.member-dir {
+  animation: memberListIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 .member-dir-toolbar {
-  padding: 0 0 10px;
+  padding: 0 0 12px;
   border-bottom: 0;
-  margin-bottom: 2px;
+  margin-bottom: 4px;
 }
 .member-dir-row {
   width: 100%;
@@ -3562,17 +3594,33 @@ fieldset.plain:disabled {
   text-align: left;
   cursor: pointer;
   font: inherit;
+  transition: background 140ms cubic-bezier(0.22, 1, 0.36, 1), transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .member-dir-row:hover {
   background: var(--hover);
 }
+.member-dir-row:active {
+  transform: scale(0.995);
+}
 .member-dir-chev {
   color: var(--text-3);
   flex: none;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms ease;
+}
+.member-dir-row:hover .member-dir-chev {
+  transform: translateX(2px);
+  color: var(--text-2);
 }
 .member-detail {
   display: grid;
-  gap: 14px;
+  gap: 16px;
+  animation: memberDrillIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .member-dir,
+  .member-detail {
+    animation: none;
+  }
 }
 .member-detail-back {
   justify-self: start;

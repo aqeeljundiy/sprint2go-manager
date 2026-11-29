@@ -1838,7 +1838,7 @@ function MembersAdmin({
     });
 
   return (
-    <>
+    <div className="member-dir">
       <h2>{t('Members')}</h2>
       <p className="set-intro">{t('People in {company} and their personal company mailboxes.', { company: ws.name || t('this workspace') })}</p>
       <div className="access-toolbar member-dir-toolbar">
@@ -1919,6 +1919,6 @@ function MembersAdmin({
           </button>
         )}
       </div>
-    </>
+    </div>
   );
 }

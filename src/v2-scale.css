@@ -11478,7 +11478,9 @@ html:where(.s2v2),
     gap: 8px
 }
 :where(:root.s2v2) .over-time {
-    margin-top: 16px
+    margin-top: 24px;
+    max-width: 640px;
+    padding: 20px 24px
 }
 :where(:root.s2v2) .over-time h3 {
     margin: 0 0 4px
@@ -11497,7 +11499,7 @@ html:where(.s2v2),
 }
 :where(:root.s2v2) .ot-table th {
     font-weight: 600;
-    padding: 4px 8px 4px 0
+    padding: 8px 16px 8px 0
 }
 :where(:root.s2v2:not(.s2v2-admin)) .ot-table th {
     font-size: 12px

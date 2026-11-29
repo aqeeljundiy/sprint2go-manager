@@ -106,8 +106,8 @@ export function PastClients({ clients, tasks, canManage, onOpen, onReactivate }:
                 {rows.map((r) => (
                   <tr key={r.m}>
                     <td>{month(r.m + '-01')}</td>
-                    <td>{r.started.length ? r.started.map(name) : <span className="muted">{t('none')}</span>}</td>
-                    <td>{r.ended.length ? r.ended.map(name) : <span className="muted">{t('none')}</span>}</td>
+                    <td>{r.started.length ? r.started.map(name) : <span className="muted" aria-label={t('none')}>–</span>}</td>
+                    <td>{r.ended.length ? r.ended.map(name) : <span className="muted" aria-label={t('none')}>–</span>}</td>
                   </tr>
                 ))}
               </tbody>
