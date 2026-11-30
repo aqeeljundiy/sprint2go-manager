@@ -8,7 +8,7 @@ Xvfb :99 -screen 0 1280x720x24 -nolisten tcp &
 # and a SEPARATE silent mic sink so meeting audio never loops back into the virtual microphone.
 export XDG_RUNTIME_DIR=/tmp/runtime-root
 mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
-pulseaudio -D --exit-idle-time=-1 --disallow-exit --high-priority=no --realtime-scheduling=no \
+pulseaudio -D --exit-idle-time=-1 --disallow-exit \
   --log-target=stderr \
   --load="module-null-sink sink_name=bot rate=48000 channels=2 sink_properties=device.description=Bot" \
   --load="module-null-sink sink_name=mic_silence rate=48000 channels=1 sink_properties=device.description=MicSilence" \
