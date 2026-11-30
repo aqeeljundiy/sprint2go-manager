@@ -100,6 +100,11 @@ async function launchBrowser() {
   if (HEADLESS) flags.push('--headless=new');
   if (process.getuid?.() === 0) flags.push('--no-sandbox');
   if (process.platform === 'linux') flags.push('--disable-dev-shm-usage');
+  const proxyUrl = (process.env.BOT_PROXY_URL || '').trim();
+  if (proxyUrl) {
+    flags.push(`--proxy-server=${proxyUrl}`, '--proxy-bypass-list=127.0.0.1;localhost');
+    log('Using configured outbound proxy');
+  }
   const exe = chromePath() || chromium.executablePath();
   profileDir = mkdtempSync(join(tmpdir(), 's2g-chrome-'));
   // Optional signed-in Google bot profile (e.g. BOT_PROFILE_DIR=/app/data/chrome-profile):

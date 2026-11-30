@@ -58,7 +58,8 @@ createServer(async (req, res) => {
     const { pathname } = new URL(req.url, 'http://x');
     // With sprint2go's Authorization header, also says whether the secret matches (a wrong one only shows up here).
     const hasBotAuth = Boolean((process.env.BOT_PROFILE_DIR && existsSync(process.env.BOT_PROFILE_DIR)) || process.env.BOT_COOKIES_JSON || existsSync(process.env.BOT_COOKIES_FILE || '/app/data/google-cookies.json'));
-    if (pathname === '/health') return json(res, 200, { ok: true, version: '2026-11-30', bots: bots.size, hasBotAuth, ...(req.headers.authorization ? { authed: authed(req) } : {}) });
+    const hasProxy = Boolean((process.env.BOT_PROXY_URL || '').trim());
+    if (pathname === '/health') return json(res, 200, { ok: true, version: '2026-11-30', bots: bots.size, hasBotAuth, hasProxy, ...(req.headers.authorization ? { authed: authed(req) } : {}) });
     if (!authed(req)) return json(res, 401, { error: 'Not allowed' });
 
     if (pathname === '/bots' && req.method === 'POST') {
