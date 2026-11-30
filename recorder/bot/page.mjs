@@ -274,8 +274,8 @@ export async function audioLevel(page, ms = 4000) {
 // desktops too. Audio = every remote WebRTC track mixed (see hookAudioTracks).
 export async function startCompositeRecorder(page, { video = true } = {}) {
   return page.evaluate(async (withVideo) => {
-    // Prefer raw tab audio track directly for MediaRecorder (avoids Web Audio buffer underruns on busy VPS CPUs).
-    // Keep AudioContext for level metering and as the WebRTC multi-track mixer fallback.
+    // Default: every remote WebRTC track mixed in this AudioContext (realtime thread end to end).
+    // Tab audio is only used when the bot grabbed it (BOT_TAB_AUDIO=1); it glitches on a busy server.
     const ctx = new AudioContext({ latencyHint: 'playback', sampleRate: 48000 });
     await ctx.resume().catch(() => {});
     const dest = ctx.createMediaStreamDestination();

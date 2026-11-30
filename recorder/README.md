@@ -31,5 +31,8 @@ PUBLIC_URL=https://your-sprint2go-address   # where the recorder can reach sprin
 | `ADMIT_TIMEOUT_MIN` | 10 | Give up if nobody lets the bot in |
 | `ALONE_TIMEOUT_MIN` | 1 | Leave this long after everyone else has gone |
 | `MAX_MEETING_MIN` | 180 | Longest meeting it records |
+| `BOT_TAB_AUDIO` | off | `1` records the tab's audio instead of the call's own streams. Leave off on a server: tab capture drops audio and clicks when the CPU is busy |
+
+On a server the container needs realtime priority for clean sound: ulimits `rtprio=99` and `nice=40` (Dokploy: the application's swarm ulimits). Chrome then runs its audio thread at realtime priority by itself.
 
 Transcription uses the company's speech key from sprint2go (Groq, Deepgram, SumoPod Gemini or OpenAI). With none, the transcript comes from the meeting's live captions.

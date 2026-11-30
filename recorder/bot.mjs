@@ -219,7 +219,10 @@ async function main() {
   await platform.afterJoin(page, log, { captionLanguage: LANGUAGES[lang]?.meet && lang !== 'en' ? { name: LANGUAGES[lang].label.split(' (')[0], pattern: LANGUAGES[lang].meet } : null });
   if (job.announce !== false) await platform.announce(page, `Hi, I'm ${job.botName}. I'm recording this meeting${wantVideo ? '' : "'s audio"} and taking notes.`, log);
 
-  await grabTabAudio(page);
+  // Sound comes from the call's own audio streams, mixed in Web Audio: that whole path runs on Chrome's
+  // realtime audio thread. Tab capture reads at normal priority, so on a busy server it drops audio and
+  // clicks (a 28 s test tone lost 2.6 s that way, and nothing this way). BOT_TAB_AUDIO=1 brings it back.
+  if (process.env.BOT_TAB_AUDIO === '1') await grabTabAudio(page);
   const r = await startCompositeRecorder(page, { video: wantVideo });
   log(`Recording ${wantVideo ? 'video (cameras and screen shares) and audio' : 'audio'}; sound from ${r.tabAudio ? 'the tab' : `${r.audioTracks} call stream${r.audioTracks === 1 ? '' : 's'}`}`);
   setTimeout(async () => {
