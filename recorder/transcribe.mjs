@@ -141,6 +141,17 @@ export async function mixTracks(parts, out) {
   }
 }
 
+// Loudest moment of a recording in dB (0 = full scale, -91 or lower = digital silence). null if unknown.
+export function peakDb(file) {
+  return new Promise((resolve) => {
+    const p = spawn(FFMPEG, ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'volumedetect', '-f', 'null', '-'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = '';
+    p.stderr.on('data', (d) => (err = (err + d).slice(-6000)));
+    p.on('error', () => resolve(null));
+    p.on('close', () => { const m = err.match(/max_volume:s*(-?[d.]+|-inf) dB/); resolve(m ? (m[1] === '-inf' ? -Infinity : Number(m[1])) : null); });
+  });
+}
+
 // Give a video recording the clean mixed audio in place of the sound it was recorded with.
 export async function swapVideoAudio(video, audio) {
   if (!(await stat(video).catch(() => null))?.size || !(await stat(audio).catch(() => null))?.size) return;

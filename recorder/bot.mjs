@@ -3,13 +3,13 @@
 // back to sprint2go by HTTP: status, log lines, live captions, and at the end the transcript.
 // Audio only: the meeting's mixed sound, recorded as Opus in WebM.
 import { chromium } from 'playwright';
-import { cpSync, createWriteStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, createWriteStream, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { platforms } from './bot/platforms.mjs';
 import { stopRecorder, startCompositeRecorder, startTrackRecorders, stopTrackRecorders, grabTabAudio, audioLevel, hookAudioTracks, captionSnapshot, CaptionAssembler } from './bot/page.mjs';
-import { fixRecording, durationSec, mixTracks, swapVideoAudio, transcribeRecording, LANGUAGES, TRANSCRIBERS } from './transcribe.mjs';
+import { fixRecording, durationSec, mixTracks, peakDb, swapVideoAudio, transcribeRecording, LANGUAGES, TRANSCRIBERS } from './transcribe.mjs';
 
 const jobFile = process.argv[2];
 const job = JSON.parse(readFileSync(jobFile, 'utf8'));
@@ -243,15 +243,15 @@ async function main() {
   await platform.afterJoin(page, log, { captionLanguage: LANGUAGES[lang]?.meet && lang !== 'en' ? { name: LANGUAGES[lang].label.split(' (')[0], pattern: LANGUAGES[lang].meet } : null });
   if (job.announce !== false) await platform.announce(page, `Hi, I'm ${job.botName}. I'm recording this meeting${wantVideo ? '' : "'s audio"} and taking notes.`, log);
 
-  // Sound comes from the call's own audio streams, mixed in Web Audio: that whole path runs on Chrome's
-  // realtime audio thread. Tab capture reads at normal priority, so on a busy server it drops audio and
-  // clicks (a 28 s test tone lost 2.6 s that way, and nothing this way). BOT_TAB_AUDIO=1 brings it back.
-  if (process.env.BOT_TAB_AUDIO === '1') await grabTabAudio(page);
+  // The live recording is the tab's own sound: it always has what the meeting played, but on a busy
+  // server it drops bits and clicks. BOT_TAB_AUDIO=0 records a Web Audio mix of the call streams instead.
+  if (process.env.BOT_TAB_AUDIO !== '0') await grabTabAudio(page);
   const r = await startCompositeRecorder(page, { video: wantVideo });
-  // The clean sound: each speaker stream recorded on its own, mixed after the meeting. The live mix
-  // above stays as the fallback (and feeds the sound meter).
+  // Next to it, each speaker stream of the call is recorded on its own and mixed after the meeting. That
+  // recording has no gaps or clicks, but Google Meet's streams can be silent (30 Nov 2026: a whole meeting
+  // came out as digital silence while the tab had the voices), so afterwards the one with sound is kept.
   const streams = await startTrackRecorders(page).catch(() => 0);
-  log(`Recording ${wantVideo ? 'video (cameras and screen shares) and audio' : 'audio'}; sound from ${streams ? `${streams} speaker stream${streams === 1 ? '' : 's'}, each recorded on its own` : r.tabAudio ? 'the tab' : `${r.audioTracks} call stream${r.audioTracks === 1 ? '' : 's'} (live mix)`}`);
+  log(`Recording ${wantVideo ? 'video (cameras and screen shares) and audio' : 'audio'}; sound from ${streams ? `${streams} speaker stream${streams === 1 ? '' : 's'}, each recorded on its own, and ${r.tabAudio ? 'the tab' : 'a live mix'} next to them` : r.tabAudio ? 'the tab' : `${r.audioTracks} call stream${r.audioTracks === 1 ? '' : 's'} (live mix)`}`);
   setTimeout(async () => {
     const lvl = await audioLevel(page, 8000).catch(() => null);
     if (lvl != null) log(lvl > 0.002 ? 'Sound is coming through' : 'Silent so far (nobody talking yet, or no sound reaching the bot)');
@@ -307,15 +307,24 @@ async function finish(page, finalStatus) {
   if (finalStatus === 'stopped' && !recStart) return setStatus('stopped');
   await setStatus('processing');
 
-  // The speaker streams become the recording; if that fails the live mix is already in place.
+  // The speaker streams become the recording when they have sound; otherwise the live recording stays.
+  const streamsFile = join(recDir, `${id}.streams.webm`);
+  const db = (v) => (v == null ? 'unknown' : v === -Infinity ? 'silent' : `${Math.round(v)} dB`);
   try {
-    if (await mixTracks([...trackParts.values()], recFile)) {
-      log(`Sound mixed from ${trackParts.size} speaker stream${trackParts.size === 1 ? '' : 's'}`);
-      if (wantVideo) await swapVideoAudio(videoFile, recFile).catch((e) => log(`The video kept its live sound: ${e.message.slice(0, 120)}`));
-    } else if (recStart) log('No speaker stream was recorded; kept the live mix');
+    if (await mixTracks([...trackParts.values()], streamsFile)) {
+      const [streamsPeak, livePeak] = await Promise.all([peakDb(streamsFile), peakDb(recFile)]);
+      log(`Loudest moment: speaker streams ${db(streamsPeak)}, live recording ${db(livePeak)}`);
+      // Use the streams unless they are silent while the live recording is not.
+      if (streamsPeak != null && (streamsPeak > -50 || !(livePeak > -50))) {
+        renameSync(streamsFile, recFile);
+        log(`Sound mixed from ${trackParts.size} speaker stream${trackParts.size === 1 ? '' : 's'}`);
+        if (wantVideo) await swapVideoAudio(videoFile, recFile).catch((e) => log(`The video kept its live sound: ${e.message.slice(0, 120)}`));
+      } else log('The speaker streams had no sound, so the live recording is kept');
+    } else if (recStart) log('No speaker stream was recorded; kept the live recording');
   } catch (e) {
-    log(`Could not mix the speaker streams (${e.message.slice(0, 120)}); kept the live mix`);
+    log(`Could not mix the speaker streams (${e.message.slice(0, 120)}); kept the live recording`);
   }
+  rmSync(streamsFile, { force: true });
   for (const p of trackParts.values()) rmSync(p.file, { force: true });
 
   // Seekable files with the right length (remux audio and video in parallel so processing finishes faster).
