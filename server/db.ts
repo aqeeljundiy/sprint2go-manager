@@ -12,15 +12,22 @@ mkdirSync(DIR, { recursive: true });
 export const db = new DatabaseSync(join(DIR, 'sprint2go.db'));
 db.exec(`
   PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = NORMAL;
   PRAGMA busy_timeout = 5000;
+  PRAGMA cache_size = -16000;
+  PRAGMA temp_store = MEMORY;
   CREATE TABLE IF NOT EXISTS docs (coll TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT, PRIMARY KEY (coll, id));
+  CREATE INDEX IF NOT EXISTS docs_coll_ws ON docs (coll, json_extract(data, '$.workspaceId'));
+  CREATE INDEX IF NOT EXISTS docs_coll_cal ON docs (coll, json_extract(data, '$.calendarId'));
   CREATE TABLE IF NOT EXISTS logins (user_id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, pw_hash TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS login_backup (user_id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
   CREATE TABLE IF NOT EXISTS invites (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, email TEXT NOT NULL, expires_at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS ai_usage (id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id TEXT NOT NULL, user_id TEXT, job TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, in_tokens INTEGER NOT NULL, out_tokens INTEGER NOT NULL, at TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS ai_usage_ws_at ON ai_usage (workspace_id, at);
   CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, uploaded_by TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, at TEXT NOT NULL);
+  CREATE INDEX IF NOT EXISTS files_ws ON files (workspace_id);
   CREATE TABLE IF NOT EXISTS ai_keys (workspace_id TEXT NOT NULL, provider TEXT NOT NULL, sealed TEXT NOT NULL, base_url TEXT, added_by TEXT, added_at TEXT NOT NULL, PRIMARY KEY (workspace_id, provider));
 `);
 // Which provider really answered: for our own AI (provider 'included') it's the one the operators picked for the job.
@@ -34,11 +41,13 @@ try {
 
 export type Doc = { id: string; [k: string]: unknown };
 
+const selectAllDocs = db.prepare('SELECT data FROM docs WHERE coll = ? ORDER BY rowid');
+const selectOneDoc = db.prepare('SELECT data FROM docs WHERE coll = ? AND id = ?');
 export function allDocs(coll: string): Doc[] {
-  return (db.prepare('SELECT data FROM docs WHERE coll = ? ORDER BY rowid').all(coll) as { data: string }[]).map((r) => JSON.parse(r.data));
+  return (selectAllDocs.all(coll) as { data: string }[]).map((r) => JSON.parse(r.data));
 }
 export function getDoc(coll: string, id: string): Doc | undefined {
-  const r = db.prepare('SELECT data FROM docs WHERE coll = ? AND id = ?').get(coll, id) as { data: string } | undefined;
+  const r = selectOneDoc.get(coll, id) as { data: string } | undefined;
   return r ? JSON.parse(r.data) : undefined;
 }
 const upsert = db.prepare('INSERT INTO docs (coll, id, data, updated_at, updated_by) VALUES (?, ?, ?, ?, ?) ON CONFLICT (coll, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by');

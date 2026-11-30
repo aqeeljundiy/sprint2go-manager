@@ -1,6 +1,6 @@
 import { WaitingToJoin } from './JoinRequests';
 import { appHome } from '../surface';
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { primaryDomain } from '../domains';
 import { SmoothHeight, useLeaving } from './ui/Smooth';
 import { PushScreen } from './ui/PushScreen';
@@ -15,13 +15,8 @@ import { BackupEmailRow } from './BackupEmail';
 import { tj } from '../i18n/tj';
 import { DEFAULT_PERMISSIONS } from '../types';
 import type { Account, AISettings, AppId, BlockRule, CalendarDef, DriveItem, HomeTemplateId, MeetingSettings, Plan, Role, StorageSettings, Team, Todo, User, Workspace } from '../types';
-import { TaskStagesSection } from './admin/TaskStages';
-import { DomainsSection } from './admin/Domains';
 import { Globe } from 'lucide-react';
 import { HOLIDAY_COUNTRIES } from '../data/holidays';
-import { AISection } from './admin/AISection';
-import { BillingSection } from './admin/BillingSection';
-import { UnlimitedSection } from './admin/UnlimitedSection';
 import { AppsSection, MyAppsSection, MeetingsSection, PermissionsSection, SecuritySection, StorageSection, TeamsLink } from './admin/AdminMore';
 import { trialPlan } from '../data/workspaces';
 import { Badge, PersonCell } from './ui/Person';
@@ -29,7 +24,6 @@ import { BrandFields } from './WorkspaceForms';
 import { WorkspaceLogo } from './WorkspaceLogo';
 import type { SettingsSection } from './AccountMenu';
 import { PhotoPicker } from './PhotoPicker';
-import { ClientAccessForm } from './admin/ClientAccessForm';
 import { accessFor } from '../clientView';
 import { Select } from './ui/Select';
 import { zoneOptions } from './ui/zones';
@@ -40,16 +34,23 @@ import { caps } from '../caps';
 import { hasBranding } from '../data/pricing';
 import { relative } from '../utils';
 import { PROJECT_TYPES } from '../terms';
-import { AgencySection } from './admin/AgencySection';
-import { EmailDeliverySection } from './admin/EmailDelivery';
-import { HelpSection } from './HelpSection';
-import { NotificationSettings } from './NotificationSettings';
 import { TwoStepRow } from './TwoStep';
 import { DemoCompanyBlock, type DemoSettings } from './DemoCompany';
 import { AI_APPS_SECTION, AiAppsPage } from './AiAppsPage';
-import { ImportSection } from './imports/ImportSection';
 import { BarDefaults } from '../mobile/BarDefaults';
 import { MAIL_APPS_SECTION, PhoneMailApps } from './PhoneMailApps';
+
+const TaskStagesSection = lazy(() => import('./admin/TaskStages').then((m) => ({ default: m.TaskStagesSection })));
+const DomainsSection = lazy(() => import('./admin/Domains').then((m) => ({ default: m.DomainsSection })));
+const AISection = lazy(() => import('./admin/AISection').then((m) => ({ default: m.AISection })));
+const BillingSection = lazy(() => import('./admin/BillingSection').then((m) => ({ default: m.BillingSection })));
+const UnlimitedSection = lazy(() => import('./admin/UnlimitedSection').then((m) => ({ default: m.UnlimitedSection })));
+const ClientAccessForm = lazy(() => import('./admin/ClientAccessForm').then((m) => ({ default: m.ClientAccessForm })));
+const AgencySection = lazy(() => import('./admin/AgencySection').then((m) => ({ default: m.AgencySection })));
+const EmailDeliverySection = lazy(() => import('./admin/EmailDelivery').then((m) => ({ default: m.EmailDeliverySection })));
+const HelpSection = lazy(() => import('./HelpSection').then((m) => ({ default: m.HelpSection })));
+const NotificationSettings = lazy(() => import('./NotificationSettings').then((m) => ({ default: m.NotificationSettings })));
+const ImportSection = lazy(() => import('./imports/ImportSection').then((m) => ({ default: m.ImportSection })));
 // Mail for teams: delegation, forwarding and POP; mail storage; groups and shared inboxes; retention and rules.
 import { MAIL_ACCESS_SECTION, MailAccess } from './mail/MailAccess';
 import { MAIL_STORAGE_SECTION, MailStorage } from './mail/MailStorage';
@@ -513,6 +514,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
 
         <SectionScreen phone={phone} open={sectionOpen} title={t(SECTIONS.find((x) => x.id === section)?.name ?? 'Settings')} onBack={() => setSectionOpen(false)}>
         <div className="settings-content" key={section}>
+          <Suspense fallback={<p className="muted small">{t('Loading…')}</p>}>
           {!phone && !embedded && activeBucket && activeBucket.tabs.length > 1 && (
             <div className="settings-subtabs segmented" role="tablist" aria-label={activeBucket.label()}>
               {activeBucket.tabs.map((id) => {
@@ -1154,6 +1156,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
           {section === 'billing' && sections.some((x) => x.id === 'billing') && (plan.unlimited ? <UnlimitedSection ws={ws} users={wsUsers} me={me} canManage={canManage} onExport={admin.onExport} toast={admin.toast} /> : <BillingSection ws={ws} people={admin.people} isOwner={myRole === 'owner'} onPlan={admin.onPlan} onExport={admin.onExport} toast={admin.toast} />)}
           {section === 'import' && sections.some((x) => x.id === 'import') && <ImportSection ws={ws} members={wsUsers} projects={admin.projects} toast={admin.toast} />}
           {section === 'security' && <SecuritySection ws={ws} me={me} isOwner={myRole === 'owner'} canManage={canManage} onWorkspace={onWorkspace} onExport={admin.onExport} onDelete={admin.onDelete} onAccount={() => onSection('account')} users={wsUsers} toast={admin.toast} />}
+          </Suspense>
         </div>
         </SectionScreen>
       </div>
