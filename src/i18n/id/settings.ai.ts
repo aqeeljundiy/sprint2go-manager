@@ -77,6 +77,8 @@ const id: Record<string, string> = {
   'AI on your own server, nothing leaves the company': 'AI di server Anda sendiri, tidak ada yang keluar dari perusahaan',
   'Your model': 'Model Anda',
   'from console.deepgram.com': 'dari console.deepgram.com',
+  'sk_… from elevenlabs.io': 'sk_… dari elevenlabs.io',
+  'Best accuracy for Indonesian & mixed-language meetings': 'Akurasi terbaik untuk rapat bahasa Indonesia & campuran',
   'Voice notes and meeting audio': 'Pesan suara dan audio rapat',
   'gsk_… from console.groq.com': 'gsk_… dari console.groq.com',
   'Fast speech to text': 'Suara ke teks yang cepat',

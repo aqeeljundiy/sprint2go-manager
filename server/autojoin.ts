@@ -63,6 +63,7 @@ export async function runAutoJoin(deps: AutoJoinDeps, now = Date.now()): Promise
   try {
     const wss = db.allDocs('workspaces') as any[];
     const users = new Map((db.allDocs('users') as any[]).map((u) => [u.id, u]));
+    const cals = new Map((db.allDocs('calendars') as any[]).map((c) => [c.id, c]));
     // A repeating event: its dates about to start (each one an event of its own, its id saying which date).
     for (const e of expandEvents(db.allDocs('events') as any[], now - BEHIND, now + AHEAD) as any[]) {
       if (!e?.start || e.allDay || !e.userId || e.busy) continue;
@@ -70,8 +71,10 @@ export async function runAutoJoin(deps: AutoJoinDeps, now = Date.now()): Promise
       if (!(start > now - BEHIND && start <= now + AHEAD)) continue;
       const link = meetingLinkOf(e);
       if (!link || !notetakerJoins(link.kind)) continue;
-      // The event's company, else the owner's first (a linked calendar belongs to the person, not one company).
-      const ws = wss.find((w) => w.id === e.workspaceId && (w.members ?? []).some((m: any) => m.userId === e.userId)) ?? wss.find((w) => (w.members ?? []).some((m: any) => m.userId === e.userId));
+      // The event's company (or its calendar's company), else the owner's first active company.
+      const calWsId = e.workspaceId ?? cals.get(e.calendarId)?.workspaceId;
+      const activeMember = (w: any) => (w.members ?? []).some((m: any) => m.userId === e.userId && !m.suspended);
+      const ws = wss.find((w) => w.id === calWsId && activeMember(w)) ?? wss.find((w) => activeMember(w));
       if (!ws || ws.suspended || readOnlyWhy(ws)) continue; // a paused company records nothing
       const owner = users.get(e.userId);
       if (!owner || owner.deletedAt || owner.suspended) continue;

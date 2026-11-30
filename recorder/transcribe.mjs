@@ -59,8 +59,8 @@ export const TRANSCRIBERS = {
     envKey: 'SUMOPOD_API_KEY',
     keyHint: 'Uses the SumoPod key from the AI card (paste here only to change it)',
     base: 'https://ai.sumopod.com/v1',
-    models: ['gemini/gemini-3.5-flash', 'gemini/gemini-3.1-pro-preview'],
-    modelLabels: { 'gemini/gemini-3.5-flash': 'Gemini 3.5 Flash (recommended: fast, cheap)', 'gemini/gemini-3.1-pro-preview': 'Gemini 3.1 Pro (slower, a little more accurate, costs more)' },
+    models: ['gemini/gemini-2.5-flash', 'gemini/gemini-2.5-pro'],
+    modelLabels: { 'gemini/gemini-2.5-flash': 'Gemini 2.5 Flash (recommended: fast, accurate)', 'gemini/gemini-2.5-pro': 'Gemini 2.5 Pro (slower, highest accuracy, costs more)' },
   },
   deepgram: {
     label: 'Deepgram (about $0.26 to $0.35 per hour)',
@@ -117,12 +117,13 @@ export async function fixRecording(file) {
   return durationSec(file);
 }
 
-// Audio only, mono 16 kHz, cut into pieces small enough for any provider's upload limit.
-// Opus by default; MP3 for chat-style APIs, where it's the format every gateway accepts.
+// Audio only, mono 16 kHz, normalized so quiet speakers and loud speakers are equally clear, cut into chunks.
+// 48k Opus by default; 64k MP3 for chat-style APIs, where it's the format every gateway accepts.
 async function audioChunks(file, chunkSec, format = 'ogg') {
   const dir = await mkdtemp(join(tmpdir(), 'mb-audio-'));
-  const codec = format === 'mp3' ? ['-c:a', 'libmp3lame', '-b:a', '32k'] : ['-c:a', 'libopus', '-b:a', '24k'];
-  await run(FFMPEG, ['-hide_banner', '-v', 'error', '-y', '-i', file, '-vn', '-ac', '1', '-ar', '16000', ...codec,
+  const codec = format === 'mp3' ? ['-c:a', 'libmp3lame', '-b:a', '64k'] : ['-c:a', 'libopus', '-b:a', '48k'];
+  await run(FFMPEG, ['-hide_banner', '-v', 'error', '-y', '-i', file, '-vn', '-ac', '1', '-ar', '16000',
+    '-af', 'highpass=f=80,dynaudnorm=f=150:g=15:p=0.9:m=10', ...codec,
     '-f', 'segment', '-segment_time', String(chunkSec), '-reset_timestamps', '1', join(dir, `part%03d.${format}`)]);
   const files = (await readdir(dir)).filter((f) => f.endsWith(`.${format}`)).sort().map((f) => join(dir, f));
   return { dir, files };
@@ -308,15 +309,18 @@ export async function transcribeRecording(file, stt, captions = [], { names = []
   const { dir, files } = await audioChunks(file, chunkSec, stt.provider === 'sumopod' ? 'mp3' : 'ogg');
   try {
     const segs = [];
+    let prevTail = '';
     for (const [i, part] of files.entries()) {
       log(`Transcribing part ${i + 1} of ${files.length} with ${t.short}`);
       const offset = i * chunkSec;
+      const chunkPrompt = prevTail ? [prompt, prevTail].filter(Boolean).join('. ').slice(-400) : prompt;
       const got = stt.provider === 'sumopod' ? (await geminiChunk(t, stt.apiKey, stt.model, part, { language: main, languages: langs, prompt, durationSec: await durationSec(part) }))
           .map((s) => ({ ...s, dgSpeaker: s.voice ? `${i}:${s.voice}` : null }))   // Gemini's voice labels only hold within one part
         : stt.provider === 'deepgram' ? await deepgram(stt.apiKey, part, { language: dgLang, prompt })
         : stt.provider === 'elevenlabs' ? await checked((language) => elevenlabs(t, stt.apiKey, part, { language }))
-        : await checked((language) => whisper(t, stt.apiKey, part, { language, prompt }));
+        : await checked((language) => whisper(t, stt.apiKey, part, { language, prompt: chunkPrompt }));
       for (const s of got) segs.push({ ...s, start: s.start + offset, end: s.end + offset });
+      if (got.length) prevTail = got.slice(-3).map((s) => s.text).filter(Boolean).join(' ').slice(-220);
     }
     // Drop silence guesses and repeats.
     const clean = segs.filter((s, i) => s.text && !(s.noSpeech > 0.6 && s.logprob < -0.7) && !HALLUCINATION.test(s.text)

@@ -227,7 +227,13 @@ export async function grabTabAudio(page) {
     btn.style.cssText = 'position:fixed;left:0;top:0;width:4px;height:4px;opacity:0.01;z-index:2147483647';
     btn.onclick = async () => {
       try {
-        const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { suppressLocalAudioPlayback: false }, preferCurrentTab: true, selfBrowserSurface: 'include' });
+        const s = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          // Disable Chrome's voice DSP on tab capture: AEC/NS/AGC mangle already-processed remote call audio.
+          audio: { suppressLocalAudioPlayback: false, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          preferCurrentTab: true,
+          selfBrowserSurface: 'include',
+        });
         s.getVideoTracks().forEach((t) => t.stop());   // video comes from our own canvas
         window.__mbTabAudio = s.getAudioTracks()[0] || null;
       } catch { window.__mbTabAudio = null; }
@@ -268,7 +274,8 @@ export async function audioLevel(page, ms = 4000) {
 // desktops too. Audio = every remote WebRTC track mixed (see hookAudioTracks).
 export async function startCompositeRecorder(page, { video = true } = {}) {
   return page.evaluate(async (withVideo) => {
-    // 'playback' = larger audio buffers: survives CPU spikes without crackles or gaps.
+    // Prefer raw tab audio track directly for MediaRecorder (avoids Web Audio buffer underruns on busy VPS CPUs).
+    // Keep AudioContext for level metering and as the WebRTC multi-track mixer fallback.
     const ctx = new AudioContext({ latencyHint: 'playback', sampleRate: 48000 });
     await ctx.resume().catch(() => {});
     const dest = ctx.createMediaStreamDestination();
@@ -280,20 +287,24 @@ export async function startCompositeRecorder(page, { video = true } = {}) {
         ctx.createMediaStreamSource(s).connect(dest);
       } catch {}
     };
+    let audioStream;
     if (window.__mbTabAudio) {
-      // Best source: the tab's real audio output.
-      ctx.createMediaStreamSource(new MediaStream([window.__mbTabAudio])).connect(dest);
+      // Best source: record the tab's real audio track directly without bouncing through Web Audio.
+      audioStream = new MediaStream([window.__mbTabAudio]);
+      ctx.createMediaStreamSource(audioStream).connect(dest);
     } else {
       (window.__mbTracks || []).forEach(add);
       window.__mbOnTrack = add;
+      audioStream = dest.stream;
     }
     window.__mbAnalyser = ctx.createAnalyser();
     window.__mbAnalyser.fftSize = 2048;
     ctx.createMediaStreamSource(dest.stream).connect(window.__mbAnalyser);
 
-    let stream = dest.stream;
+    let stream = audioStream;
     if (withVideo) {
-      const W = 1280, H = 720, PAD = 14;
+      // 960x540 @ 10fps keeps software VP8 CPU load low on a VPS so audio never starves or crackles.
+      const W = 960, H = 540, PAD = 12;
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const x = c.getContext('2d');
       const nameFor = (v) => {
@@ -346,10 +357,10 @@ export async function startCompositeRecorder(page, { video = true } = {}) {
         }
       };
       // Timers (not requestAnimationFrame): keep drawing even if the window is covered.
-      // 15 fps is plenty for a call and leaves CPU for the audio (which matters more).
-      window.__mbDraw = setInterval(draw, 1000 / 15);
+      // 10 fps leaves generous CPU headroom for clean, stutter-free audio on a VPS.
+      window.__mbDraw = setInterval(draw, 1000 / 10);
       draw();
-      stream = new MediaStream([...c.captureStream(15).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+      stream = new MediaStream([...c.captureStream(10).getVideoTracks(), ...audioStream.getAudioTracks()]);
     }
 
     const mime = withVideo
@@ -369,14 +380,14 @@ export async function startCompositeRecorder(page, { video = true } = {}) {
       };
       recorder.onstop = () => { onStop?.(); queue.then(() => window[stoppedFn]()); };
     };
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1_800_000, audioBitsPerSecond: 96_000 });
+    const rec = new MediaRecorder(stream, withVideo ? { mimeType: mime, videoBitsPerSecond: 1_000_000, audioBitsPerSecond: 128_000 } : { mimeType: mime, audioBitsPerSecond: 128_000 });
     send(rec, '__mbChunk', '__mbRecStopped', () => clearInterval(window.__mbDraw));
     rec.start(5000);
     window.__mbRecorder = rec;
     // A separate audio-only file: cheap to encode, so the sound survives even if the video stutters
     // or breaks, and it's what gets transcribed.
     if (withVideo && window.__mbAudioChunk) {
-      const arec = new MediaRecorder(new MediaStream(dest.stream.getAudioTracks()), { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 64_000 });
+      const arec = new MediaRecorder(new MediaStream(audioStream.getAudioTracks()), { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 96_000 });
       send(arec, '__mbAudioChunk', '__mbAudioStopped');
       arec.start(5000);
       window.__mbAudioRecorder = arec;

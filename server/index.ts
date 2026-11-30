@@ -1059,7 +1059,7 @@ function siteRedirect(req: IncomingMessage, res: ServerResponse, p: string) {
 const BOT_LIVE = new Set(['queued', 'joining', 'waiting_room', 'recording', 'stopping', 'processing']);
 /** What only the bot writes while it's in a meeting; the app's own saves can't overwrite these. */
 const BOT_FIELDS = ['status', 'error', 'log', 'transcript', 'recording', 'minutes', 'at'];
-const STT = ['groq', 'deepgram', 'sumopod', 'openai'];
+const STT = ['elevenlabs', 'groq', 'deepgram', 'sumopod', 'openai'];
 
 const recorder = (path: string, init: RequestInit = {}) =>
   fetch(`${RECORDER_URL}${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), authorization: `Bearer ${RECORDER_SECRET}` }, signal: AbortSignal.timeout(15_000) });
@@ -1087,7 +1087,7 @@ function sttFor(ws: Ws & { meetings?: { languages?: string[] } }, only?: string)
   for (const p of [languages.length > 1 ? 'sumopod' : null, pick, ...STT]) {
     if (!p || !STT.includes(p) || !may(p)) continue;
     const k = db.loadKey(ws.id, p);
-    if (k) return { provider: p, apiKey: k.key, model: p === 'sumopod' ? 'gemini/gemini-3.5-flash' : null, languages, language: languages[0] ?? 'auto' };
+    if (k) return { provider: p, apiKey: k.key, model: p === 'sumopod' ? 'gemini/gemini-2.5-flash' : null, languages, language: languages[0] ?? 'auto' };
   }
   // AI-plan companies without a speech key of their own: ours, as the operators picked (never a provider they blocked).
   const ours = onOurAI(ws) ? aiplan.ourSpeech((p) => may(p, true)) : null;

@@ -218,6 +218,18 @@ export const PROVIDERS: ProviderInfo[] = [
     ],
   },
   {
+    id: 'elevenlabs',
+    name: 'ElevenLabs',
+    kind: 'speech',
+    get keyHint() {
+      return t('sk_… from elevenlabs.io');
+    },
+    get note() {
+      return t('Best accuracy for Indonesian & mixed-language meetings');
+    },
+    models: [{ id: 'scribe_v2', name: 'Scribe v2', tier: 'best' }],
+  },
+  {
     id: 'deepgram',
     name: 'Deepgram',
     kind: 'speech',
@@ -499,7 +511,7 @@ export function presetJobs(preset: 'best' | 'balanced' | 'cheap', connected: Pro
   const offers = (p: ProviderId, id: string) => !models?.live?.[p] || models.live[p]!.includes(id);
   for (const job of JOBS) {
     if (job.id === 'speech') {
-      const sp = connected.find((p) => p === 'deepgram' || p === 'groq');
+      const sp = connected.find((p) => p === 'elevenlabs' || p === 'deepgram' || p === 'groq');
       out.speech = sp ? { provider: sp, model: providerOf(sp)!.models[0].id } : allowIncluded ? { provider: 'included', model: 'included' } : { provider: 'custom', model: 'browser' };
       continue;
     }

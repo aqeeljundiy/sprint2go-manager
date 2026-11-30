@@ -19,7 +19,7 @@ type Broadcast = (coll: string, upserts: Doc[], deletes: string[], except?: stri
 let broadcast: Broadcast = () => {};
 
 const DAY = 86_400_000;
-const REFRESH_MS = 30 * 60_000;
+const REFRESH_MS = 5 * 60_000; // 5-minute poll so last-minute Google Calendar meetings still auto-join
 const MAX_LINKS = 25; // per person
 const MAX_EVENTS = 4000; // per calendar
 const SHARES = ['busy', 'details', 'private'];

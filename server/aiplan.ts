@@ -60,10 +60,11 @@ function save(next: Saved) {
 
 /** Speech to text runs on the meeting recorder, which knows these four. */
 export const SPEECH_CHOICES: (Choice & { name: string })[] = [
+  { provider: 'elevenlabs', model: 'scribe_v2', name: 'ElevenLabs Scribe v2' },
   { provider: 'groq', model: 'whisper-large-v3', name: 'Whisper large v3' },
   { provider: 'deepgram', model: 'nova-3', name: 'Nova 3' },
   { provider: 'openai', model: 'whisper-1', name: 'Whisper' },
-  { provider: 'sumopod', model: 'gemini/gemini-3.5-flash', name: 'Gemini 3.5 Flash (audio)' },
+  { provider: 'sumopod', model: 'gemini/gemini-2.5-flash', name: 'Gemini 2.5 Flash (audio)' },
 ];
 const providerName = (id: string) => PROVIDERS.find((p) => p.id === id)?.name ?? id;
 /** Short name for sentences: "Anthropic", "Google", "OpenAI". */
@@ -321,9 +322,10 @@ function plainError(e: unknown, provider: string) {
 /** A tiny real request with this key. Null when it works, else what went wrong. */
 async function tryKey(provider: string, key: string, baseUrl?: string): Promise<string | null> {
   const name = companyName(provider);
-  if (provider === 'deepgram' || provider === 'groq') {
-    const url = provider === 'deepgram' ? 'https://api.deepgram.com/v1/projects' : 'https://api.groq.com/openai/v1/models';
-    const r = await fetch(url, { headers: { authorization: provider === 'deepgram' ? `Token ${key}` : `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  if (provider === 'deepgram' || provider === 'groq' || provider === 'elevenlabs') {
+    const url = provider === 'deepgram' ? 'https://api.deepgram.com/v1/projects' : provider === 'elevenlabs' ? 'https://api.elevenlabs.io/v1/user' : 'https://api.groq.com/openai/v1/models';
+    const headers: Record<string, string> = provider === 'deepgram' ? { authorization: `Token ${key}` } : provider === 'elevenlabs' ? { 'xi-api-key': key } : { authorization: `Bearer ${key}` };
+    const r = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) }).catch(() => null);
     if (!r) return `${name} didn’t answer.`;
     return r.ok ? null : r.status === 401 || r.status === 403 ? `${name} rejected the key.` : `${name} answered with an error (${r.status}).`;
   }

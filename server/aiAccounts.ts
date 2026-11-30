@@ -30,9 +30,9 @@ export type Kind = 'claude' | 'codex' | 'key';
 /** The provider names a subscription runs under in an AIConfig (and in the usage log). */
 export const SUB_PROVIDER: Record<Exclude<Kind, 'key'>, string> = { claude: 'claude-sub', codex: 'codex-sub' };
 /** Speech to text providers the meeting recorder can use (server/index.ts, STT). */
-export const SPEECH = ['groq', 'deepgram', 'sumopod', 'openai'];
+export const SPEECH = ['elevenlabs', 'groq', 'deepgram', 'sumopod', 'openai'];
 const KEY_PROVIDERS: string[] = PROVIDERS.filter((p) => !CLOUD.has(p.id) && (p.kind === 'speech' || canCall(p.id))).map((p) => p.id);
-const TEXT_KEY = (provider: string) => provider !== 'deepgram' && canCall(provider) && !CLOUD.has(provider);
+const TEXT_KEY = (provider: string) => provider !== 'deepgram' && provider !== 'elevenlabs' && canCall(provider) && !CLOUD.has(provider);
 
 interface Info {
   email?: string;

@@ -278,10 +278,33 @@ const transcriptText = (lines: Line[]) => lines.map((l) => `[${Math.round(l.at /
 
 /** Notes from a meeting transcript: decisions, questions and promises, each promise with the moment it was said. */
 export async function meetingNotes(input: { title: string; transcript: Line[]; clientNames: string[]; members: string[] }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const maxAtMs = input.transcript.reduce((m, l) => Math.max(m, Number(l.at) || 0), 0);
+  const maxSec = Math.round(maxAtMs / 1000);
+  // Normalize timestamps: if the model returns seconds (e.g. 120) instead of ms (120000), convert cleanly to ms.
+  const toMs = (v: number | null | undefined): number | undefined => {
+    if (v == null || !Number.isFinite(v) || v < 0) return undefined;
+    if (maxAtMs >= 10_000 && v <= maxSec + 5) return Math.round(v * 1000);
+    return Math.round(v);
+  };
   const out = JSON.parse(
     await ask(
-      `Write the notes for the meeting "${input.title}". Team members: ${input.members.join(', ')}. Known clients: ${input.clientNames.join(', ') || 'none'}.
-Rules: summary in 2 or 3 sentences; key points, decisions and open questions as short plain sentences; topics with the time they start (in ms); action items start with a verb, with the owner's first name when one was named, a due date (YYYY-MM-DD) only when one was said, and saidAt = the ms where it was promised; folder = the client this meeting is about, from the known clients, or "". No em dashes.
+      `Write thorough, high-signal meeting notes for "${input.title}".
+Today's date: ${today}.
+Team members: ${input.members.join(', ') || 'none'}.
+Known clients/projects: ${input.clientNames.join(', ') || 'none'}.
+
+Rules:
+- Language: write in the primary language spoken in the meeting (if Indonesian or mixed Indonesian/English, write clear natural Indonesian while keeping technical/business English terms; if English, write clear English).
+- Ignore obvious speech-to-text typos or garbled words by using surrounding context; never invent facts that were not discussed.
+- summary: 3 to 4 concrete sentences covering the purpose of the meeting, main outcomes, and biggest next step. Avoid vague filler like "Discussed the project."
+- keyPoints: 4 to 8 specific takeaways with real details (numbers, tools, names, rationale, blockers, or trade-offs mentioned).
+- decisions: explicit agreements or conclusions reached (empty list if none).
+- openQuestions: unresolved questions, blockers, or items needing follow-up (empty list if none).
+- topics: major discussion segments with "at" in MILLISECONDS (e.g. transcript [120s] -> 120000).
+- actions: concrete commitments starting with a verb. Include the owner's first name when clear, a due date (YYYY-MM-DD, resolved relative to ${today}) only when a deadline was mentioned, and "saidAt" in MILLISECONDS (e.g. [120s] -> 120000).
+- folder: the exact matching name from Known clients/projects if this meeting is clearly about one of them, else "".
+- No em dashes.
 
 <transcript>
 ${transcriptText(input.transcript)}
@@ -316,7 +339,8 @@ ${transcriptText(input.transcript)}
       },
     ),
   );
-  out.actions = out.actions.map((a: { title: string; owner: string | null; due: string | null; saidAt: number | null }) => ({ title: a.title, owner: a.owner ?? undefined, due: a.due ?? undefined, saidAt: a.saidAt ?? undefined }));
+  out.topics = (out.topics ?? []).map((tp: { name: string; at: number }) => ({ name: tp.name, at: toMs(tp.at) ?? 0 }));
+  out.actions = (out.actions ?? []).map((a: { title: string; owner: string | null; due: string | null; saidAt: number | null }) => ({ title: a.title, owner: a.owner ?? undefined, due: a.due ?? undefined, saidAt: toMs(a.saidAt) }));
   out.folder = input.clientNames.includes(out.folder) ? out.folder : '';
   return out;
 }

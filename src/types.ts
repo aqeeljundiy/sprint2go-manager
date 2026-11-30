@@ -1009,7 +1009,8 @@ export type ProviderId =
   | 'azure'
   | 'custom'
   | 'deepgram'
-  | 'groq';
+  | 'groq'
+  | 'elevenlabs';
 
 export type AIJobId = 'braindump' | 'ask' | 'meeting' | 'draft' | 'summary' | 'digest' | 'replies' | 'todos' | 'sorting' | 'translate' | 'speech';
 
