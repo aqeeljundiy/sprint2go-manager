@@ -148,7 +148,7 @@ export function peakDb(file) {
     let err = '';
     p.stderr.on('data', (d) => (err = (err + d).slice(-6000)));
     p.on('error', () => resolve(null));
-    p.on('close', () => { const m = err.match(/max_volume:s*(-?[d.]+|-inf) dB/); resolve(m ? (m[1] === '-inf' ? -Infinity : Number(m[1])) : null); });
+    p.on('close', () => { const m = err.match(/max_volume:\s*(-?[\d.]+|-inf) dB/); resolve(m ? (m[1] === '-inf' ? -Infinity : Number(m[1])) : null); });
   });
 }
 
