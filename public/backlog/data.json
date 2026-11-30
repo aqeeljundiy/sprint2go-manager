@@ -10908,6 +10908,24 @@
       "detail": "After that, I want to install Amazon SES on the backend.",
       "priority": "high",
       "status": "todo"
+    },
+    {
+      "id": "IN-30nov-1",
+      "round": "Inbox",
+      "area": "meet",
+      "title": "Bot can't join meetings where it has to ask permission",
+      "detail": "check sprint2go, why can't it join meetings if it needs to ask permission?",
+      "priority": "high",
+      "status": "done"
+    },
+    {
+      "id": "IN-30nov-2",
+      "round": "Inbox",
+      "area": "meet",
+      "title": "Meeting audio is dirty",
+      "detail": "also audio is dirty",
+      "priority": "high",
+      "status": "done"
     }
   ]
 }

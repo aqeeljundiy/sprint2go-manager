@@ -284,6 +284,7 @@ const id: Record<string, string> = {
   'The recorder couldn’t start transcribing.': 'Perekam tidak bisa mulai mentranskrip.',
   'Could not start Chrome': 'Chrome tidak bisa dijalankan',
   'Google Meet refused the bot. Meetings hosted from a personal Gmail account block guests': 'Google Meet menolak bot. Rapat dari akun Gmail pribadi memblokir tamu',
+  'Google Meet refused the bot’s request to join (the host was never asked)': 'Google Meet menolak permintaan bot untuk bergabung (host tidak pernah ditanya)',
   'The meeting refused to let the bot in': 'Rapat menolak bot masuk',
   'The meeting ended before the bot was let in': 'Rapat sudah selesai sebelum bot diizinkan masuk',
   'Nobody let the bot in': 'Tidak ada yang mengizinkan bot masuk',
