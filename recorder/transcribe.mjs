@@ -309,18 +309,37 @@ export async function transcribeRecording(file, stt, captions = [], { names = []
   const { dir, files } = await audioChunks(file, chunkSec, stt.provider === 'sumopod' ? 'mp3' : 'ogg');
   try {
     const segs = [];
-    let prevTail = '';
-    for (const [i, part] of files.entries()) {
-      log(`Transcribing part ${i + 1} of ${files.length} with ${t.short}`);
-      const offset = i * chunkSec;
-      const chunkPrompt = prevTail ? [prompt, prevTail].filter(Boolean).join('. ').slice(-400) : prompt;
-      const got = stt.provider === 'sumopod' ? (await geminiChunk(t, stt.apiKey, stt.model, part, { language: main, languages: langs, prompt, durationSec: await durationSec(part) }))
-          .map((s) => ({ ...s, dgSpeaker: s.voice ? `${i}:${s.voice}` : null }))   // Gemini's voice labels only hold within one part
-        : stt.provider === 'deepgram' ? await deepgram(stt.apiKey, part, { language: dgLang, prompt })
-        : stt.provider === 'elevenlabs' ? await checked((language) => elevenlabs(t, stt.apiKey, part, { language }))
-        : await checked((language) => whisper(t, stt.apiKey, part, { language, prompt: chunkPrompt }));
-      for (const s of got) segs.push({ ...s, start: s.start + offset, end: s.end + offset });
-      if (got.length) prevTail = got.slice(-3).map((s) => s.text).filter(Boolean).join(' ').slice(-220);
+    // Parallelize independent chunk providers (Deepgram / SumoPod Gemini) up to 3x faster; keep Whisper sequential for rolling prompt context.
+    if (stt.provider === 'deepgram' || stt.provider === 'sumopod') {
+      const results = new Array(files.length);
+      let nextIdx = 0;
+      const workers = Array.from({ length: Math.min(3, files.length) }, async () => {
+        while (nextIdx < files.length) {
+          const i = nextIdx++;
+          const part = files[i];
+          log(`Transcribing part ${i + 1} of ${files.length} with ${t.short}`);
+          const offset = i * chunkSec;
+          const got = stt.provider === 'sumopod'
+            ? (await geminiChunk(t, stt.apiKey, stt.model, part, { language: main, languages: langs, prompt, durationSec: await durationSec(part) }))
+                .map((s) => ({ ...s, dgSpeaker: s.voice ? `${i}:${s.voice}` : null }))
+            : await deepgram(stt.apiKey, part, { language: dgLang, prompt });
+          results[i] = got.map((s) => ({ ...s, start: s.start + offset, end: s.end + offset }));
+        }
+      });
+      await Promise.all(workers);
+      for (const batch of results) if (batch) segs.push(...batch);
+    } else {
+      let prevTail = '';
+      for (const [i, part] of files.entries()) {
+        log(`Transcribing part ${i + 1} of ${files.length} with ${t.short}`);
+        const offset = i * chunkSec;
+        const chunkPrompt = prevTail ? [prompt, prevTail].filter(Boolean).join('. ').slice(-400) : prompt;
+        const got = stt.provider === 'elevenlabs'
+          ? await checked((language) => elevenlabs(t, stt.apiKey, part, { language }))
+          : await checked((language) => whisper(t, stt.apiKey, part, { language, prompt: chunkPrompt }));
+        for (const s of got) segs.push({ ...s, start: s.start + offset, end: s.end + offset });
+        if (got.length) prevTail = got.slice(-3).map((s) => s.text).filter(Boolean).join(' ').slice(-220);
+      }
     }
     // Drop silence guesses and repeats.
     const clean = segs.filter((s, i) => s.text && !(s.noSpeech > 0.6 && s.logprob < -0.7) && !HALLUCINATION.test(s.text)

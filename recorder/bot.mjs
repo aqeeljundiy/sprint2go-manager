@@ -227,16 +227,16 @@ async function finish(page, finalStatus) {
   if (finalStatus === 'stopped' && !recStart) return setStatus('stopped');
   await setStatus('processing');
 
-  // Seekable file with the right length.
+  // Seekable files with the right length (remux audio and video in parallel so processing finishes faster).
   // Without ffmpeg (a dev machine) the file is still fine to play; the meeting's own length stands in.
-  const seconds = (await fixRecording(recFile).catch((e) => (log(`Could not tidy the recording: ${e.message}`), null))) ?? (await durationSec(recFile)) ?? (existsSync(recFile) ? (Date.now() - recStart) / 1000 : null);
+  const [remuxedSec] = await Promise.all([
+    fixRecording(recFile).catch((e) => (log(`Could not tidy the recording: ${e.message}`), null)),
+    wantVideo && existsSync(videoFile) ? fixRecording(videoFile).catch(() => {}) : Promise.resolve(),
+  ]);
+  const seconds = remuxedSec ?? (await durationSec(recFile)) ?? (existsSync(recFile) ? (Date.now() - recStart) / 1000 : null);
   const mb = (f) => (existsSync(f) ? Math.round((statSync(f).size / 1048576) * 10) / 10 : 0);
   const sizeMb = mb(recFile);
-  let videoMb = 0;
-  if (wantVideo && existsSync(videoFile)) {
-    await fixRecording(videoFile).catch(() => {});
-    videoMb = mb(videoFile);
-  }
+  const videoMb = wantVideo && existsSync(videoFile) ? mb(videoFile) : 0;
 
   // Transcript: from the recording when a speech service is set (much better than captions outside
   // English); names come from the captions. Otherwise the live captions are the transcript.

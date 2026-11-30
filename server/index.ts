@@ -4276,7 +4276,8 @@ setInterval(() => {
 
 // The notetaker joins by itself (Meet, Upcoming, "Bot joins automatically"): checked every minute.
 const autoJoinDeps: autojoin.AutoJoinDeps = { recorderUp: () => recorderUp, send: dispatchBot, notify: (ids, wsId, text, link) => tell(ids, wsId, 'meeting', text, link) };
-setInterval(() => void autojoin.runAutoJoin(autoJoinDeps).catch((e) => console.error('[autojoin]', e instanceof Error ? e.message : e)), 60_000);
+setTimeout(() => void autojoin.runAutoJoin(autoJoinDeps).catch((e) => console.error('[autojoin]', e instanceof Error ? e.message : e)), 10_000);
+setInterval(() => void autojoin.runAutoJoin(autoJoinDeps).catch((e) => console.error('[autojoin]', e instanceof Error ? e.message : e)), 30_000);
 
 // Channel summaries on their schedule, with the company's AI (its keys, or the plan's allowance).
 const summaryDeps: summaries.SummaryDeps = {

@@ -24,10 +24,10 @@ export interface AutoJoinDeps {
   notify: (userIds: string[], workspaceId: string, text: Said, link: { app: string; id?: string }) => void;
 }
 
-/** Meetings starting this soon get the notetaker (it joins a minute or two early and waits to be let in). */
-const AHEAD = 2 * 60_000;
-/** A tick that came late still catches a meeting that started a moment ago. */
-const BEHIND = 60_000;
+/** Meetings starting this soon get the notetaker (joins 2-3 min early so Chrome is already in the lobby at T-0:00). */
+const AHEAD = 3 * 60_000;
+/** Still catches a meeting that started up to 5 minutes ago (e.g. late calendar sync or server restart). */
+const BEHIND = 5 * 60_000;
 
 const monthStart = (now: number) => {
   const d = new Date(now);
