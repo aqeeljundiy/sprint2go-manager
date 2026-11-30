@@ -117,6 +117,43 @@ export async function fixRecording(file) {
   return durationSec(file);
 }
 
+// The bot records every speaker stream of the call as its own file (see startTrackRecorders). This mixes
+// them into one: each part starts at its own offset, holes in a part become silence, nothing is turned
+// down when several people talk. parts: [{ file, offsetMs }]. Returns true when `out` was written.
+export async function mixTracks(parts, out) {
+  const ok = [];
+  for (const p of parts) if ((await stat(p.file).catch(() => null))?.size > 1000) ok.push(p);
+  if (!ok.length || !(await hasFfmpeg())) return false;
+  const tmp = `${out}.mixing.webm`;
+  try {
+    const inputs = ok.flatMap((p) => ['-i', p.file]);
+    const chains = ok.map((p, i) => `[${i}:a]aresample=48000:async=1:first_pts=0,adelay=${Math.max(0, Math.round(p.offsetMs || 0))}:all=1[a${i}]`);
+    const mix = ok.length > 1
+      ? `${ok.map((_, i) => `[a${i}]`).join('')}amix=inputs=${ok.length}:normalize=0:dropout_transition=0,alimiter=limit=0.97[out]`
+      : '[a0]anull[out]';
+    await run(FFMPEG, ['-hide_banner', '-v', 'error', '-y', ...inputs, '-filter_complex', [...chains, mix].join(';'),
+      '-map', '[out]', '-ac', '1', '-c:a', 'libopus', '-b:a', '64k', tmp]);
+    if (!((await stat(tmp).catch(() => null))?.size > 1000)) throw new Error('the mix came out empty');
+    await rename(tmp, out);
+    return true;
+  } finally {
+    await rm(tmp, { force: true });
+  }
+}
+
+// Give a video recording the clean mixed audio in place of the sound it was recorded with.
+export async function swapVideoAudio(video, audio) {
+  if (!(await stat(video).catch(() => null))?.size || !(await stat(audio).catch(() => null))?.size) return;
+  const tmp = `${video}.swapping.webm`;
+  try {
+    await run(FFMPEG, ['-hide_banner', '-v', 'error', '-y', '-fflags', '+genpts', '-i', video, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', tmp]);
+    if (!(await stat(tmp).catch(() => null))?.size) throw new Error('empty file');
+    await rename(tmp, video);
+  } finally {
+    await rm(tmp, { force: true });
+  }
+}
+
 // Audio only, mono 16 kHz, normalized so quiet speakers and loud speakers are equally clear, cut into chunks.
 // 48k Opus by default; 64k MP3 for chat-style APIs, where it's the format every gateway accepts.
 async function audioChunks(file, chunkSec, format = 'ogg') {

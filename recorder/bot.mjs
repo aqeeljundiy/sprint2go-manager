@@ -8,8 +8,8 @@ import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { platforms } from './bot/platforms.mjs';
-import { stopRecorder, startCompositeRecorder, grabTabAudio, audioLevel, hookAudioTracks, captionSnapshot, CaptionAssembler } from './bot/page.mjs';
-import { fixRecording, durationSec, transcribeRecording, LANGUAGES, TRANSCRIBERS } from './transcribe.mjs';
+import { stopRecorder, startCompositeRecorder, startTrackRecorders, stopTrackRecorders, grabTabAudio, audioLevel, hookAudioTracks, captionSnapshot, CaptionAssembler } from './bot/page.mjs';
+import { fixRecording, durationSec, mixTracks, swapVideoAudio, transcribeRecording, LANGUAGES, TRANSCRIBERS } from './transcribe.mjs';
 
 const jobFile = process.argv[2];
 const job = JSON.parse(readFileSync(jobFile, 'utf8'));
@@ -74,6 +74,12 @@ let videoDone;
 const recFile = join(recDir, `${id}.webm`);
 const videoFile = join(recDir, `${id}.video.webm`);
 const wantVideo = job.video === true;
+// One part per speaker stream of the call (<id>.part0.webm ...), mixed into <id>.webm after the meeting.
+const trackParts = new Map();
+const trackPart = (i) => {
+  if (!trackParts.has(i)) { const file = join(recDir, `${id}.part${i}.webm`); trackParts.set(i, { file, out: createWriteStream(file), offsetMs: 0 }); }
+  return trackParts.get(i);
+};
 
 function chromePath() {
   return [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome-stable', '/usr/bin/google-chrome',
@@ -207,6 +213,8 @@ async function main() {
     await page.exposeFunction('__mbRecStopped', () => audioOut.end(resolveRec));
   }
   await page.exposeFunction('__mbRecState', (state, detail) => log(`Recorder ${state}: ${detail}`));
+  await page.exposeFunction('__mbTrackChunk', (i, b64) => { trackPart(i).out.write(Buffer.from(b64, 'base64')); });
+  await page.exposeFunction('__mbTrackInfo', (i, offsetMs) => { trackPart(i).offsetMs = offsetMs; });
 
   await page.addInitScript(hookAudioTracks);
   const url = platform.joinUrl(job.url);
@@ -240,7 +248,10 @@ async function main() {
   // clicks (a 28 s test tone lost 2.6 s that way, and nothing this way). BOT_TAB_AUDIO=1 brings it back.
   if (process.env.BOT_TAB_AUDIO === '1') await grabTabAudio(page);
   const r = await startCompositeRecorder(page, { video: wantVideo });
-  log(`Recording ${wantVideo ? 'video (cameras and screen shares) and audio' : 'audio'}; sound from ${r.tabAudio ? 'the tab' : `${r.audioTracks} call stream${r.audioTracks === 1 ? '' : 's'}`}`);
+  // The clean sound: each speaker stream recorded on its own, mixed after the meeting. The live mix
+  // above stays as the fallback (and feeds the sound meter).
+  const streams = await startTrackRecorders(page).catch(() => 0);
+  log(`Recording ${wantVideo ? 'video (cameras and screen shares) and audio' : 'audio'}; sound from ${streams ? `${streams} speaker stream${streams === 1 ? '' : 's'}, each recorded on its own` : r.tabAudio ? 'the tab' : `${r.audioTracks} call stream${r.audioTracks === 1 ? '' : 's'} (live mix)`}`);
   setTimeout(async () => {
     const lvl = await audioLevel(page, 8000).catch(() => null);
     if (lvl != null) log(lvl > 0.002 ? 'Sound is coming through' : 'Silent so far (nobody talking yet, or no sound reaching the bot)');
@@ -286,13 +297,26 @@ async function main() {
 async function finish(page, finalStatus) {
   if (recStart) {
     await stopRecorder(page);
+    await Promise.race([stopTrackRecorders(page), sleep(15000)]);
     await Promise.race([Promise.all([recDone, videoDone]), sleep(15000)]);
+    await Promise.all([...trackParts.values()].map((p) => new Promise((done) => p.out.end(done))));
   }
   await platform.leave(page).catch(() => {});
   log('Left the meeting');
   await browser.close().catch(() => {});
   if (finalStatus === 'stopped' && !recStart) return setStatus('stopped');
   await setStatus('processing');
+
+  // The speaker streams become the recording; if that fails the live mix is already in place.
+  try {
+    if (await mixTracks([...trackParts.values()], recFile)) {
+      log(`Sound mixed from ${trackParts.size} speaker stream${trackParts.size === 1 ? '' : 's'}`);
+      if (wantVideo) await swapVideoAudio(videoFile, recFile).catch((e) => log(`The video kept its live sound: ${e.message.slice(0, 120)}`));
+    } else if (recStart) log('No speaker stream was recorded; kept the live mix');
+  } catch (e) {
+    log(`Could not mix the speaker streams (${e.message.slice(0, 120)}); kept the live mix`);
+  }
+  for (const p of trackParts.values()) rmSync(p.file, { force: true });
 
   // Seekable files with the right length (remux audio and video in parallel so processing finishes faster).
   // Without ffmpeg (a dev machine) the file is still fine to play; the meeting's own length stands in.

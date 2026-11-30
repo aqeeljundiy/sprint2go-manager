@@ -215,6 +215,54 @@ export async function startAudioRecorder(page) {
   });
 }
 
+// ---------- one recording per speaker stream (the clean sound) ----------
+// A MediaRecorder straight on each remote WebRTC audio track. The audio is pushed to the encoder as the
+// call plays it, so nothing can run dry: on the busy server this recorded a test call with no gap and no
+// click, where both live mixes (Web Audio and tab capture) lost audio several times a second. Node mixes
+// the parts after the meeting (mixTracks). Call after startCompositeRecorder.
+export async function startTrackRecorders(page) {
+  return page.evaluate(() => {
+    const t0 = performance.now();
+    const recs = (window.__mbTrackRecs = []);
+    const add = (track) => {
+      try {
+        if (track.readyState === 'ended' || recs.some((r) => r.track === track)) return;
+        const i = recs.length;
+        const rec = new MediaRecorder(new MediaStream([track]), { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 96_000 });
+        const entry = { track, rec, queue: Promise.resolve() };
+        recs.push(entry);
+        rec.ondataavailable = (e) => {
+          if (!e.data.size) return;
+          entry.queue = entry.queue.then(async () => {
+            const buf = new Uint8Array(await e.data.arrayBuffer());
+            let bin = '';
+            for (let k = 0; k < buf.length; k += 0x8000) bin += String.fromCharCode(...buf.subarray(k, k + 0x8000));
+            await window.__mbTrackChunk(i, btoa(bin));
+          });
+        };
+        rec.onstart = () => window.__mbTrackInfo(i, Math.round(performance.now() - t0));
+        rec.start(5000);
+      } catch {}
+    };
+    (window.__mbTracks || []).forEach(add);
+    const earlier = window.__mbOnTrack;   // the live mix listens for late tracks too
+    window.__mbOnTrack = (track) => { earlier?.(track); add(track); };
+    return recs.length;
+  });
+}
+
+// Stop every part and wait until its last chunk has reached Node.
+export async function stopTrackRecorders(page) {
+  await page.evaluate(async () => {
+    await Promise.all((window.__mbTrackRecs || []).map((r) => new Promise((res) => {
+      const done = () => r.queue.then(res, res);
+      if (r.rec.state === 'inactive') return done();
+      r.rec.addEventListener('stop', () => setTimeout(done, 0), { once: true });
+      r.rec.stop();
+    })));
+  }).catch(() => {});
+}
+
 // ---------- tab audio ----------
 // The meeting's audio exactly as it plays in this tab (getDisplayMedia, auto-accepted by
 // --auto-accept-this-tab-capture). Needs a user gesture + window focus: true on servers
