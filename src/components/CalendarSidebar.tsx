@@ -29,6 +29,7 @@ interface Props {
   onNew: () => void;
   onAddCalendar: () => void;
   onShare: (id: string, share: 'busy' | 'details' | 'private') => void;
+  onColor?: (id: string, color: string) => void;
   onSync: (id: string) => void | Promise<void>;
   onRemove: (id: string) => void;
   /** The company's public holidays (a calendar everyone in it has). */
@@ -60,13 +61,15 @@ export interface CalDrawer {
 }
 
 const VIEW_ICON: Record<CalView, typeof Rows3> = { schedule: Rows3, day: Square, '3day': Columns3, week: Columns4, month: Grid3x3 };
+const CAL_COLORS = ['#4f46e5', '#2563eb', '#0ea5e9', '#0d9488', '#10b981', '#f59e0b', '#ea580c', '#e11d48', '#9333ea', '#64748b'];
 
 export function CalendarSidebar(props: Props) {
-  const { cursor, calendars, external, teammates, shownMates, hidden, busyDays, onCursor, onToggle, onToggleMate, onNew, onAddCalendar, onShare, onSync, onRemove, companyName, isAdmin, onHolidays, onHolidaysOff, holidayRegions, companyHolidayCountry, onHolidayRegions, toPlan = [], onPlan } = props;
+  const { cursor, calendars, external, teammates, shownMates, hidden, busyDays, onCursor, onToggle, onToggleMate, onNew, onAddCalendar, onShare, onColor, onSync, onRemove, companyName, isAdmin, onHolidays, onHolidaysOff, holidayRegions, companyHolidayCountry, onHolidayRegions, toPlan = [], onPlan } = props;
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [syncing, setSyncing] = useState<string | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
-  const menuCal = external.find((c) => c.id === menuFor);
+  const menuCal = external.find((c) => c.id === menuFor) ?? calendars.find((c) => c.id === menuFor);
+  const isBuiltIn = !!menuCal && calendars.some((c) => c.id === menuCal.id);
   // The group's key; the two built-in groups are shown in the person's language (t(acc)).
   const groupOf = (c: CalendarDef) => c.account ?? (c.source === 'holidays' ? mark('Public holidays') : mark('Calendar links'));
   const accounts = [...new Set(external.map(groupOf))];
@@ -89,8 +92,33 @@ export function CalendarSidebar(props: Props) {
     <Popover anchor={anchor} open={!!menuCal} onClose={() => setMenuFor(null)} width={280} title={menuCal ? calLabel(menuCal) : undefined}>
       {menuCal && (
         <div className="sel-pop cal-menu">
+          {onColor && !companyHolidays && !myHolidays && (
+            <>
+              <div className="sel-group">{t('Colour')}</div>
+              <div className="cal-swatches" role="radiogroup" aria-label={t('Calendar colour')}>
+                {CAL_COLORS.map((hex) => {
+                  const active = (menuCal.color || '').toLowerCase() === hex.toLowerCase();
+                  return (
+                    <button
+                      key={hex}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      aria-label={hex}
+                      className={`cal-swatch${active ? ' on' : ''}`}
+                      style={{ background: hex }}
+                      onClick={() => (onColor(menuCal.id, hex), setMenuFor(null))}
+                    >
+                      {active && <Check size={13} strokeWidth={3} />}
+                    </button>
+                  );
+                })}
+              </div>
+              {!isBuiltIn && <div className="sel-sep" />}
+            </>
+          )}
           {/* Where it comes from and whether it's keeping up. */}
-          {menuCal.error ? (
+          {!isBuiltIn && (menuCal.error ? (
             <div className="cal-status bad" role="status">
               <AlertTriangle size={14} />
               <span>
@@ -106,11 +134,11 @@ export function CalendarSidebar(props: Props) {
               {menuCal.source === 'holidays' ? <Globe size={14} /> : <RefreshCw size={14} />}
               <span>
                 <strong>{menuCal.syncedAt ? t('Updated {when}', { when: relative(menuCal.syncedAt) }) : t('Reading it now…')}</strong>
-                <small>{companyHolidays ? t('For everyone at {company}. Checked daily.', { company: companyName }) : myHolidays ? t('Only on your calendar. Checked daily.') : t('Read only. Updates every 30 minutes.')}</small>
+                <small>{companyHolidays ? t('For everyone at {company}. Checked daily.', { company: companyName }) : myHolidays ? t('Only on your calendar. Checked daily.') : t('Read only. Updates every 5 minutes.')}</small>
               </span>
             </div>
-          ) : null}
-          {!companyHolidays && !myHolidays && (
+          ) : null)}
+          {!isBuiltIn && !companyHolidays && !myHolidays && (
             <>
               <div className="sel-group">{t('Teammates see')}</div>
               {(
@@ -131,12 +159,12 @@ export function CalendarSidebar(props: Props) {
               <div className="sel-sep" />
             </>
           )}
-          {(!menuCal.readOnly || menuCal.source === 'ics' || companyHolidays) && (
+          {!isBuiltIn && (!menuCal.readOnly || menuCal.source === 'ics' || companyHolidays) && (
             <button className="sel-opt" disabled={syncing === menuCal.id} onClick={() => void sync(menuCal.id).then(() => setMenuFor(null))}>
               <RefreshCw size={14} className={syncing === menuCal.id ? 'spin' : ''} /> {menuCal.error ? t('Try again now') : t('Update now')}
             </button>
           )}
-          {companyHolidays ? (
+          {!isBuiltIn && (companyHolidays ? (
             isAdmin ? (
               <>
                 <button className="sel-opt" onClick={() => (setMenuFor(null), onHolidays())}>
@@ -153,7 +181,7 @@ export function CalendarSidebar(props: Props) {
             <button className="sel-opt danger" onClick={() => (onRemove(menuCal.id), setMenuFor(null))}>
               <Trash2 size={14} /> {myHolidays ? t('Remove from my calendar') : t('Remove calendar')}
             </button>
-          )}
+          ))}
         </div>
       )}
     </Popover>
@@ -246,12 +274,26 @@ export function CalendarSidebar(props: Props) {
         {calendars.map((c) => {
           const on = !hidden.has(c.id);
           return (
-            <button key={c.id} className="nav-item" onClick={() => onToggle(c.id)} title={calLabel(c)}>
-              <span className={`cal-check ${on ? 'on' : ''}`} style={{ ['--c' as string]: c.color }}>
-                {on && <Check size={11} strokeWidth={3} />}
-              </span>
-              <span className="sb-label">{calLabel(c)}</span>
-            </button>
+            <div key={c.id} className="nav-row">
+              <button className="nav-item" onClick={() => onToggle(c.id)} title={calLabel(c)}>
+                <span className={`cal-check ${on ? 'on' : ''}`} style={{ ['--c' as string]: c.color }}>
+                  {on && <Check size={11} strokeWidth={3} />}
+                </span>
+                <span className="sb-label">{calLabel(c)}</span>
+              </button>
+              {onColor && (
+                <button
+                  className="nav-more"
+                  aria-label={t('Calendar options')}
+                  onClick={(e) => {
+                    anchor.current = e.currentTarget;
+                    setMenuFor(c.id);
+                  }}
+                >
+                  <MoreHorizontal size={14} />
+                </button>
+              )}
+            </div>
           );
         })}
       </nav>
@@ -356,7 +398,20 @@ function CalendarDrawerView(p: Props & { drawer: CalDrawer; calMenu: React.React
           <DrawerDivider />
           <DrawerHeading>{t('My calendars')}</DrawerHeading>
           {calendars.map((c) => (
-            <DrawerRow key={c.id} icon={<DrawerCheck on={!hidden.has(c.id)} color={c.color} />} label={calLabel(c)} pressed={!hidden.has(c.id)} onClick={() => onToggle(c.id)} />
+            <DrawerRow
+              key={c.id}
+              icon={<DrawerCheck on={!hidden.has(c.id)} color={c.color} />}
+              label={calLabel(c)}
+              pressed={!hidden.has(c.id)}
+              onClick={() => onToggle(c.id)}
+              end={
+                p.onColor ? (
+                  <button type="button" className="icon-btn ad-end" aria-label={t('Calendar options')} onClick={(e) => p.onMenu(c.id, e.currentTarget)}>
+                    <MoreHorizontal size={18} />
+                  </button>
+                ) : undefined
+              }
+            />
           ))}
           {accounts.map((acc) => {
             const first = external.find((c) => groupOf(c) === acc)!;

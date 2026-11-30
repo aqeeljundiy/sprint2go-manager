@@ -435,6 +435,8 @@ const id: Record<string, string> = {
   'Add notes': 'Tambah catatan',
   'Add video call': 'Tambah panggilan video',
   'Calendar settings': 'Pengaturan kalender',
+  'Calendar colour': 'Warna kalender',
+  'Read only. Updates every 5 minutes.': 'Hanya baca. Diperbarui setiap 5 menit.',
   'Custom repeat': 'Ulangi khusus',
   'Custom…': 'Khusus…',
   'Discard this event?': 'Buang acara ini?',

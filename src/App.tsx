@@ -571,6 +571,8 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   const [events, setEvents] = useStored('events');
   const [hiddenCals, setHiddenCals] = useState<Set<string>>(new Set());
   const [extCals, setExtCals] = useStored('calendars');
+  const [calColors, setCalColors] = usePersisted<Record<string, string>>(`s2g-cal-colors:${user.id}`, {});
+  const myBuiltInCals = useMemo(() => CALENDARS.map((c) => (calColors[c.id] ? { ...c, color: calColors[c.id] } : c)), [calColors]);
   const [shownMates, setShownMates] = useState<Set<string>>(new Set());
   const [connectCal, setConnectCal] = useState<false | true | 'holidays'>(false);
   const [calCursor, setCalCursor] = useState(new Date());
@@ -3157,7 +3159,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   }, [events, ws.id, holidays.events, holidays.showCompany]);
   setHolidayDays(holidayDays);
   const mateCals = useMemo(() => members.filter((u) => shownMates.has(u.id)).map((u) => ({ id: `mate-${u.id}`, name: u.name, color: u.color })), [members, shownMates]);
-  const allCals = useMemo(() => [...CALENDARS, ...myExtCals, ...mateCals], [myExtCals, mateCals]);
+  const allCals = useMemo(() => [...myBuiltInCals, ...myExtCals, ...mateCals], [myBuiltInCals, myExtCals, mateCals]);
   const visibleEvents = useMemo(() => {
     const mine = events.filter((e) => {
       if (hiddenCals.has(e.calendarId)) return false;
@@ -3562,7 +3564,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   // The event being edited (one date of a repeating one: that date, with the series' repeat).
   const editingEvent = findEvent(events, editEventId);
   /** Calendars a new event can go in (not read-only ones like links and holidays). */
-  const addToCals = useMemo(() => [...CALENDARS, ...myExtCals.filter((c) => !c.readOnly)], [myExtCals]);
+  const addToCals = useMemo(() => [...myBuiltInCals, ...myExtCals.filter((c) => !c.readOnly)], [myBuiltInCals, myExtCals]);
   /** People to invite besides teammates: the projects' guests and anyone already a guest of my events. */
   const guestContacts = useMemo(() => {
     const seen = new Map<string, Person>();
@@ -3898,7 +3900,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   const calendarPanel = (
     <CalendarSidebar
       cursor={calCursor}
-      calendars={CALENDARS}
+      calendars={myBuiltInCals}
       external={myExtCals}
       teammates={members.filter((u) => u.id !== user.id)}
       shownMates={shownMates}
@@ -3919,6 +3921,10 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
         if (t) todoToCalendar(t);
       }}
       onShare={(id, share) => setExtCals((cs) => cs.map((c) => (c.id === id ? { ...c, share } : c)))}
+      onColor={(id, color) => {
+        if (CALENDARS.some((c) => c.id === id)) setCalColors((m) => ({ ...m, [id]: color }));
+        else setExtCals((cs) => cs.map((c) => (c.id === id ? { ...c, color } : c)));
+      }}
       onSync={async (id) => {
         const cal = extCals.find((c) => c.id === id);
         // Links and holidays are read by the server: ask it to read them again now.
