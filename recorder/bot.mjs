@@ -3,7 +3,7 @@
 // back to sprint2go by HTTP: status, log lines, live captions, and at the end the transcript.
 // Audio only: the meeting's mixed sound, recorded as Opus in WebM.
 import { chromium } from 'playwright';
-import { createWriteStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, createWriteStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -93,6 +93,7 @@ async function launchBrowser() {
     '--window-position=0,0',
     ...(process.platform === 'linux' ? ['--disable-gpu', '--disable-software-rasterizer'] : []),
     '--disable-extensions', '--disable-sync', '--disable-component-update', '--disable-default-apps',
+    '--disable-blink-features=AutomationControlled',
     '--disable-features=Translate,MediaRouter,OptimizationHints,CalculateNativeWinOcclusion,InterestFeedContentSuggestions',
     '--metrics-recording-only', '--no-pings',
   ];
@@ -101,6 +102,21 @@ async function launchBrowser() {
   if (process.platform === 'linux') flags.push('--disable-dev-shm-usage');
   const exe = chromePath() || chromium.executablePath();
   profileDir = mkdtempSync(join(tmpdir(), 's2g-chrome-'));
+  // Optional signed-in Google bot profile (e.g. BOT_PROFILE_DIR=/app/data/chrome-profile):
+  // copied into a fresh per-meeting dir so parallel meetings never hit Chrome's SingletonLock,
+  // allowing the bot to click "Ask to join" on personal Gmail and Trusted Workspace Google Meets.
+  const seedProfile = process.env.BOT_PROFILE_DIR;
+  if (seedProfile && existsSync(seedProfile)) {
+    try {
+      cpSync(seedProfile, profileDir, {
+        recursive: true,
+        filter: (src) => !/(SingletonLock|SingletonCookie|SingletonSocket|Cache|Code Cache|GPUCache|ShaderCache|Crashpad)$/i.test(src),
+      });
+      log('Loaded signed-in bot profile');
+    } catch (e) {
+      log(`Could not copy BOT_PROFILE_DIR: ${e.message}`);
+    }
+  }
   const port = 9300 + Math.floor(Math.random() * 600);
   chromeProc = spawn(exe, [`--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, ...flags, '--app=about:blank'], { stdio: 'ignore', env: { ...process.env, LANG: 'en_US.UTF-8', LANGUAGE: 'en_US:en' } });
   for (let i = 0; i < 60 && !browser; i++) {
