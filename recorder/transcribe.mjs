@@ -129,7 +129,7 @@ export async function mixTracks(parts, out) {
     const inputs = ok.flatMap((p) => ['-i', p.file]);
     const chains = ok.map((p, i) => `[${i}:a]aresample=48000:async=1:first_pts=0,adelay=${Math.max(0, Math.round(p.offsetMs || 0))}:all=1[a${i}]`);
     const mix = ok.length > 1
-      ? `${ok.map((_, i) => `[a${i}]`).join('')}amix=inputs=${ok.length}:normalize=0:dropout_transition=0,alimiter=limit=0.97[out]`
+      ? `${ok.map((_, i) => `[a${i}]`).join('')}amix=inputs=${ok.length}:normalize=0:dropout_transition=0,alimiter=limit=0.9:level=disabled[out]`
       : '[a0]anull[out]';
     await run(FFMPEG, ['-hide_banner', '-v', 'error', '-y', ...inputs, '-filter_complex', [...chains, mix].join(';'),
       '-map', '[out]', '-ac', '1', '-c:a', 'libopus', '-b:a', '64k', tmp]);
