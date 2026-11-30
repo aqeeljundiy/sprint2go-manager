@@ -159,6 +159,12 @@ export function MailSearch(p: {
         </button>
         <input
           ref={input}
+          type="search"
+          name="mail-search"
+          autoComplete="off"
+          data-1p-ignore
+          data-lpignore="true"
+          data-bwignore
           className="gm-input"
           value={q}
           enterKeyHint="search"

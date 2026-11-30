@@ -358,7 +358,7 @@ export const MessageList = forwardRef<HTMLInputElement, Props>(function MessageL
         </div>
         <label className="search">
           <Search size={16} />
-          <input ref={searchRef} value={query} onChange={(e) => props.onQuery(e.target.value)} placeholder={t('Search mail')} />
+          <input ref={searchRef} type="search" name="mail-search" autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore value={query} onChange={(e) => props.onQuery(e.target.value)} placeholder={t('Search mail')} />
           {query ? (
             <button type="button" className="icon-btn sm so-clear" onClick={(e) => (e.preventDefault(), props.onQuery(''))} aria-label={t('Clear search')} title={t('Clear search')}>
               <X size={15} />

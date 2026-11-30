@@ -418,7 +418,7 @@ export function VaultView({
           {shown.length > 0 && (
             <label className="vp-search">
               <Search size={17} />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search')} aria-label={t('Search logins')} enterKeyHint="search" />
+              <input type="search" autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search')} aria-label={t('Search logins')} enterKeyHint="search" />
               {q && (
                 <button type="button" className="vp-clear" onClick={() => setQ('')} aria-label={t('Clear the search')}>
                   <X size={15} />
@@ -504,7 +504,7 @@ export function VaultView({
         {shown.length > 0 && (
           <label className="search vault-search">
             <Search size={15} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search logins')} aria-label={t('Search logins')} />
+            <input type="search" autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search logins')} aria-label={t('Search logins')} />
           </label>
         )}
         <button className="ghost-btn sm" onClick={() => setImporting(true)} title={t('Import logins from another password manager')}>
