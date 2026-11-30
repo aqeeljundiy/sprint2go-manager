@@ -128,6 +128,33 @@ async function launchBrowser() {
   for (const origin of ['https://meet.google.com', 'https://app.zoom.us', 'https://zoom.us']) {
     await context.grantPermissions(['microphone', 'camera'], { origin }).catch(() => {});
   }
+  // Optional signed-in Google cookies (BOT_COOKIES_JSON env var or BOT_COOKIES_FILE / /app/data/google-cookies.json):
+  // lets the bot click "Ask to join" on personal Gmail and Trusted Workspace Google Meets without needing VNC.
+  const cookieRaw = process.env.BOT_COOKIES_JSON || (() => {
+    const f = process.env.BOT_COOKIES_FILE || '/app/data/google-cookies.json';
+    return existsSync(f) ? readFileSync(f, 'utf8') : '';
+  })();
+  if (cookieRaw) {
+    try {
+      const parsed = JSON.parse(cookieRaw);
+      const list = (Array.isArray(parsed) ? parsed : parsed.cookies || []).map((c) => ({
+        name: String(c.name),
+        value: String(c.value),
+        domain: String(c.domain || '.google.com'),
+        path: String(c.path || '/'),
+        ...(c.secure != null ? { secure: Boolean(c.secure) } : { secure: true }),
+        ...(c.httpOnly != null ? { httpOnly: Boolean(c.httpOnly) } : {}),
+        ...(c.sameSite && /^(Strict|Lax|None)$/i.test(c.sameSite) ? { sameSite: c.sameSite[0].toUpperCase() + c.sameSite.slice(1).toLowerCase() } : {}),
+        ...(typeof c.expirationDate === 'number' ? { expires: c.expirationDate } : typeof c.expires === 'number' ? { expires: c.expires } : {}),
+      })).filter((c) => c.name && c.value);
+      if (list.length) {
+        await context.addCookies(list);
+        log(`Loaded ${list.length} Google bot cookies`);
+      }
+    } catch (e) {
+      log(`Could not load Google bot cookies: ${e.message}`);
+    }
+  }
   return context;
 }
 
