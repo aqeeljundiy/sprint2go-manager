@@ -43,16 +43,22 @@ export async function humanType(page, text) {
   }
 }
 
-// Meet's device / permission pop-ups. Several can stack, so keep clicking until none are left.
+// Meet's device / permission / consent pop-ups. Several can stack, so keep clicking until none are left.
 const MEET_DIALOGS = [
   /^Continue without microphone and camera$/i,
+  /^Use without microphone and camera$/i,
+  /^Continue without mic and camera$/i,
   /^Continue without microphone$/i,
-  /^Continue without camera$/i,
   /^Use without microphone$/i,
+  /^Continue without mic$/i,
+  /^Continue without camera$/i,
+  /^Use without camera$/i,
   /^Got it$/i,
   /^Dismiss$/i,
   /^Reject all$/i,
+  /^Accept all$/i,
   /^Not now$/i,
+  /^Close$/i,
   /^OK$/i,
 ];
 export async function dismissMeetDialogs(page, log) {
@@ -98,20 +104,31 @@ export const meet = {
   async prejoin(page, botName, log) {
     await page.waitForLoadState('domcontentloaded');
     // The bot has no camera (and on servers only a virtual mic), so Meet pops up device
-    // questions that cover the page and steal keyboard focus. Clear them first.
-    await sleep(2500);
+    // questions that cover the page and steal keyboard focus. Keep clearing them while waiting!
+    await sleep(2000);
     await dismissMeetDialogs(page, log);
 
-    const nameInput = page.locator('input[aria-label="Your name"], input[placeholder="Your name"], input[type="text"]').first();
-    // Either the name box shows up, or Meet tells us we can't join.
-    const until = Date.now() + 30000;
+    const nameInput = page.locator('input[aria-label*="name" i], input[placeholder*="name" i], input[type="text"], input:not([type])').first();
+    const joinBtn = page.getByRole('button', { name: /^(Ask to join|Join now|Join anyway|Switch here)( without .+)?$/i }).first();
+    // Either the name box or join button shows up, or Meet tells us we can't join / must sign in.
+    const until = Date.now() + 45000;
     while (!(await nameInput.isVisible().catch(() => false))) {
-      if ((await meet.state(page)) === 'denied') {
+      await dismissMeetDialogs(page, log);
+      const url = page.url();
+      if (/accounts\.google\.com/i.test(url)) {
+        throw new Error('Google Meet asked to sign in (this meeting does not allow anonymous guests)');
+      }
+      const st = await meet.state(page);
+      if (st === 'denied') {
         throw new Error("Google Meet says \"You can't join this video call\" (wrong link, the meeting ended, or guests are blocked)");
       }
+      if (st === 'in_call') return;
       // Already signed in / instant join: skip straight past the name step.
-      if (await page.getByRole('button', { name: /^(Ask to join|Join now)( without .+)?$/i }).first().isVisible().catch(() => false)) break;
-      if (Date.now() > until) throw new Error('Google Meet join screen never appeared');
+      if (await joinBtn.isVisible().catch(() => false)) break;
+      if (Date.now() > until) {
+        const snippet = (await bodyText(page)).replace(/\s+/g, ' ').trim().slice(0, 180);
+        throw new Error(`Google Meet join screen never appeared${snippet ? ` (${snippet})` : ''}`);
+      }
       await sleep(1000);
     }
     // Type the name; if a pop-up interrupted it, clear the pop-up and try again.
@@ -153,7 +170,7 @@ export const meet = {
         && (has('[aria-label*="Chat with everyone" i]') || has('[aria-label^="Send a reaction" i]') || has('[aria-label*="captions" i]'));
     }).catch(() => false);
     if (inCall) return 'in_call';
-    if (/denied your request|can't join this call|You can.t join this video call|meeting code has expired|Check your meeting code/i.test(t)) return 'denied';
+    if (/denied your request|can't join this call|You can.t join this video call|meeting code has expired|Check your meeting code|must sign in to a Google Account|Sign in to join/i.test(t)) return 'denied';
     if (/You left the meeting|been removed from the meeting|call has ended|The meeting has ended|Return to home screen/i.test(t)) return 'ended';
     if (/Asking to be let in|Please wait until a meeting host|someone in the meeting lets you in|You.ll join the call when/i.test(t)) return 'waiting';
     return 'unknown';
