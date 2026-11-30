@@ -164,7 +164,9 @@ export const meet = {
     // In the call = in-call controls exist. Query the DOM directly: while Meet shows a dialog
     // ("Others may see your video differently… Got it") it hides everything else from the
     // accessibility tree, so role-based lookups miss the toolbar. The waiting room has
-    // "Leave call" too, but never chat / reactions / captions.
+    // "Leave call" too, and since late 2026 a captions control as well, so the waiting text is
+    // checked first: otherwise the bot "records" the waiting room.
+    if (/Asking to be let in|Please wait until a meeting host|someone in the meeting lets you in|You.ll join the call when/i.test(t)) return 'waiting';
     const inCall = await page.evaluate(() => {
       const has = (sel) => Boolean(document.querySelector(sel));
       return has('[aria-label^="Leave call" i]')

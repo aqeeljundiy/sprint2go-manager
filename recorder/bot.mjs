@@ -107,6 +107,22 @@ async function launchBrowser() {
   }
   const exe = chromePath() || chromium.executablePath();
   profileDir = mkdtempSync(join(tmpdir(), 's2g-chrome-'));
+  // Google Meet scores a guest's browser before it lets it ask to join, and answers a low score with
+  // "You can't join this video call" (a 403 on the knock, the host never sees a request). A server
+  // looks wrong in two ways a real laptop doesn't: no camera at all, and a clock in UTC. Tested on the
+  // live server against an ask-to-join meeting: refused every time without these, in the waiting room
+  // every time with them. The fake camera stays off and the fake microphone plays silence.
+  const chromeEnv = { ...process.env, LANG: 'en_US.UTF-8', LANGUAGE: 'en_US:en' };
+  if (process.platform === 'linux') {
+    const silence = join(profileDir, 'silence.wav');
+    const wav = Buffer.alloc(44 + 48000 * 2);   // 1 s of 48 kHz mono 16-bit silence, looped by Chrome
+    wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(48000, 24); wav.writeUInt32LE(96000, 28);
+    wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40);
+    writeFileSync(silence, wav);
+    flags.push('--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${silence}`);
+    chromeEnv.TZ = process.env.BOT_TZ || 'Europe/Berlin';
+  }
   // Optional signed-in Google bot profile (e.g. BOT_PROFILE_DIR=/app/data/chrome-profile):
   // copied into a fresh per-meeting dir so parallel meetings never hit Chrome's SingletonLock,
   // allowing the bot to click "Ask to join" on personal Gmail and Trusted Workspace Google Meets.
@@ -123,7 +139,7 @@ async function launchBrowser() {
     }
   }
   const port = 9300 + Math.floor(Math.random() * 600);
-  chromeProc = spawn(exe, [`--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, ...flags, '--app=about:blank'], { stdio: 'ignore', env: { ...process.env, LANG: 'en_US.UTF-8', LANGUAGE: 'en_US:en' } });
+  chromeProc = spawn(exe, [`--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, ...flags, '--app=about:blank'], { stdio: 'ignore', env: chromeEnv });
   for (let i = 0; i < 60 && !browser; i++) {
     await sleep(250);
     browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => null);
@@ -204,7 +220,7 @@ async function main() {
     if (stopAsked) return finish(page, 'stopped');
     const state = await platform.state(page);
     if (state === 'in_call') break;
-    if (state === 'denied') throw new Error(platform === platforms.meet ? 'Google Meet refused the bot. Meetings hosted from a personal Gmail account block guests' : 'The meeting refused to let the bot in');
+    if (state === 'denied') throw new Error(platform === platforms.meet ? 'Google Meet refused the bot’s request to join (the host was never asked)' : 'The meeting refused to let the bot in');
     if (state === 'ended') throw new Error('The meeting ended before the bot was let in');
     if (state === 'waiting' && !waitingSaid) { waitingSaid = true; await setStatus('waiting_room'); }
     if (Date.now() > admitDeadline) throw new Error('Nobody let the bot in');

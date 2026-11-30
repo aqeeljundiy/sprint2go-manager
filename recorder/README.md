@@ -31,7 +31,11 @@ PUBLIC_URL=https://your-sprint2go-address   # where the recorder can reach sprin
 | `ADMIT_TIMEOUT_MIN` | 10 | Give up if nobody lets the bot in |
 | `ALONE_TIMEOUT_MIN` | 1 | Leave this long after everyone else has gone |
 | `MAX_MEETING_MIN` | 180 | Longest meeting it records |
+| `BOT_TZ` | `Europe/Berlin` | The bot browser's timezone (servers only). Meet refuses a guest whose clock is in UTC |
+| `BOT_PROXY_URL` | none | Sends the bot's browser through a proxy. Leave unset: through a VPN exit Meet refuses the bot before the join screen |
 | `BOT_TAB_AUDIO` | off | `1` records the tab's audio instead of the call's own streams. Leave off on a server: tab capture drops audio and clicks when the CPU is busy |
+
+Asking to join: Google Meet scores a guest's browser and answers a low score with "You can't join this video call" (the host never sees a request). On a server the bot therefore starts Chrome with a fake camera (kept off), a silent fake microphone and a real timezone. Without them every knock was refused; with them every knock reached the waiting room (same server, same meeting, runs interleaved).
 
 On a server the container needs realtime priority for clean sound: ulimits `rtprio=99` and `nice=40` (Dokploy: the application's swarm ulimits). Chrome then runs its audio thread at realtime priority by itself.
 
