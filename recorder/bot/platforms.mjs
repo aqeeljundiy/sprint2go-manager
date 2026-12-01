@@ -121,7 +121,8 @@ export const meet = {
       }
       const st = await meet.state(page);
       if (st === 'denied') {
-        throw new Error("Google Meet says \"You can't join this video call\" (wrong link, the meeting ended, or guests are blocked)");
+        // Also what Meet shows a guest it doesn't trust, so the bot knocks again (bot.mjs).
+        throw Object.assign(new Error("Google Meet says \"You can't join this video call\" (wrong link, the meeting ended, or guests are blocked)"), { refused: true });
       }
       if (st === 'in_call') return;
       // Already signed in / instant join: skip straight past the name step.
@@ -345,6 +346,9 @@ export const zoom = {
 
   async state(page) {
     const t = await bodyText(page);
+    // Zoom's own bot check (1 Dec 2026): the join screen stays up with this line, and the host is never
+    // asked. Without this the bot sat there for the whole admit time and blamed the host.
+    if (/Automated bots aren.t allowed to join/i.test(t)) return 'bot_blocked';
     if (/meeting has been ended|This meeting has ended|been removed|host has ended/i.test(t)) return 'ended';
     if (/Passcode wrong|Invalid meeting ID|meeting link is invalid|meeting ID is not valid|not allowed to join|Unable to join/i.test(t)) return 'denied';
     if (/waiting room|host will let you in soon|Please wait, the meeting host|meeting has not started|Waiting for the host/i.test(t)) return 'waiting';

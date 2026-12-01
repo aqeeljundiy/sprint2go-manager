@@ -1087,7 +1087,7 @@ function sttFor(ws: Ws & { meetings?: { languages?: string[] } }, only?: string)
   for (const p of [languages.length > 1 ? 'sumopod' : null, pick, ...STT]) {
     if (!p || !STT.includes(p) || !may(p)) continue;
     const k = db.loadKey(ws.id, p);
-    if (k) return { provider: p, apiKey: k.key, model: p === 'sumopod' ? 'gemini/gemini-2.5-flash' : null, languages, language: languages[0] ?? 'auto' };
+    if (k) return { provider: p, apiKey: k.key, model: p === 'sumopod' ? 'gemini/gemini-3.5-flash' : null, languages, language: languages[0] ?? 'auto' };
   }
   // AI-plan companies without a speech key of their own: ours, as the operators picked (never a provider they blocked).
   const ours = onOurAI(ws) ? aiplan.ourSpeech((p) => may(p, true)) : null;

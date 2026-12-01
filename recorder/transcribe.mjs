@@ -59,8 +59,8 @@ export const TRANSCRIBERS = {
     envKey: 'SUMOPOD_API_KEY',
     keyHint: 'Uses the SumoPod key from the AI card (paste here only to change it)',
     base: 'https://ai.sumopod.com/v1',
-    models: ['gemini/gemini-2.5-flash', 'gemini/gemini-2.5-pro'],
-    modelLabels: { 'gemini/gemini-2.5-flash': 'Gemini 2.5 Flash (recommended: fast, accurate)', 'gemini/gemini-2.5-pro': 'Gemini 2.5 Pro (slower, highest accuracy, costs more)' },
+    models: ['gemini/gemini-3.5-flash', 'gemini/gemini-3.1-pro-preview'],
+    modelLabels: { 'gemini/gemini-3.5-flash': 'Gemini 3.5 Flash (recommended: fast, accurate)', 'gemini/gemini-3.1-pro-preview': 'Gemini 3.1 Pro (slower, highest accuracy, costs more)' },
   },
   deepgram: {
     label: 'Deepgram (about $0.26 to $0.35 per hour)',
@@ -258,7 +258,45 @@ const toSec = (v) => {
   if (p.some((n) => !Number.isFinite(n))) return null;
   return p.reduce((a, n) => a * 60 + n, 0);
 };
-export async function geminiChunk(t, apiKey, model, path, { language, languages, prompt, durationSec }) {
+// SumoPod retires models (1 Dec 2026: gemini-2.5-flash was gone and an hour-long meeting lost its
+// transcript). When the gateway says it doesn't know the model, ask it what the key can use and take
+// the nearest Gemini: same tier (flash or pro) first, newest version first. Remembered per key and model.
+const replaced = new Map();
+const geminiVersion = (id) => Number(id.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
+export function pickGemini(wanted, ids) {
+  const usable = ids.filter((id) => /gemini-\d/.test(id) && !/tts|image|embed|live|audio-dialog|lite/i.test(id));
+  if (!usable.length) return null;
+  const tier = (id) => (/flash/.test(id) ? 'flash' : /pro/.test(id) ? 'pro' : '');
+  const rank = (id) => (tier(id) === (tier(wanted || '') || 'flash') ? 1000 : 0) + geminiVersion(id) * 10 - (/preview|exp/.test(id) ? 1 : 0);
+  return [...usable].sort((a, b) => rank(b) - rank(a))[0];
+}
+async function replacementModel(t, apiKey, model) {
+  const key = `${apiKey.slice(-8)}:${model}`;
+  if (!replaced.has(key)) {
+    replaced.set(key, fetch(`${t.base}/models`, { headers: { Authorization: `Bearer ${apiKey}` } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => pickGemini(model, (j?.data || []).map((m) => String(m.id || '')).filter((id) => id && id !== model)))
+      .catch(() => null));
+  }
+  return replaced.get(key);
+}
+const modelGone = (status, message) => (status === 400 || status === 404) && /invalid model|model.{0,40}(not found|does not exist|no longer|deprecated|unknown)|unknown model|no such model/i.test(message || '');
+
+export async function geminiChunk(t, apiKey, model, path, opts) {
+  const { log } = opts;
+  model ||= t.models[0];
+  try {
+    return await geminiChunkOn(t, apiKey, model, path, opts);
+  } catch (e) {
+    if (!e.modelGone) throw e;
+    const other = await replacementModel(t, apiKey, model);
+    if (!other) throw e;
+    if (!e.said) log?.(`${t.short} no longer offers ${model}; using ${other} instead`);
+    return geminiChunkOn(t, apiKey, other, path, opts);
+  }
+}
+const saidGone = new Set();
+async function geminiChunkOn(t, apiKey, model, path, { language, languages, prompt, durationSec }) {
   const audio = (await readFile(path)).toString('base64');
   const list = (languages?.length ? languages : [language]).filter((l) => l && l !== 'auto');
   const lang = !list.length ? 'the language(s) spoken'
@@ -300,6 +338,14 @@ Answer with JSON only: {"lines":[{"start":"0:04","speaker":"A","text":"..."}]}`;
         return segs.map((s, i) => ({ start: s.start, end: Math.max(s.start + 0.5, Math.min(segs[i + 1]?.start ?? durationSec ?? s.start + 5, s.start + 60)), text: s.text, voice: s.label }));
       }
       lastErr = new Error(`${t.short}: ${data.error?.message || `HTTP ${res.status}`}`.slice(0, 300));
+      if (modelGone(res.status, data.error?.message)) {
+        // No way of sending audio helps when the model itself is gone. Say it once per model, not per part.
+        const key = `${apiKey.slice(-8)}:${model}`;
+        lastErr.modelGone = true;
+        lastErr.said = saidGone.has(key);
+        saidGone.add(key);
+        throw lastErr;
+      }
       if (res.status === 429 || res.status >= 500) { await new Promise((r) => setTimeout(r, 5000 * attempt)); continue; }
       break;   // 4xx: this way of sending audio isn't accepted; try the next one
     }
@@ -368,7 +414,7 @@ export async function transcribeRecording(file, stt, captions = [], { names = []
           log(`Transcribing part ${i + 1} of ${files.length} with ${t.short}`);
           const offset = i * chunkSec;
           const got = stt.provider === 'sumopod'
-            ? (await geminiChunk(t, stt.apiKey, stt.model, part, { language: main, languages: langs, prompt, durationSec: await durationSec(part) }))
+            ? (await geminiChunk(t, stt.apiKey, stt.model, part, { language: main, languages: langs, prompt, durationSec: await durationSec(part), log }))
                 .map((s) => ({ ...s, dgSpeaker: s.voice ? `${i}:${s.voice}` : null }))
             : await deepgram(stt.apiKey, part, { language: dgLang, prompt });
           results[i] = got.map((s) => ({ ...s, start: s.start + offset, end: s.end + offset }));

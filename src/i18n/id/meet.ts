@@ -285,6 +285,8 @@ const id: Record<string, string> = {
   'Could not start Chrome': 'Chrome tidak bisa dijalankan',
   'Google Meet refused the bot. Meetings hosted from a personal Gmail account block guests': 'Google Meet menolak bot. Rapat dari akun Gmail pribadi memblokir tamu',
   'Google Meet refused the bot’s request to join (the host was never asked)': 'Google Meet menolak permintaan bot untuk bergabung (host tidak pernah ditanya)',
+  'Zoom turned the bot away as an automated guest (the host was never asked)': 'Zoom menolak bot karena dianggap tamu otomatis (host tidak pernah ditanya)',
+  'The host didn’t let the bot in': 'Host tidak mengizinkan bot masuk',
   'The meeting refused to let the bot in': 'Rapat menolak bot masuk',
   'The meeting ended before the bot was let in': 'Rapat sudah selesai sebelum bot diizinkan masuk',
   'Nobody let the bot in': 'Tidak ada yang mengizinkan bot masuk',

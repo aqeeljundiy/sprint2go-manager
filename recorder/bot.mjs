@@ -23,6 +23,12 @@ const MAX_MEETING_MS = Number(process.env.MAX_MEETING_MIN || 180) * 60_000;
 const PLAN_MS = Number(job.maxMinutes) > 0 ? Number(job.maxMinutes) * 60_000 : Infinity;
 const ALONE_TIMEOUT_MS = Number(process.env.ALONE_TIMEOUT_MIN || 1) * 60_000;
 const HEADLESS = process.env.BOT_HEADLESS === '1';
+// Meet and Zoom sometimes turn a guest away before the host is ever asked. The same meeting often takes
+// the next knock, so the bot tries again with a fresh browser: directly first (the route that got in every
+// time when tested on the server), then through BOT_PROXY_URL when one is set, then directly once more.
+const PROXY_URL = (process.env.BOT_PROXY_URL || '').trim();
+const JOIN_TRIES = Math.max(1, Number(process.env.JOIN_TRIES || 3));
+const refused = (message) => Object.assign(new Error(message), { refused: true });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -87,7 +93,7 @@ function chromePath() {
     .find((p) => p && existsSync(p));
 }
 
-async function launchBrowser() {
+async function launchBrowser({ viaProxy = false } = {}) {
   const flags = [
     '--auto-accept-this-tab-capture',
     '--autoplay-policy=no-user-gesture-required',
@@ -106,10 +112,9 @@ async function launchBrowser() {
   if (HEADLESS) flags.push('--headless=new');
   if (process.getuid?.() === 0) flags.push('--no-sandbox');
   if (process.platform === 'linux') flags.push('--disable-dev-shm-usage');
-  const proxyUrl = (process.env.BOT_PROXY_URL || '').trim();
-  if (proxyUrl) {
-    flags.push(`--proxy-server=${proxyUrl}`, '--proxy-bypass-list=127.0.0.1;localhost');
-    log('Using configured outbound proxy');
+  if (viaProxy && PROXY_URL) {
+    flags.push(`--proxy-server=${PROXY_URL}`, '--proxy-bypass-list=127.0.0.1;localhost');
+    log('Going through the configured proxy');
   }
   const exe = chromePath() || chromium.executablePath();
   profileDir = mkdtempSync(join(tmpdir(), 's2g-chrome-'));
@@ -185,56 +190,91 @@ async function launchBrowser() {
   return context;
 }
 
+async function closeBrowser() {
+  await browser?.close().catch(() => {});
+  browser = undefined;
+  chromeProc?.kill();
+  chromeProc = undefined;
+  try { if (profileDir) rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {}
+  profileDir = undefined;
+}
+
 /* ---------- the meeting ---------- */
 
 const captions = [];
 
 async function main() {
   await setStatus('joining');
-  // Anonymous guest in a real Chrome attached over CDP: Google Meet turns away browsers that look automated.
-  const context = await launchBrowser();
-  const page = context.pages()[0] || (await context.newPage());
 
   // With video, the page's main recorder writes the video and a second, cheap one writes the audio,
   // so the sound survives even if the video stutters. Audio only: the main recorder is the audio.
   const audioOut = createWriteStream(recFile);
+  const videoOut = wantVideo ? createWriteStream(videoFile) : null;
   let resolveRec, resolveVideo;
   recDone = new Promise((r) => { resolveRec = r; });
   videoDone = new Promise((r) => { resolveVideo = r; });
-  if (wantVideo) {
-    const videoOut = createWriteStream(videoFile);
-    await page.exposeFunction('__mbChunk', (b64) => { videoOut.write(Buffer.from(b64, 'base64')); });
-    await page.exposeFunction('__mbRecStopped', () => videoOut.end(resolveVideo));
-    await page.exposeFunction('__mbAudioChunk', (b64) => { audioOut.write(Buffer.from(b64, 'base64')); });
-    await page.exposeFunction('__mbAudioStopped', () => audioOut.end(resolveRec));
-  } else {
-    resolveVideo();
-    await page.exposeFunction('__mbChunk', (b64) => { audioOut.write(Buffer.from(b64, 'base64')); });
-    await page.exposeFunction('__mbRecStopped', () => audioOut.end(resolveRec));
-  }
-  await page.exposeFunction('__mbRecState', (state, detail) => log(`Recorder ${state}: ${detail}`));
-  await page.exposeFunction('__mbTrackChunk', (i, b64) => { trackPart(i).out.write(Buffer.from(b64, 'base64')); });
-  await page.exposeFunction('__mbTrackInfo', (i, offsetMs) => { trackPart(i).offsetMs = offsetMs; });
+  if (!wantVideo) resolveVideo();
+  const wire = async (page) => {
+    if (wantVideo) {
+      await page.exposeFunction('__mbChunk', (b64) => { videoOut.write(Buffer.from(b64, 'base64')); });
+      await page.exposeFunction('__mbRecStopped', () => videoOut.end(resolveVideo));
+      await page.exposeFunction('__mbAudioChunk', (b64) => { audioOut.write(Buffer.from(b64, 'base64')); });
+      await page.exposeFunction('__mbAudioStopped', () => audioOut.end(resolveRec));
+    } else {
+      await page.exposeFunction('__mbChunk', (b64) => { audioOut.write(Buffer.from(b64, 'base64')); });
+      await page.exposeFunction('__mbRecStopped', () => audioOut.end(resolveRec));
+    }
+    await page.exposeFunction('__mbRecState', (state, detail) => log(`Recorder ${state}: ${detail}`));
+    await page.exposeFunction('__mbTrackChunk', (i, b64) => { trackPart(i).out.write(Buffer.from(b64, 'base64')); });
+    await page.exposeFunction('__mbTrackInfo', (i, offsetMs) => { trackPart(i).offsetMs = offsetMs; });
+    await page.addInitScript(hookAudioTracks);
+  };
 
-  await page.addInitScript(hookAudioTracks);
-  const url = platform.joinUrl(job.url);
-  log(`Opening ${platform.name}`);
-  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await platform.prejoin(page, job.botName, log);
+  // One try: a fresh Chrome, the join screen, the knock, then waiting to be let in. Returns the page once
+  // the bot is in the call, or null when it was asked to stop first. A refusal throws with `refused` set.
+  const tryJoin = async (viaProxy) => {
+    // Anonymous guest in a real Chrome attached over CDP: Google Meet turns away browsers that look automated.
+    const context = await launchBrowser({ viaProxy });
+    const page = context.pages()[0] || (await context.newPage());
+    await wire(page);
+    log(`Opening ${platform.name}`);
+    await page.goto(platform.joinUrl(job.url), { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await platform.prejoin(page, job.botName, log);
 
-  const admitDeadline = Date.now() + ADMIT_TIMEOUT_MS;
-  let waitingSaid = false;
-  for (;;) {
-    if (stopAsked) return finish(page, 'stopped');
-    const state = await platform.state(page);
-    if (state === 'in_call') break;
-    if (state === 'denied') throw new Error(platform === platforms.meet ? 'Google Meet refused the bot’s request to join (the host was never asked)' : 'The meeting refused to let the bot in');
-    if (state === 'ended') throw new Error('The meeting ended before the bot was let in');
-    if (state === 'waiting' && !waitingSaid) { waitingSaid = true; await setStatus('waiting_room'); }
-    if (Date.now() > admitDeadline) throw new Error('Nobody let the bot in');
-    await platform.dismissDialogs?.(page, log);
-    await sleep(2000);
+    const admitDeadline = Date.now() + ADMIT_TIMEOUT_MS;
+    let waitingSaid = false;
+    for (;;) {
+      if (stopAsked) { await finish(page, 'stopped'); return null; }
+      const state = await platform.state(page);
+      if (state === 'in_call') return page;
+      if (state === 'bot_blocked') throw refused('Zoom turned the bot away as an automated guest (the host was never asked)');
+      // Once the host has seen the request, a "no" is the host's answer: don't knock again.
+      if (state === 'denied') throw waitingSaid ? new Error('The host didn’t let the bot in') : refused(platform === platforms.meet ? 'Google Meet refused the bot’s request to join (the host was never asked)' : 'The meeting refused to let the bot in');
+      if (state === 'ended') throw new Error('The meeting ended before the bot was let in');
+      if (state === 'waiting' && !waitingSaid) { waitingSaid = true; await setStatus('waiting_room'); }
+      if (Date.now() > admitDeadline) throw new Error('Nobody let the bot in');
+      await platform.dismissDialogs?.(page, log);
+      await sleep(2000);
+    }
+  };
+
+  let page;
+  for (let attempt = 1; ; attempt++) {
+    const viaProxy = Boolean(PROXY_URL) && attempt % 2 === 0;
+    try {
+      page = await tryJoin(viaProxy);
+      break;
+    } catch (err) {
+      if (!err.refused || attempt >= JOIN_TRIES || stopAsked) throw err;
+      const nextProxy = Boolean(PROXY_URL) && (attempt + 1) % 2 === 0;
+      const said = await browser?.contexts?.()[0]?.pages?.()[0]?.evaluate(() => document.body?.innerText || '').catch(() => '');
+      if (said) log(`Page said: ${said.replace(/\s+/g, ' ').slice(0, 300)}`);
+      log(`${platform.name} turned the bot away before anyone was asked (try ${attempt} of ${JOIN_TRIES}). Trying again${nextProxy ? ' through the proxy' : PROXY_URL ? ' directly' : ''}`);
+      await closeBrowser();
+      await sleep(4000 + Math.random() * 4000);
+    }
   }
+  if (!page) return;
 
   log('Let in');
   await sleep(2000);

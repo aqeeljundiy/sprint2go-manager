@@ -64,7 +64,7 @@ export const SPEECH_CHOICES: (Choice & { name: string })[] = [
   { provider: 'groq', model: 'whisper-large-v3', name: 'Whisper large v3' },
   { provider: 'deepgram', model: 'nova-3', name: 'Nova 3' },
   { provider: 'openai', model: 'whisper-1', name: 'Whisper' },
-  { provider: 'sumopod', model: 'gemini/gemini-2.5-flash', name: 'Gemini 2.5 Flash (audio)' },
+  { provider: 'sumopod', model: 'gemini/gemini-3.5-flash', name: 'Gemini 3.5 Flash (audio)' },
 ];
 const providerName = (id: string) => PROVIDERS.find((p) => p.id === id)?.name ?? id;
 /** Short name for sentences: "Anthropic", "Google", "OpenAI". */
