@@ -136,6 +136,19 @@ export function settle(ws: DomainWs, domain: string, proof: Proof): Ownership {
   return ownership(ws, d);
 }
 
+/**
+ * The demo company's made-up domains count as proven (how: 'seed'), so its mailboxes get mail on a laptop or a demo
+ * server. Only the first-run demo seeding calls this; real companies prove theirs through DNS (`settle`).
+ */
+export function provenBySeed(ws: DomainWs) {
+  const ds = new Set([...(ws.domains ?? []), ...(ws.accounts ?? []).filter((a) => !!a.email && (!a.provider || a.provider === 'sprint2go')).map((a) => String(a.email).split('@')[1] ?? '')].map(lower).filter(Boolean));
+  for (const d of ds) {
+    if (ownerOf(d)?.id !== ws.id) continue;
+    domainKey(d, ws.id);
+    db.db.prepare("UPDATE mail_domains SET workspace_id = ?, verified_at = COALESCE(verified_at, ?), verified_how = COALESCE(verified_how, 'seed') WHERE domain = ?").run(ws.id, now(), d);
+  }
+}
+
 /** A hostname a domain can be: labels of letters, digits and hyphens, then a TLD of letters. */
 export const validDomain = (d: string) => /^(?=.{3,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d);
 

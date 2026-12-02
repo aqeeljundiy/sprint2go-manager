@@ -82,7 +82,11 @@ export function localAccounts() {
       const addr = lower(a.email);
       const domain = addr.split('@')[1] ?? '';
       if (!a.provider || a.provider === 'sprint2go') {
-        if (domain === MAIL_HOST ? map.has(addr) : owner(domain)?.id !== ws.id) continue;
+        // Only a domain the company proved (its DNS: MX here, our DKIM key or its TXT token) delivers here. A claim
+        // alone isn't enough: a company that saved a mailbox like jane@gmail.com or ap@a-supplier.com would otherwise
+        // receive what every other company here sends to that address, and it would never leave the server.
+        // At our own name, the names the platform and certificate authorities use stay reserved.
+        if (domain === MAIL_HOST ? map.has(addr) || reservedAtHost(addr) : !(owner(domain)?.id === ws.id && owner(domain)?.verifiedAt)) continue;
         map.set(addr, { ws, account: a });
       }
       // A mailbox that stays with Google or Microsoft gets a forwarding address here: a copy of its mail lands in the app.
@@ -115,6 +119,16 @@ export const accountFor = (email: string) => localAccounts().get(lower(email)) ?
 
 /** Addresses that become support tickets instead of landing in a mailbox. */
 export const SUPPORT_EMAIL = lower(process.env.SUPPORT_EMAIL ?? `support@${MAIL_HOST}`);
+/**
+ * Names at this server's own mail name no company can have: the platform's own senders, and the ones certificate
+ * authorities mail to prove a domain (admin@, hostmaster@ ...). Mail from an address here is signed with the
+ * platform's key, so a company holding support@ could phish every customer.
+ */
+const RESERVED_LOCAL = new Set(['support', 'no-reply', 'noreply', 'do-not-reply', 'donotreply', 'admin', 'administrator', 'hostmaster', 'webmaster', 'postmaster', 'abuse', 'root', 'security', 'billing', 'info', 'help', 'mailer-daemon', 'team', 'sprint2go', 'notifications', 'ssl-admin']);
+export function reservedAtHost(address: string): boolean {
+  const [local, domain] = lower(address).split('@');
+  return domain === MAIL_HOST && RESERVED_LOCAL.has((local ?? '').replace(/\+.*$/, ''));
+}
 export const supportAddresses = () => [SUPPORT_EMAIL, `abuse@${MAIL_HOST}`, `postmaster@${MAIL_HOST}`];
 export type SupportMail = { to: string; parsed: ParsedMail; mid: string; refs: string[]; spam: boolean; attachments: { name: string; url: string; size: string }[] };
 let supportHandler: ((m: SupportMail) => Promise<void>) | null = null;
@@ -378,10 +392,13 @@ export function startMailer(d: MailerDeps) {
     name: MAIL_HOST,
     banner: 'sprint2go mail',
     size: MAX_SIZE,
+    // Mail from the internet: at most 200 connections at once and 50 recipients per email (a real sender splits bigger sends).
+    maxClients: 200,
     disabledCommands: ['AUTH'],
     hideSTARTTLS: !tls,
     ...(tls ?? {}),
     onRcptTo(address, session, cb) {
+      if (session.envelope.rcptTo.length >= 50) return cb(Object.assign(new Error('At most 50 recipients per email'), { responseCode: 452 }));
       // A group or shared inbox that takes mail only from the company or its members refuses everyone else here.
       const hit = accountFor(address.address);
       if (hit && !groups.mayPostTo(hit.ws as any, address.address, session.envelope.mailFrom ? session.envelope.mailFrom.address : '', (id) => db.getDoc('users', id) as any)) return cb(Object.assign(new Error('You aren’t allowed to post to this group'), { responseCode: 550 }));
@@ -389,10 +406,13 @@ export function startMailer(d: MailerDeps) {
       cb(Object.assign(new Error('No such mailbox here'), { responseCode: 550 }));
     },
     onData(stream, session, cb) {
+      // Kept in memory only up to the size limit: past it the rest is read and thrown away, then refused. The library
+      // only advertises the limit, so a sender that never declares a size could otherwise fill the memory.
       const chunks: Buffer[] = [];
-      stream.on('data', (c: Buffer) => chunks.push(c));
+      let bytes = 0;
+      stream.on('data', (c: Buffer) => ((bytes += c.length) > MAX_SIZE ? (chunks.length = 0) : chunks.push(c)));
       stream.on('end', () => {
-        if ((stream as any).sizeExceeded) return cb(Object.assign(new Error('Message too large'), { responseCode: 552 }));
+        if ((stream as any).sizeExceeded || bytes > MAX_SIZE) return cb(Object.assign(new Error('Message too large'), { responseCode: 552 }));
         receive(Buffer.concat(chunks), session).then(
           () => cb(),
           (e) => (deps.log(`[mail] inbound failed: ${e instanceof Error ? e.message : e}`), cb(Object.assign(new Error('Could not store the message, try again later'), { responseCode: 451 }))),
@@ -655,6 +675,8 @@ export async function queueSend(o: Outgoing): Promise<{ mid: string; queued: num
   if (sentLastHour + recipientsCount > LIMITS.hour || sentLastDay + recipientsCount > LIMITS.day)
     throw new Error(`This mailbox has reached its sending limit (${LIMITS.hour} an hour, ${LIMITS.day} a day). Try again later, or use Boosted sending for bigger sends.`);
   const domain = lower(o.from.email.split('@')[1] ?? '');
+  // At our own name: only the company that has the address sends from it, and never a reserved one.
+  if (domain === MAIL_HOST && (reservedAtHost(o.from.email) || localAccounts().get(lower(o.from.email))?.ws.id !== ws.id)) throw new Error(`${o.from.email} isn’t this company’s address, so mail can’t be sent from it.`);
   if (domain && domain !== MAIL_HOST && !mayUse(ws, domain)) throw new Error(`Another company uses ${domain}, so mail can’t be sent from it here. An admin can prove it’s yours in Settings, Email delivery.`);
   const mid = o.mid && /^<[^<>\s]{1,250}@[^<>\s]{1,250}>$/.test(o.mid) ? o.mid : `<${randomBytes(12).toString('hex')}@${domain || MAIL_HOST}>`;
   let route: 'own' | 'boosted' = ws.mailRoute === 'boosted' && boostedAvailable() ? 'boosted' : 'own';
@@ -744,7 +766,7 @@ export async function queueSend(o: Outgoing): Promise<{ mid: string; queued: num
       ? { id: 'm-' + randomBytes(6).toString('hex'), mid, from: o.from, to: shownTo, ...extras, date: now(), body: secret.text, html: secret.html, confidential: secret.meta }
       : { id: 'm-' + randomBytes(6).toString('hex'), mid, from: o.from, to: shownTo, ...extras, date: now(), body: o.text, html: stored.html ?? (o.files.some((f) => f.cid) ? parsed.html || o.html : o.html), attachments: stored.attachments.length ? stored.attachments : undefined, ...(cal?.invite ? { invite: cal.invite } : {}) };
     // Team mail: Primary, and Important as learned (server/mailSmart.ts); never spam.
-    const sorted = await smart.arrive({ id: 't-' + randomBytes(6).toString('hex'), accountId: hit.account.id, subject: o.subject || '(no subject)', location: 'inbox', starred: false, unread: true, labels: [], messages: [msg], workspaceId: hit.ws.id }, { ws: hit.ws as any, accountId: hit.account.id, accountEmail: hit.account.email, arrival: smart.arrivalOf(parsed, msg), authSpam: false, directTo: o.to.map((p) => p.email), existing: null, internal: true });
+    const sorted = await smart.arrive({ id: 't-' + randomBytes(6).toString('hex'), accountId: hit.account.id, subject: o.subject || '(no subject)', location: 'inbox', starred: false, unread: true, labels: [], messages: [msg], workspaceId: hit.ws.id }, { ws: hit.ws as any, accountId: hit.account.id, accountEmail: hit.account.email, arrival: smart.arrivalOf(parsed, msg), authSpam: false, directTo: o.to.map((p) => p.email), existing: null, internal: hit.ws.id === ws.id });
     // A teammate's email runs through this mailbox's filters too, after the sorting (server/mailFilters.ts).
     const filtered = mailFilters.onArrival(sorted, msg, { ws: hit.ws as any, account: hit.account as any, spam: false, parsed, envelopeFrom: o.from.email, mid, refs: o.references ?? [], listId: mailFilters.listIdOf(parsed), size: raw.length });
     const thread = filtered.thread;
@@ -1246,6 +1268,10 @@ export async function mailReadiness(ws: Ws & { mailRouting?: { verifiedAt?: stri
     const hosted = !a.provider || a.provider === 'sprint2go';
     const portOut = route === 'boosted' || health.port25.ok;
     if (dom.taken) mailboxes[a.id] = { receive: false, send: false, why: dom.taken, sendWhy: dom.taken };
+    else if (d === MAIL_HOST && (reservedAtHost(a.email) || localAccounts().get(lower(a.email))?.ws.id !== ws.id)) {
+      const why = `${a.email} is kept for sprint2go itself or used by another company. Pick another name.`;
+      mailboxes[a.id] = { receive: false, send: false, why, sendWhy: why };
+    }
     else if (hosted) {
       const receive = health.inbound.ok && (dom.mxHere || !!ws.mailRouting?.verifiedAt || receivedAt(a.email));
       const send = portOut && dom.signs;

@@ -215,6 +215,11 @@ try {
   const bob = await signIn('bob@acme.test');
   const carol = await signIn('carol@acme.test');
   check(alice.ok && bob.ok && carol.ok, 'people sign in');
+  // Acme proves acme.test, as a real company does through its DNS: only a proven domain gets mail here. The readiness
+  // check makes the domain's key; the proof itself is marked in the database (a .test domain has no DNS to read).
+  await alice.call('POST', '/api/mail/ready', { workspaceId: 'w-acme' });
+  const proved = db.prepare("UPDATE mail_domains SET workspace_id = 'w-acme', verified_at = ?, verified_how = 'test' WHERE domain = 'acme.test'").run(new Date().toISOString());
+  check(proved.changes === 1, 'Acme proves its domain');
   const smtpIn = (from, to, subject, text, extra = {}) => nodemailer.createTransport({ host: '127.0.0.1', port: smtpPort, secure: false, ignoreTLS: true }).sendMail({ envelope: { from, to }, from, to, subject, text, ...extra }).then((r) => r.accepted ?? [], (e) => e.responseCode ?? e.message);
 
   /* ---------- 1. delegation ---------- */
@@ -254,9 +259,13 @@ try {
   const tooEarly = await alice.json('POST', '/api/mail/forward-all', { workspaceId: 'w-acme', accountId: 'a-alice', on: true, address: fwdAddr, keep: 'archive' });
   check(tooEarly.status === 400, 'forwarding can’t start before the address is confirmed');
   const link = (await waitFor(() => /forwarding confirmation for alice@acme\.test to alice\.home@outside\.test \(no system mail here\): (\S+)/.exec(log)?.[1]))?.toString();
-  const opened = link ? await fetch(link.replace(/^https?:\/\/[^/]+/, base)) : null;
+  // Opening the link (as a mail gateway's link scanner does) only shows a Confirm button; pressing it confirms.
+  const looked = link ? await fetch(link.replace(/^https?:\/\/[^/]+/, base)) : null;
+  const stLooked = await alice.json('GET', '/api/mail/access?ws=w-acme');
+  check(!!looked?.ok && (await looked.text()).includes('Confirm forwarding') && stLooked.mailboxes.find((m) => m.id === 'a-alice').forwarding.addresses[0]?.verified === false, 'opening the link alone confirms nothing (link scanners open every link)');
+  const opened = link ? await fetch(link.replace(/^https?:\/\/[^/]+/, base), { method: 'POST' }) : null;
   const st1 = await alice.json('GET', '/api/mail/access?ws=w-acme');
-  check(!!opened?.ok && st1.mailboxes.find((m) => m.id === 'a-alice').forwarding.addresses[0]?.verified === true, 'opening the link confirms it, once, for forwarding and filters alike');
+  check(!!opened?.ok && st1.mailboxes.find((m) => m.id === 'a-alice').forwarding.addresses[0]?.verified === true, 'pressing Confirm confirms it, once, for forwarding and filters alike');
   const bobTries = await bob.json('POST', '/api/mail/forward-all', { workspaceId: 'w-acme', accountId: 'a-alice', on: true, address: fwdAddr });
   check(bobTries.status === 403, 'nobody else switches on forwarding for her mailbox');
   const on = await alice.json('POST', '/api/mail/forward-all', { workspaceId: 'w-acme', accountId: 'a-alice', on: true, address: fwdAddr, keep: 'archive' });

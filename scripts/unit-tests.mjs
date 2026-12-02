@@ -115,7 +115,8 @@ await test('Domains: the first company to claim holds it; a later one can’t us
   assert.equal(domains.ownership(ws('w-a', 'acme.example'), 'acme.example').state, 'pending');
   assert.equal(domains.ownership(ws('w-b', 'acme.example'), 'acme.example').state, 'held');
   const map = mailer.localAccounts();
-  assert.equal(map.get('ann@acme.example')?.ws.id, 'w-a', 'inbound for the domain goes to its holder');
+  // A claim alone delivers nothing here: a company could otherwise save ap@a-supplier.com and catch what others send it.
+  assert.equal(map.has('ann@acme.example'), false, 'nothing is delivered for a domain nobody proved yet');
   assert.equal(map.has('bob@acme.example'), false, 'the other company gets nothing at the domain');
 });
 await test('Domains: MX here proves it for the holder, never for another company', () => {
@@ -126,6 +127,16 @@ await test('Domains: MX here proves it for the holder, never for another company
   assert.equal(own.state, 'verified');
   assert.equal(own.how, 'mx');
   assert.equal(domains.ownership(b, 'acme.example').state, 'taken');
+  const map = mailer.localAccounts();
+  assert.equal(map.get('ann@acme.example')?.ws.id, 'w-a', 'once proven, inbound for the domain goes to its holder');
+  assert.equal(map.has('bob@acme.example'), false, 'and never to the other company');
+});
+await test('Platform addresses: reserved names at our own mail name stay ours', () => {
+  const host = mailer.MAIL_HOST;
+  assert.equal(mailer.reservedAtHost(`support@${host}`), true);
+  assert.equal(mailer.reservedAtHost(`Hostmaster+x@${host}`), true);
+  assert.equal(mailer.reservedAtHost(`jane@${host}`), false);
+  assert.equal(mailer.reservedAtHost('support@acme.example'), false, 'a company’s own domain is its own business');
 });
 await test('Domains: the rightful owner takes it over with its own TXT token, and keeps it', () => {
   const a = db.getDoc('workspaces', 'w-a');

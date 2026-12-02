@@ -310,9 +310,12 @@ export async function handlePublic(req: IncomingMessage, res: ServerResponse, p:
     if (!r.passcode) return back();
     const f = await opts.form();
     const code = String(f.get('code') ?? '').replace(/\D/g, '');
-    const fresh = a.code_hash && a.code_at && Date.parse(a.code_at) > Date.now() - CODE_MINUTES * 60_000 && a.code_tries < 5;
+    if (opts.tooMany(`conf-verify:${a.token}`, 30, 3600_000)) return back('?e=many');
+    // Counted and read again after the form arrived, in one step: requests sent all at once each saw 0 tries before.
     db.db.prepare('UPDATE mail_confidential_access SET code_tries = code_tries + 1 WHERE token = ?').run(a.token);
-    const right = !!fresh && code.length === 6 && timingSafeEqual(Buffer.from(hash(a.token, code)), Buffer.from(a.code_hash!));
+    const now_ = db.db.prepare('SELECT code_hash, code_at, code_tries FROM mail_confidential_access WHERE token = ?').get(a.token) as Pick<Access, 'code_hash' | 'code_at' | 'code_tries'>;
+    const fresh = now_.code_hash && now_.code_at && Date.parse(now_.code_at) > Date.now() - CODE_MINUTES * 60_000 && now_.code_tries <= 5;
+    const right = !!fresh && code.length === 6 && timingSafeEqual(Buffer.from(hash(a.token, code)), Buffer.from(now_.code_hash!));
     if (!right) return back(fresh ? '?sent=1&e=wrong' : '?e=old');
     const id = randomBytes(24).toString('base64url');
     const until = new Date(Math.min(Date.parse(r.expires_at), Date.now() + PASS_HOURS * 3600_000)).toISOString();

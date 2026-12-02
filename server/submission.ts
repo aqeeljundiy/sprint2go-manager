@@ -174,10 +174,12 @@ export function start(d: SubmissionDeps, ports: { submission: number; submission
         cb();
       },
       onData(stream, session, cb) {
+        // Kept only up to the limit (25 MB); past it the rest is thrown away and the email refused.
         const chunks: Buffer[] = [];
-        stream.on('data', (c: Buffer) => chunks.push(c));
+        let bytes = 0;
+        stream.on('data', (c: Buffer) => ((bytes += c.length) > 25 * 1024 * 1024 ? (chunks.length = 0) : chunks.push(c)));
         stream.on('end', () => {
-          if ((stream as unknown as { sizeExceeded?: boolean }).sizeExceeded) return cb(err('Emails can be up to 25 MB', 552));
+          if ((stream as unknown as { sizeExceeded?: boolean }).sizeExceeded || bytes > 25 * 1024 * 1024) return cb(err('Emails can be up to 25 MB', 552));
           const who = whoOf(session);
           if (!who) return cb(err('Sign in first', 530));
           const env = { from: session.envelope.mailFrom ? session.envelope.mailFrom.address : '', to: session.envelope.rcptTo.map((x) => x.address) };

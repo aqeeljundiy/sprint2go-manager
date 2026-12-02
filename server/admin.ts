@@ -1001,6 +1001,8 @@ export async function handleAdmin(p: string, ctx: AdminCtx): Promise<boolean> {
     const b = await body(req);
     const u = db.getDoc('users', String(b.userId ?? '')) as any;
     if (!u?.email) return (json(res, 404, { error: mark('No such person.') }), true);
+    // Another operator's account: only an owner (as for "Sign in as"), else a support role could take over the owner's.
+    if (platform.operator(emailOf(u)) && op.role !== 'owner') return (json(res, 403, { error: mark('Only an owner can do this for another operator.') }), true);
     if (!db.hasLogin(u.id)) return (json(res, 409, { error: mark('They have no sign-in yet; send an invite link instead.') }), true);
     const code = ctx.newCode();
     ctx.codes.set(`reset:${emailOf(u)}`, { code, until: Date.now() + 15 * 60_000, tries: 0 } as any);
@@ -1023,6 +1025,8 @@ export async function handleAdmin(p: string, ctx: AdminCtx): Promise<boolean> {
     const b = await body(req);
     const u = db.getDoc('users', String(b.userId ?? '')) as any;
     if (!u) return (json(res, 404, { error: mark('No such person.') }), true);
+    // Another operator's account: only an owner (as for "Sign in as"), else a support role could take over the owner's.
+    if (platform.operator(emailOf(u)) && op.role !== 'owner') return (json(res, 403, { error: mark('Only an owner can do this for another operator.') }), true);
     if (!twostep.isOn(u.id)) return (json(res, 409, { error: mark('Two-step sign-in isn’t on for them.') }), true);
     twostep.forget(u.id);
     db.endSessions(u.id);
@@ -1632,6 +1636,8 @@ export async function handleAdmin(p: string, ctx: AdminCtx): Promise<boolean> {
   if (sub === 'team/2fa-reset' && POST) {
     if (deny('team')) return true;
     const b = await body(req);
+    // An owner's code: only another owner resets it (else an admin resets it and enrols their own phone as the owner).
+    if (platform.operator(String(b.email ?? ''))?.role === 'owner' && op.role !== 'owner') return (json(res, 403, { error: mark('Only an owner can do this for another operator.') }), true);
     platform.resetOperator2fa(String(b.email ?? ''));
     log('team.2fa-reset', String(b.email ?? ''));
     return (json(res, 200, { ok: true }), true);

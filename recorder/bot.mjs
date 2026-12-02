@@ -82,10 +82,31 @@ const videoFile = join(recDir, `${id}.video.webm`);
 const wantVideo = job.video === true;
 // One part per speaker stream of the call (<id>.part0.webm ...), mixed into <id>.webm after the meeting.
 const trackParts = new Map();
+// The page calls these with a stream number: only a small whole number names a file (a page that sent '/../x' could
+// otherwise write over any file in the recordings folder), and all parts together stay under a size cap.
+const MAX_PARTS = 64;
+const MAX_TRACK_BYTES = 3 * 1024 ** 3;
+let trackBytes = 0;
+const okPart = (i) => Number.isInteger(i) && i >= 0 && i < MAX_PARTS;
 const trackPart = (i) => {
+  if (!okPart(i)) throw new Error('bad stream number');
   if (!trackParts.has(i)) { const file = join(recDir, `${id}.part${i}.webm`); trackParts.set(i, { file, out: createWriteStream(file), offsetMs: 0 }); }
   return trackParts.get(i);
 };
+
+/**
+ * The page is on Google or Zoom (after any redirects): Meet, Google's own sign-in pages, or a Zoom domain. Nobody else's
+ * page may call the bot's recorder functions or keep the bot.
+ */
+function onMeetingHost(page) {
+  try {
+    const u = new URL(page.url());
+    const h = u.hostname;
+    return u.protocol === 'https:' && (['meet.google.com', 'accounts.google.com', 'workspace.google.com'].includes(h) || h === 'zoom.us' || h.endsWith('.zoom.us'));
+  } catch {
+    return false;
+  }
+}
 
 function chromePath() {
   return [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome-stable', '/usr/bin/google-chrome',
@@ -225,8 +246,13 @@ async function main() {
       await page.exposeFunction('__mbRecStopped', () => audioOut.end(resolveRec));
     }
     await page.exposeFunction('__mbRecState', (state, detail) => log(`Recorder ${state}: ${detail}`));
-    await page.exposeFunction('__mbTrackChunk', (i, b64) => { trackPart(i).out.write(Buffer.from(b64, 'base64')); });
-    await page.exposeFunction('__mbTrackInfo', (i, offsetMs) => { trackPart(i).offsetMs = offsetMs; });
+    await page.exposeFunction('__mbTrackChunk', (i, b64) => {
+      if (!okPart(i) || typeof b64 !== 'string' || !onMeetingHost(page)) return;
+      const buf = Buffer.from(b64, 'base64');
+      if ((trackBytes += buf.length) > MAX_TRACK_BYTES) return;
+      trackPart(i).out.write(buf);
+    });
+    await page.exposeFunction('__mbTrackInfo', (i, offsetMs) => { if (okPart(i) && Number.isFinite(offsetMs)) trackPart(i).offsetMs = offsetMs; });
     await page.addInitScript(hookAudioTracks);
   };
 
@@ -239,6 +265,8 @@ async function main() {
     await wire(page);
     log(`Opening ${platform.name}`);
     await page.goto(platform.joinUrl(job.url), { waitUntil: 'domcontentloaded', timeout: 60000 });
+    // The link was checked before, but it can redirect: the bot stays only on Google Meet or Zoom itself.
+    if (!onMeetingHost(page)) throw Object.assign(new Error('That link doesn’t open a Google Meet or Zoom meeting.'), { refused: true });
     await platform.prejoin(page, job.botName, log);
 
     const admitDeadline = Date.now() + ADMIT_TIMEOUT_MS;

@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ParsedMail } from 'mailparser';
 import * as db from './db.ts';
+import { ownership } from './domains.ts';
 import { inLang, type Words } from './lang.ts';
 import { companyBrand, renderEmail } from './emailLayout.ts';
 
@@ -74,7 +75,7 @@ export function accountOf(accountId: unknown): { ws: Ws; account: Account } | nu
   }
   return null;
 }
-const isAdmin = (ws: Ws | undefined, userId: string) => !!ws?.members?.some((m) => m.userId === userId && m.role !== 'member');
+const isAdmin = (ws: Ws | undefined, userId: string) => !!ws?.members?.some((m: any) => m.userId === userId && m.role !== 'member' && !m.suspended);
 const isMember = (ws: Ws | undefined, userId: string) => !!ws?.members?.some((m) => m.userId === userId);
 const allLabels = () => db.allDocs('mailLabels') as unknown as MailLabel[];
 const allFilters = () => db.allDocs('mailFilters') as unknown as MailFilterRule[];
@@ -146,12 +147,20 @@ function cleanCriteria(c: any): FilterCriteria {
   return out;
 }
 
-/** The company's addresses: its mailboxes, its aliases and anything at its own domains. */
+/**
+ * The company's addresses: anything at a domain it proved (its DNS), and its own mailboxes and aliases at our name.
+ * A domain it only listed, or a mailbox it saved at someone else's domain (gmail.com), doesn't count: forwarding there
+ * would skip the stranger's OK.
+ */
 export function companyAddress(ws: Ws, address: string) {
   const a = lower(address);
   const domain = a.split('@')[1] ?? '';
-  return (ws.accounts ?? []).some((x) => lower(x.email) === a) || (ws.mailAliases ?? []).some((x) => lower(x.address) === a) || (ws.domains ?? []).some((d) => lower(d) === domain);
+  if (domain && ownership(ws as any, domain).state === 'verified') return true;
+  const ours = (x: string) => lower(x) === a && (a.split('@')[1] ?? '') === mailHostName();
+  return (ws.accounts ?? []).some((x) => ours(x.email)) || (ws.mailAliases ?? []).some((x) => ours(x.address));
 }
+/** This server's mail name (as server/mailer.ts has it; read here to keep the imports one way). */
+const mailHostName = () => (process.env.MAIL_HOST ?? (process.env.PUBLIC_URL ? new URL(process.env.PUBLIC_URL).hostname : 'localhost')).toLowerCase();
 export const forwardPolicy = (ws: Ws | undefined): ForwardPolicy => (ws?.mailForwarding === 'off' || ws?.mailForwarding === 'company' ? ws.mailForwarding : 'verified');
 const verifiedFor = (accountId: string, address: string) => !!(db.db.prepare('SELECT verified_at FROM mail_forward_addrs WHERE account_id = ? AND address = ?').get(accountId, lower(address)) as { verified_at: string | null } | undefined)?.verified_at;
 /** Why this mailbox can't forward to this address now, or null when it can. A company filter forwards from each mailbox. */
@@ -661,14 +670,22 @@ export async function handleApi(p: string, x: Api): Promise<boolean> {
   return false;
 }
 
-/** The link in the confirmation email (no sign-in: the token is the proof). */
+/**
+ * The link in the confirmation email (no sign-in: the token is the proof). Opening it shows a Confirm button; only
+ * the button (a POST) confirms. A mail gateway's link scanner opens every link, and used to confirm on its own.
+ */
 export function handlePublic(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
-  if (url.pathname !== '/api/mail/forwarding/confirm' || req.method !== 'GET') return false;
+  if (url.pathname !== '/api/mail/forwarding/confirm' || (req.method !== 'GET' && req.method !== 'POST')) return false;
   const token = String(url.searchParams.get('token') ?? '');
-  const row = /^[a-f0-9]{36}$/.test(token) ? (db.db.prepare('SELECT account_id, address FROM mail_forward_addrs WHERE token = ?').get(token) as { account_id: string; address: string } | undefined) : undefined;
-  if (row) db.db.prepare('UPDATE mail_forward_addrs SET verified_at = COALESCE(verified_at, ?) WHERE token = ?').run(now(), token);
-  const mailbox = row ? accountOf(row.account_id)?.account.email ?? '' : '';
-  const say = row ? `Forwarding confirmed. Email from ${escHtml(mailbox)} can now be forwarded to ${escHtml(row.address)}.` : 'This link has expired or was already replaced. Ask for a new one from sprint2go.';
+  const row = /^[a-f0-9]{36}$/.test(token) ? (db.db.prepare('SELECT account_id, address, verified_at FROM mail_forward_addrs WHERE token = ?').get(token) as { account_id: string; address: string; verified_at: string | null } | undefined) : undefined;
+  const confirm = !!row && req.method === 'POST';
+  if (confirm) db.db.prepare('UPDATE mail_forward_addrs SET verified_at = COALESCE(verified_at, ?) WHERE token = ?').run(now(), token);
+  const mailbox = row ? escHtml(accountOf(row.account_id)?.account.email ?? '') : '';
+  const say = !row
+    ? 'This link has expired or was already replaced. Ask for a new one from sprint2go.'
+    : confirm || row.verified_at
+      ? `Forwarding confirmed. Email from ${mailbox} can now be forwarded to ${escHtml(row.address)}.`
+      : `${mailbox} wants to forward email to ${escHtml(row.address)}. If you didn’t expect this, close this page and nothing happens.</p><form method="post"><button type="submit" style="font:inherit;padding:10px 18px;border-radius:10px;border:0;background:#111;color:#fff;cursor:pointer">Confirm forwarding</button></form><p>`;
   res.writeHead(row ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' });
   res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>sprint2go</title><body style="font:16px/1.5 system-ui,sans-serif;max-width:480px;margin:15vh auto;padding:0 16px;color:#111"><p>${say}</p></body>`);
   return true;

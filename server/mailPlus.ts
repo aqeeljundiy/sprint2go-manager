@@ -67,7 +67,7 @@ const wsFor = (me: string, id: unknown): Ws | null => {
   const ws = db.getDoc('workspaces', String(id ?? '')) as Ws | undefined;
   return ws && (ws.members ?? []).some((m: any) => m.userId === me) ? ws : null;
 };
-const isAdmin = (ws: Ws, me: string) => (ws.members ?? []).some((m: any) => m.userId === me && m.role !== 'member');
+const isAdmin = (ws: Ws, me: string) => (ws.members ?? []).some((m: any) => m.userId === me && m.role !== 'member' && !m.suspended);
 /** Saves the company with these changes on top of what's stored now, and tells everyone in it. */
 function saveWs(wsId: string, patch: (latest: Ws) => Ws, by: string) {
   const latest = db.getDoc('workspaces', wsId) as Ws;

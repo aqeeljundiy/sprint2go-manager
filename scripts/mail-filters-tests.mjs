@@ -191,6 +191,11 @@ try {
   const bob = await signIn('bob@acme.test');
   const carol = await signIn('carol@acme.test');
   check(alice.ok && bob.ok && carol.ok, 'people sign in');
+  // Acme proves acme.test, as a real company does through its DNS: only a proven domain gets mail here. The readiness
+  // check makes the domain's key; the proof itself is marked in the database (a .test domain has no DNS to read).
+  await alice.json('POST', '/api/mail/ready', { workspaceId: 'w-acme' });
+  const proved = db.prepare("UPDATE mail_domains SET workspace_id = 'w-acme', verified_at = ?, verified_how = 'test' WHERE domain = 'acme.test'").run(new Date().toISOString());
+  check(proved.changes === 1, 'Acme proves its domain');
 
   /* ---------- 2. labels ---------- */
   const label = (id, name, extra = {}) => ({ id, workspaceId: 'w-acme', accountId: 'a-alice', name, parentId: null, color: '#10b981', show: 'show', ...extra });
@@ -329,8 +334,10 @@ try {
   check(asked.status === 200 && asked.verified === false && !!link, 'adding an outside address sends it a link to confirm');
   const list1 = await alice.json('GET', '/api/mail/forwarding?accountId=a-alice');
   check(list1.addresses?.[0]?.verified === false, 'until it’s opened, it waits');
-  const opened = await fetch(link.replace(/^https?:\/\/[^/]+/, base));
-  check(opened.status === 200 && (await opened.text()).includes('Forwarding confirmed'), 'opening the link confirms it');
+  const looked = await fetch(link.replace(/^https?:\/\/[^/]+/, base));
+  check(looked.status === 200 && (await looked.text()).includes('Confirm forwarding'), 'opening the link shows a Confirm button, nothing more');
+  const opened = await fetch(link.replace(/^https?:\/\/[^/]+/, base), { method: 'POST' });
+  check(opened.status === 200 && (await opened.text()).includes('Forwarding confirmed'), 'pressing it confirms');
   r = await alice.sync('mailFilters', [filter('f-fwd', { subject: 'pass it on' }, { forward: 'boss@outside.test' })]);
   check(r.saved === 1 && doc('mailFilters', 'f-fwd').actions.forward === 'boss@outside.test', 'then a filter may forward to it');
   const fwdAt = sunk.length;

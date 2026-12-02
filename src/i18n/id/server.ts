@@ -526,6 +526,9 @@ const id: Record<string, string> = {
   "You already have the most sign-in emails. Remove one first.": "Email masuk Anda sudah mencapai batas. Hapus salah satunya dulu.",
   "{name} joined {company}": "{name} bergabung dengan {company}",
   "{name} said no to joining {company}": "{name} menolak bergabung dengan {company}",
+  "Only an owner can do this for another operator.": "Hanya pemilik yang bisa melakukan ini untuk operator lain.",
+  "Only owners change who the owners are.":"Hanya pemilik yang dapat mengubah siapa pemiliknya.",
+  "Too many wrong codes for this account today. Try again tomorrow.": "Terlalu banyak kode salah untuk akun ini hari ini. Coba lagi besok.",
 };
 
 export default id;

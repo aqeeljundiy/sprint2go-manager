@@ -27,7 +27,7 @@ export const openersOf = (a: Account | undefined | null) => [...new Set([...(a?.
 /** A mailbox that can be delegated: someone's own, hosted here, not a temporary address. */
 export const delegable = (a: Account | undefined | null) => !!a && a.kind === 'personal' && !a.temp && (!a.provider || a.provider === 'sprint2go');
 /** Who may give access to a mailbox: the people whose mailbox it is, and the company's admins. */
-export const mayManage = (ws: Ws, a: Account, me: string) => (a.users ?? []).includes(me) || ws.members.some((m) => m.userId === me && m.role !== 'member');
+export const mayManage = (ws: Ws, a: Account, me: string) => (a.users ?? []).includes(me) || ws.members.some((m: any) => m.userId === me && m.role !== 'member' && !m.suspended);
 
 export class DelegationError extends Error {}
 
@@ -40,7 +40,7 @@ export function setDelegates(ws: Ws, accountId: string, asked: unknown, me: stri
   if (!a || !delegable(a)) throw new DelegationError(mark('Only someone’s own mailbox can be shared this way. Shared inboxes have their own people.'));
   if (!mayManage(ws, a, me)) throw new DelegationError(mark('Only the mailbox’s owner or an admin can give access to it.'));
   const members = new Set(ws.members.map((m) => m.userId));
-  const actorIsAdmin = ws.members.some((m) => m.userId === me && m.role !== 'member');
+  const actorIsAdmin = ws.members.some((m: any) => m.userId === me && m.role !== 'member' && !m.suspended);
   const before = delegatesOf(a);
   const out: Delegate[] = [];
   for (const d of (Array.isArray(asked) ? asked : []).slice(0, 25) as any[]) {

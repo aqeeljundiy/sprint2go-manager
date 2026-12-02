@@ -36,7 +36,7 @@ import { wakeThread } from '../src/mailRules.ts';
 import * as routing from './routing.ts';
 import * as offsite from './offsite.ts';
 import { certState } from './mailcert.ts';
-import { ownership as domainOwnership, domainsOnSave, looksOnSave } from './domains.ts';
+import { ownership as domainOwnership, domainsOnSave, looksOnSave, provenBySeed } from './domains.ts';
 import * as invites from './invites.ts';
 import { buildReply } from './ics.ts';
 import * as platform from './platform.ts';
@@ -132,6 +132,8 @@ if (db.isEmpty() && (process.env.S2G_DEMO === '1' || process.env.NODE_ENV !== 'p
   for (const k of COLLS) db.writeDocs(k, toDocs(k, s[k]), [], null);
   db.writeDocs('users', clientUsers as unknown as db.Doc[], [], null);
   db.setLoginHashes(people.map((u, i) => ({ userId: u.id, email: u.email, hash: hashes[i] })));
+  // Its made-up domains count as proven, so its mailboxes get mail here (real companies prove theirs through DNS).
+  for (const w of db.allDocs('workspaces') as any[]) provenBySeed(w);
   console.log(`Seeded the demo company: ${s.users.length} people and ${clientUsers.length} client people can sign in with ${generated ? `this password, made for this database only (shown once): ${pw}` : 'SEED_PASSWORD from .env'}.`);
 }
 
@@ -253,7 +255,10 @@ function addMember(ws: any, userId: string, role: 'owner' | 'admin' | 'member', 
   if (mailbox) accounts.push({ id: randomBytes(8).toString('hex'), email: mailbox.email, name: mailbox.name, kind: 'personal', connected: false, users: [userId] });
   return { ...ws, members: [...(ws.members ?? []).filter((m: any) => m.userId !== userId), { userId, role }], accounts };
 }
-const isAdminOf = (userId: string, wsId: string) => workspaces().some((w) => w.id === wsId && w.members.some((m) => m.userId === userId && m.role !== 'member'));
+// A suspended member is no admin: suspension stops everything an admin could do, not just signing in to the company.
+const isAdminOf = (userId: string, wsId: string) => workspaces().some((w) => w.id === wsId && w.members.some((m: any) => m.userId === userId && m.role !== 'member' && !m.suspended));
+/** Mailbox ids other companies use: one id is one mailbox everywhere (the read lens maps mail by it). */
+const foreignAccountIds = (wsId: string) => new Set(workspaces().filter((w) => w.id !== wsId).flatMap((w) => (w.accounts ?? []).map((a) => String(a.id))));
 
 /** The signed-in person: a team member, or someone at a client (client portal). */
 type Person = { id: string; email?: string; name?: string; clientOf?: { workspaceId: string; clientId: string } };
@@ -329,7 +334,8 @@ function lens(userId: string): (coll: string, d: any) => any | null {
 function teamLens(userId: string): (coll: string, d: any) => any | null {
   const me = personOf(userId);
   const ws = workspaces();
-  const mine = new Set(ws.filter((w) => w.members.some((m) => m.userId === userId)).map((w) => w.id));
+  // Suspended in a company: nothing of it is shown (the same rule as memberOf).
+  const mine = new Set(ws.filter((w) => w.members.some((m: any) => m.userId === userId && !m.suspended)).map((w) => w.id));
   if (!mine.size) return () => null; // someone at a client only
   const people = new Set(ws.filter((w) => mine.has(w.id)).flatMap((w) => w.members.map((m) => m.userId)));
   const firstWs = (ws.find((w) => w.id === 'pnp') ?? ws[0])?.id; // older documents without a workspace belong to the first one (as in the app)
@@ -373,7 +379,7 @@ function teamLens(userId: string): (coll: string, d: any) => any | null {
       const viaChannels = new Set([...channels.values()].filter((ch) => ch.clientId && (ch.members ?? []).includes(userId)).map((ch) => String(ch.clientId)));
       const viaTasks = new Set((db.allDocs('todos') as any[]).filter((t) => t.clientId && doing(t)).map((t) => String(t.clientId)));
       return {
-        adminOf: new Set(ws.filter((w) => w.members.some((m) => m.userId === userId && m.role !== 'member')).map((w) => w.id)),
+        adminOf: new Set(ws.filter((w) => w.members.some((m: any) => m.userId === userId && m.role !== 'member' && !m.suspended)).map((w) => w.id)),
         seeAll: new Set(ws.filter((w) => mine.has(w.id) && ({ ...DEFAULT_PERMISSIONS, ...((w as any).permissions ?? {}) }).seeAllProjects).map((w) => w.id)),
         myTeams: new Set((db.allDocs('teams') as any[]).filter((t) => (t.members ?? []).includes(userId) || t.leadId === userId).map((t) => t.id)),
         myProjects: new Set(
@@ -680,6 +686,11 @@ const setMore = (res: ServerResponse, tokens: string[]) => addCookie(res, `${sig
 const setDeviceCookie = (res: ServerResponse, value: string | null) => addCookie(res, `${twostep.DEVICE_COOKIE}=${value ?? ''}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${value ? twostep.DEVICE_DAYS * 86400 : 0}${secureCookies() ? '; Secure' : ''}`);
 /** Attempts per key (an address and an email) in a sliding window: sign-in and codes can't be guessed in bulk. */
 const attempts = new Map<string, number[]>();
+/** How many times this key was counted in the window, without counting this look. */
+function countOf(key: string, windowMs: number) {
+  const now = Date.now();
+  return (attempts.get(key) ?? []).filter((t) => now - t < windowMs).length;
+}
 function tooMany(key: string, max: number, windowMs: number) {
   const now = Date.now();
   const list = (attempts.get(key) ?? []).filter((t) => now - t < windowMs);
@@ -1438,6 +1449,7 @@ function applySync(me: string, incoming: any, from: { conn?: string; operator?: 
   const ownProfile = (d: db.Doc) => {
     if (coll !== 'users' || d.id !== me) return null;
     const before = db.getDoc('users', me);
+    // No record (it was never made, or is gone): nothing of yours to shape, and nothing to save as sent either.
     if (!before) return null;
     const photo = typeof d.photo === 'string' && d.photo.startsWith('data:image/') && d.photo.length < 300_000 ? d.photo : undefined;
     const hiddenApps = Array.isArray(d.hiddenApps) ? d.hiddenApps.filter((a: unknown) => typeof a === 'string' && /^[a-z]{2,12}$/.test(a)).slice(0, 12) : undefined;
@@ -1521,6 +1533,11 @@ function applySync(me: string, incoming: any, from: { conn?: string; operator?: 
     return d;
   };
   const mayDelete = (before: any) => {
+    // A company is deleted only by its owner (Settings, Security, "Delete company"). A person's record is never
+    // deleted through sync: deleting your own and saving it again skipped the profile rules (its email included),
+    // and anyone could delete a teammate's. People leave a company by being removed from its members.
+    if (coll === 'workspaces') return !!before && (before.members ?? []).some((m: any) => m.userId === me && m.role === 'owner' && !m.suspended);
+    if (coll === 'users') return false;
     // Mail's labels and filters: whoever may change them (mailFilters.ts).
     if (coll === 'mailLabels' || coll === 'mailFilters') return mailFilters.mayDelete(coll, before, me);
     // Someone else's chat message: its author, admins, or members allowed to delete things.
@@ -1578,18 +1595,50 @@ function applySync(me: string, incoming: any, from: { conn?: string; operator?: 
         // (/api/people/invite, server/joins.ts). New people without a sign-in come in as before.
         if (Array.isArray((d as any).members)) {
           const had = new Set((before.members ?? []).map((m: any) => m.userId));
-          const forced = (d as any).members.filter((m: any) => !had.has(m.userId) && m.userId !== me && db.hasLogin(String(m.userId)));
+          // Nor someone who belongs to another company or is a guest elsewhere: their record is theirs, not this one's.
+          const elsewhere = (id: string) => workspaces().some((w) => w.id !== d.id && w.members.some((m) => m.userId === id)) || (() => { const u = db.getDoc('users', id) as any; return !!u?.clientOf && u.clientOf.workspaceId !== d.id; })();
+          const forced = (d as any).members.filter((m: any) => !had.has(m.userId) && m.userId !== me && (db.hasLogin(String(m.userId)) || elsewhere(String(m.userId))));
           if (forced.length) {
             (d as any).members = (d as any).members.filter((m: any) => !forced.includes(m));
             say(mark('People who already use sprint2go join when they accept your invite.'));
           }
         }
+        // Owners are the owners' to change: an admin's save keeps every owner as they were (role, suspension, still
+        // there) and makes nobody else an owner, as /api/people/invite already said ("Only an owner makes another owner").
+        const iOwn = (before.members ?? []).some((m: any) => m.userId === me && m.role === 'owner' && !m.suspended);
+        if (!iOwn && Array.isArray((d as any).members)) {
+          const was = new Map((before.members ?? []).map((m: any) => [m.userId, m]));
+          const owners = (before.members ?? []).filter((m: any) => m.role === 'owner');
+          const ownerIds = new Set(owners.map((m: any) => m.userId));
+          const asked = (d as any).members as any[];
+          const kept = asked.filter((m) => !ownerIds.has(m?.userId)).map((m) => (m?.role === 'owner' ? { ...m, role: (was.get(m.userId) as any)?.role === 'owner' ? 'admin' : (was.get(m.userId) as any)?.role ?? 'member' } : m));
+          const changed = asked.some((m) => m?.role === 'owner' && !ownerIds.has(m.userId)) || owners.some((o: any) => JSON.stringify(asked.find((m) => m?.userId === o.userId)) !== JSON.stringify(o));
+          (d as any).members = [...owners, ...kept];
+          if (changed) say(mark('Only owners change who the owners are.'));
+        }
+        if (Array.isArray((d as any).accounts)) {
+          // A mailbox's id is one mailbox everywhere: an id another company already uses isn't taken over.
+          const elsewhere = foreignAccountIds(String(d.id));
+          (d as any).accounts = ((d as any).accounts as any[]).filter((a) => a && !elsewhere.has(String(a.id)));
+          (d as any).accounts = ((d as any).accounts as any[]).map((a) => {
+            const b = (before.accounts ?? []).find((x: any) => x.id === a.id);
+            // A mailbox the bounce watch paused stays paused until support lifts it (server/mailer.ts watchBounces).
+            const out = { ...a, sendPaused: b?.sendPaused };
+            if (out.sendPaused === undefined) delete out.sendPaused;
+            // Someone else's personal mailbox: an admin can't add themselves to it (admins never get personal mailboxes).
+            if (b && b.kind !== 'shared' && !iOwn && Array.isArray(a.users) && a.users.includes(me) && !(b.users ?? []).includes(me)) out.users = a.users.filter((u: string) => u !== me);
+            return out;
+          });
+        }
+        // A mailbox whose address changed is checked again before it sends (its old "ready" was for the old address).
+        const moved = new Set(((d as any).accounts ?? []).filter((a: any) => { const b = (before.accounts ?? []).find((x: any) => x.id === a.id); return b && String(b.email ?? '').toLowerCase() !== String(a.email ?? '').toLowerCase(); }).map((a: any) => String(a.id)));
         // What the server and operators own stays as the server has it: readiness, credits, suspension, discounts,
         // the routing checks' results (the admins only switch the daily check on or off), the company's own address
         // with its state (changed through /api/white-label/domain only), the mail aliases (set through the server)
         // and WhatsApp (connected through the server: its number decides whose messages arrive here).
         // (Mail groups and the mail rules are set through /api/mail/groups and /api/mail/policy, server/mailPlus.ts.)
-        const own = { mailReady: before.mailReady, mailCredits: before.mailCredits, mailCreditsNotified: before.mailCreditsNotified, suspended: before.suspended, createdAt: before.createdAt, mailAliases: before.mailAliases, mailGroups: before.mailGroups, mailPolicy: before.mailPolicy, whatsapp: before.whatsapp, bimi: before.bimi, ...(DEMO ? {} : { mailRouting: serverRouting((d as any).mailRouting, before.mailRouting) }) };
+        const ready = before.mailReady?.mailboxes && moved.size ? { ...before.mailReady, mailboxes: Object.fromEntries(Object.entries(before.mailReady.mailboxes).filter(([id]) => !moved.has(id))) } : before.mailReady;
+        const own = { mailReady: ready, mailCredits: before.mailCredits, mailCreditsNotified: before.mailCreditsNotified, suspended: before.suspended, createdAt: before.createdAt, mailAliases: before.mailAliases, mailGroups: before.mailGroups, mailPolicy: before.mailPolicy, whatsapp: before.whatsapp, bimi: before.bimi, ...(DEMO ? {} : { mailRouting: serverRouting((d as any).mailRouting, before.mailRouting) }) };
         // Boosted sending only where this server has it.
         if ((d as any).mailRoute === 'boosted' && before.mailRoute !== 'boosted' && !mailer.boostedAvailable()) (d as any).mailRoute = before.mailRoute;
         // Out of office belongs to each mailbox's people and is set through the server (/api/mail/away).
@@ -1630,7 +1679,10 @@ function applySync(me: string, incoming: any, from: { conn?: string; operator?: 
       // Invite-only: a new company from the app only by an operator (the rest come from /admin).
       if (!platform.mayStartCompany(String(person.email ?? ''))) return (say(mark('New companies are made by the sprint2go team right now.')), null);
       const { mailReady: _r, mailCredits: _c, mailCreditsNotified: _n, suspended: _s, whatsapp: _wa, mailAliases: _al, bimi: _bimi, mailGroups: _mg, mailPolicy: _mp, ...fresh } = d as any;
-      if (Array.isArray(fresh.accounts)) fresh.accounts = delegation.keepServerFields(fresh.accounts, []);
+      if (Array.isArray(fresh.accounts)) {
+        const elsewhere = foreignAccountIds(String(fresh.id));
+        fresh.accounts = delegation.keepServerFields((fresh.accounts as any[]).filter((a) => a && !elsewhere.has(String(a.id))).map(({ sendPaused: _p, ...a }) => a), []);
+      }
       {
         const doms = domainsOnSave(fresh, undefined, String(fresh.id));
         say(doms.why);
@@ -1678,7 +1730,8 @@ function applySync(me: string, incoming: any, from: { conn?: string; operator?: 
     }
     if (coll === 'messages') d = chatRules.guardFollow(d, before, me);
     if (coll === 'users') {
-      if (d.id === me) return d; // own profile: already shaped
+      // Your own record is saved only through ownProfile (which needs it to exist). One that reaches here unshaped is refused.
+      if (d.id === me) return null;
       if (before) {
         // A workspace admin/owner may update a teammate's display profile (photo, name, title, department), never their login email or keys.
         const canEditTeammate = workspaces().some((w) => isAdminOf(me, w.id) && w.members.some((m: any) => m.userId === d.id));
@@ -2076,9 +2129,13 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       const { email, code, password, twoStep } = await body(req);
       const mail = String(email ?? '').trim().toLowerCase();
       const c = codes.get(`reset:${mail}`);
+      // Wrong codes per account over a day, whatever code they were for: 5 tries a code and 5 codes an hour would
+      // otherwise let a guesser try 120 codes a day on every address, forever.
+      const WRONG_A_DAY = 15;
+      if (countOf(`reset-wrong:${mail}`, 86_400_000) >= WRONG_A_DAY) return (codes.delete(`reset:${mail}`), json(res, 429, { error: mark('Too many wrong codes for this account today. Try again tomorrow.') }));
       if (!c || c.until < Date.now()) return json(res, 410, { error: mark('That code has expired. Ask for a new one.') });
       if (++c.tries > 5) return (codes.delete(`reset:${mail}`), json(res, 429, { error: mark('Too many tries. Ask for a new code.') }));
-      if (String(code ?? '').replace(/\D/g, '') !== c.code) return json(res, 400, { error: mark('That code isn’t right.') });
+      if (String(code ?? '').replace(/\D/g, '') !== c.code) return (tooMany(`reset-wrong:${mail}`, WRONG_A_DAY, 86_400_000), json(res, 400, { error: mark('That code isn’t right.') }));
       if (typeof password !== 'string' || password.length < 8) return json(res, 400, { error: mark('Use at least 8 characters.') });
       const login = db.findDirectLogin(mail);
       if (!login) return json(res, 404, { error: mark('No account with this email.') });
@@ -3090,6 +3147,10 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       // Someone who already signs in (e.g. a teammate at a company that uses sprint2go) just gets access, no link.
       const existing = db.findLogin(mail);
       let user = (db.allDocs('users') as any[]).find((u) => String(u.email).toLowerCase() === mail);
+      // An invite link sets the password of the record it's for. Only for a record made here, or this project's own
+      // guest who belongs to no company: a pending teammate of another company (or another project's guest) with this
+      // address is theirs, and their link would sign the inviter in as them.
+      const linkable = !user || (user.clientOf?.workspaceId === w.id && user.clientOf?.clientId === client.id && !workspaces().some((x) => x.members.some((m) => m.userId === user.id)));
       if (!user) {
         user = { id: 'cu-' + randomBytes(5).toString('hex'), name: String(name).trim(), email: mail, color: client.color ?? '#64748b', title: client.name, clientOf: { workspaceId: w.id, clientId: client.id } };
         db.writeDocs('users', [user], [], me);
@@ -3112,7 +3173,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
         db.writeDocs('channels', withGuest, [], me);
         broadcast('channels', withGuest, []);
       }
-      return json(res, 200, { link: existing ? null : `/?invite=${db.newInvite(user.id, mail)}` });
+      return json(res, 200, { link: existing || !linkable ? null : `/?invite=${db.newInvite(user.id, mail)}` });
     }
 
     // Anyone signed in (a guest too) can start their own company, free: they're its owner. Guests can't write
@@ -3126,7 +3187,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       const people = (invited as any[]).filter((u) => u && typeof u.id === 'string' && !isSandboxId(u.id) && !db.getDoc('users', u.id) && typeof u.email === 'string' && !taken.has(u.email.toLowerCase()));
       const ids = new Set(people.map((u) => u.id));
       const members = [{ userId: me, role: 'owner' }, ...((w.members ?? []) as any[]).filter((m) => ids.has(m.userId) && ['admin', 'member'].includes(m.role))];
-      const accounts = ((w.accounts ?? []) as any[]).filter((a) => a && typeof a.email === 'string').map((a) => ({ id: String(a.id ?? randomBytes(6).toString('hex')), email: String(a.email).toLowerCase().slice(0, 200), name: String(a.name ?? '').slice(0, 80), kind: a.kind === 'shared' ? 'shared' : 'personal', connected: false, users: ((a.users ?? []) as any[]).filter((x) => x === me || ids.has(x)), provider: typeof a.provider === 'string' ? a.provider.slice(0, 20) : undefined }));
+      const accounts = ((w.accounts ?? []) as any[]).filter((a) => a && typeof a.email === 'string').map((a) => ({ id: a.id && !foreignAccountIds(String(w.id)).has(String(a.id)) ? String(a.id) : randomBytes(6).toString('hex'), email: String(a.email).toLowerCase().slice(0, 200), name: String(a.name ?? '').slice(0, 80), kind: a.kind === 'shared' ? 'shared' : 'personal', connected: false, users: ((a.users ?? []) as any[]).filter((x) => x === me || ids.has(x)), provider: typeof a.provider === 'string' ? a.provider.slice(0, 20) : undefined }));
       const { mailReady: _r, mailCredits: _c, mailCreditsNotified: _n, suspended: _s, whatsapp: _wa, mailAliases: _al, bimi: _bimi, ...wClean } = w as any;
       if (!DEMO) wClean.mailRouting = serverRouting(wClean.mailRouting, undefined);
       if (wClean.mailRoute === 'boosted' && !mailer.boostedAvailable()) wClean.mailRoute = 'own';
@@ -3166,6 +3227,8 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       if (db.hasLogin(target)) return json(res, 409, { error: mark('They already have a sign-in.') });
       const existing = db.getDoc('users', target) as any;
       if (existing && !memberOf(me).some((w) => isAdminOf(me, w.id) && w.members.some((m: any) => m.userId === target))) return json(res, 403, { error: mark('Only their own company can invite them.') });
+      // ...and only when every company they're in is one you run, and they're nobody's guest elsewhere.
+      if (existing && (workspaces().some((w) => w.members.some((m) => m.userId === target) && !isAdminOf(me, w.id)) || (existing.clientOf && !isAdminOf(me, String(existing.clientOf.workspaceId))))) return json(res, 403, { error: mark('Only their own company can invite them.') });
       // The sign-in goes to their own address, never one the inviter picks for them.
       if (existing?.email && String(existing.email).toLowerCase() !== email.trim().toLowerCase()) return json(res, 400, { error: mark('The invite goes to the address on their profile.') });
       const taken = db.findLogin(email);
@@ -3219,7 +3282,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       }
       // Someone new: one record (an earlier invite to the same address that was never used is reused).
       const before = (db.allDocs('users') as any[]).find((u) => String(u.email ?? '').toLowerCase() === email && !db.hasLogin(u.id) && !u.deletedAt);
-      if (before && !(ws.members ?? []).some((m: any) => m.userId === before.id) && memberOf(before.id).length) return json(res, 409, { error: mark('Someone else has already invited that address. Ask them to join once they’ve signed in.') });
+      if (before && !(ws.members ?? []).some((m: any) => m.userId === before.id) && (workspaces().some((w) => w.members.some((m) => m.userId === before.id)) || (before.clientOf && before.clientOf.workspaceId !== wsId))) return json(res, 409, { error: mark('Someone else has already invited that address. Ask them to join once they’ve signed in.') });
       const PALETTE = ['#0ea5e9', '#f97316', '#8b5cf6', '#10b981', '#ec4899', '#eab308'];
       // The app may pick the id (the brain dump assigns work to them straight away), when it's new and well formed.
       const asked = String(b.userId ?? '');
