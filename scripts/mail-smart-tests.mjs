@@ -136,6 +136,14 @@ const DAY = 86_400_000;
   check(!smart.scoreSpam(ham).spam, 'ordinary mail does not');
   check(smart.scoreSpam({ ...ham, auth: 'spf=fail dkim=none dmarc=fail' }).spam, 'a failed DMARC check is spam');
   check(!smart.scoreSpam({ ...spamMail, internal: true }).spam, 'the company’s own mail never is');
+  // The scams that reached a shared inbox in Nov 2026: sent through a real company's server (so the checks pass), the answer asked to a free mail address.
+  const donation = { workspaceId: 'w1', from: { name: 'Sir Leonard', email: 'info@hijacked-shop.example' }, subject: 'Donation from Access Industries', text: 'Hello, you are among the individuals selected to receive a donation of $700,000.00 from my company.', auth: 'spf=pass dkim=pass dmarc=pass' };
+  check(smart.repliesElsewhere(donation.from.email, 'Leonard <leonard.b@hotmail.com>') && !smart.repliesElsewhere('laura@gmail.com', 'laura@gmail.com') && !smart.repliesElsewhere('shop@kopinara.example', 'help@kopinara-support.example'), 'a Reply-To on a free mail address elsewhere is noticed');
+  const d1 = smart.scoreSpam({ ...donation, replyElsewhere: true, notAddressed: true });
+  check(d1.spam && d1.why.includes('offers money') && d1.why.includes('replies go to a different address'), `a donation scam that passes the sender checks is spam (${d1.score}: ${d1.why.join(', ')})`);
+  check(smart.scoreSpam({ ...donation, subject: 'Spende / Donation', text: 'Herzlichen Glückwunsch! Ihnen wurde ein Betrag in Höhe von 2 Millionen Euro gespendet.', replyElsewhere: true, notAddressed: true }).spam, 'the German one too');
+  check(!smart.scoreSpam({ ...ham, replyElsewhere: true }).spam, 'a contact form that answers to a visitor’s gmail is not');
+  check(!smart.scoreSpam({ ...ham, replyElsewhere: true, notAddressed: true }).spam, 'nor a hidden copy from one');
   const pitch = { workspaceId: 'w1', from: { name: 'Growth team', email: 'hi@seo-boost.example' }, subject: 'Rank #1 on Google this month', text: 'We can rank your website first on Google search results this month with our backlinks package.' };
   check(!smart.scoreSpam(pitch).spam, 'a cold pitch is not spam before anyone reports it');
   smart.learn('w1', pitch, true);
@@ -201,6 +209,23 @@ const DAY = 86_400_000;
   check(spoofed.messages[0].warn?.some((x) => x.kind === 'spoof'), 'on arrival: a colleague’s name from outside is flagged');
   const lottery = await smart.arrive({ ...base, id: 't-l', location: 'inbox', messages: [msg({ from: spamMail.from, body: spamMail.text })] }, { ws, accountId: 'box1', accountEmail: me, arrival: arrival({ from: spamMail.from, subject: spamMail.subject, text: spamMail.text }), authSpam: false, directTo: [me], existing: null });
   check(lottery.location === 'spam' && !!lottery.spamAt && lottery.spamWhy?.length > 0, 'on arrival: obvious spam goes to Spam, with the reasons');
+  // The company's own address as the sender proves nothing by itself (18 Nov 2026: a forged "FINAL WARNING" reached the inbox).
+  const self = { name: 'James', email: me };
+  const fromSelf = (id, auth, text, extra = {}) => smart.arrive({ ...base, id, location: 'inbox', messages: [msg({ from: self, body: text, ...(auth == null ? {} : { auth }) })] }, { ws, accountId: 'box1', accountEmail: me, arrival: arrival({ from: self, subject: 'FINAL WARNING', text }), authSpam: false, directTo: [me], existing: null, ...extra });
+  const forged = await fromSelf('t-f1', 'spf=softfail dkim=none dmarc=fail', 'Hello!');
+  check(forged.location === 'spam' && forged.spamWhy?.[0] === 'pretends to be from your own address', 'on arrival: your own address as the sender, failing the sender checks, goes to Spam and says why');
+  const forged2 = await fromSelf('t-f2', 'spf=fail dkim=none dmarc=none', 'Hello!', { authSpam: true });
+  check(forged2.location === 'spam' && forged2.spamWhy?.[0] === 'pretends to be from your own address', 'the same when the mail engine already failed it');
+  const proven = await fromSelf('t-f3', 'spf=pass dkim=pass dmarc=pass', spamMail.text);
+  check(proven.location === 'inbox', 'a colleague whose mail passed the checks is still never spam');
+  const forwarded = await fromSelf('t-f4', 'spf=fail dkim=none dmarc=fail arc=pass(google.com)', 'Hello!');
+  check(forwarded.location === 'inbox', 'nor one a trusted forwarder vouched for');
+  const local = await fromSelf('t-f5', null, spamMail.text, { internal: true });
+  check(local.location === 'inbox', 'nor mail one of our own mailboxes delivered here');
+  const unproven = await fromSelf('t-f6', 'spf=none dkim=none dmarc=none', 'See you at 3.');
+  check(unproven.location === 'inbox', 'unproven but not failed: ordinary mail stays in the inbox');
+  const unprovenSpam = await fromSelf('t-f7', 'spf=none dkim=none dmarc=none', spamMail.text);
+  check(unprovenSpam.location === 'spam', 'but it gets no pass on the spam filter any more');
 
   // Search over the full-text index.
   db.writeDocs('threads', [

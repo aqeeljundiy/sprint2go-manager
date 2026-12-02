@@ -123,7 +123,7 @@ export function forgetRule(accountId: string, sender: string) {
 const SPAM_PATTERNS: [RegExp, string][] = [
   [/\b(viagra|cialis|casino|lottery|loterie|jackpot|slot gacor|judi online|togel)\b/i, 'gambling or pills'],
   [/\b(you (have )?won|claim your (prize|reward)|congratulations,? you|selamat anda (memenangkan|mendapatkan))\b/i, 'promises a prize'],
-  [/\b(inheritance|beneficiary|next of kin|barrister|diplomatic (bag|courier)|million (us )?dollars|usd ?\d{1,3}(,\d{3}){2,})\b/i, 'offers money'],
+  [/\b(inheritance|beneficiary|next of kin|barrister|diplomatic (bag|courier)|million (us )?dollars|usd ?\d{1,3}(,\d{3}){2,}|donation (of|grant|award)|selected to receive|\d million (usd|euros?)|(millionen|mio\.?) euro|gespendet)\b/i, 'offers money'],
   [/\b(wire transfer|western union|moneygram|bitcoin (wallet|doubling)|crypto (giveaway|doubling)|investment opportunity|guaranteed (profit|returns))\b/i, 'asks for a money transfer'],
   [/\b(dear (friend|beneficiary|customer|sir\/madam)|urgent (response|reply) (needed|required))\b/i, 'reads like a form letter'],
   [/\b(pinjaman online|pinjol|dana cepat tanpa jaminan)\b/i, 'offers a loan'],
@@ -177,6 +177,19 @@ export interface SpamInput {
   listed?: boolean;
   /** Phishing signs already found (they add to the score). */
   warn?: MailWarning[];
+  /** Its Reply-To is a free mail address (gmail, outlook) on another domain than the sender's: the answer goes to someone else. */
+  replyElsewhere?: boolean;
+  /** This mailbox isn't among the people it's addressed to (a hidden copy to many). */
+  notAddressed?: boolean;
+}
+
+/** Free mail services: a Reply-To there, on mail sent from another domain, is how scams collect the answers. */
+const FREE_MAIL = /^(gmail|googlemail|yahoo|ymail|outlook|hotmail|live|msn|aol|gmx|web|mail|proton|protonmail|yandex|zoho)\./;
+/** True when the Reply-To header points at a free mail address on another domain than the sender's. */
+export function repliesElsewhere(from: string, replyToHeader: string | undefined): boolean {
+  const to = lower(replyToHeader ?? '').match(/[\w.+-]+@([\w-]+(\.[\w-]+)+)/);
+  if (!to) return false;
+  return FREE_MAIL.test(to[1]) && to[1] !== domainOfEmail(lower(from));
 }
 
 /** How spammy an email looks (5 or more goes to Spam) and the reasons, in a few words each. */
@@ -201,6 +214,9 @@ export function scoreSpam(i: SpamInput): { score: number; spam: boolean; why: st
   if (i.html && !i.text.trim() && /<img/i.test(i.html)) add(1, 'only a picture');
   if (i.html && /href=["']https?:\/\/\d{1,3}(\.\d{1,3}){3}/i.test(i.html)) add(2, 'links to bare server addresses');
   if (linkMismatches(i.html).length) add(1.5, 'links that hide where they go');
+  // Neither is spam alone (a website's contact form answers to the visitor's gmail; a mailing list hides who it's to).
+  if (i.replyElsewhere) add(2, 'replies go to a different address');
+  if (i.notAddressed) add(1.5, 'not addressed to you');
   for (const w of i.warn ?? []) {
     if (w.kind === 'lookalike') add(3, 'imitates a known sender');
     if (w.kind === 'spoof') add(3, 'pretends to be a colleague');
@@ -347,7 +363,14 @@ export async function arrive<T extends Doc>(thread: T, ctx: ArriveCtx): Promise<
   const accounts = new Set((ws.accounts ?? []).map((a) => a.id));
   const company = companyOf(ws);
   const sender = lower(arrival.from.email);
-  const internal = !!ctx.internal || company.ownDomains.includes(domainOfEmail(sender));
+  // A sender on the company's own domain is a colleague only when the mail was delivered here by one of our
+  // mailboxes, or the sender checks prove it (DMARC passed, or a trusted forwarder vouched for it). The address
+  // alone proves nothing: on 18 Nov 2026 a "FINAL WARNING" with a mailbox's own address as its sender (dmarc=fail)
+  // was treated as a colleague's, skipped the spam filter and landed in the inbox. That one is `forged`.
+  const ownDomain = company.ownDomains.includes(domainOfEmail(sender));
+  const senderAuth = authOf(msg.auth as string | undefined);
+  const internal = !!ctx.internal || (ownDomain && (senderAuth.dmarc === 'pass' || senderAuth.arc));
+  const forged = !ctx.internal && ownDomain && (senderAuth.failed || ctx.authSpam);
   const seenBefore = ctx.internal ? { received: true, wroteTo: true } : history(accounts, sender, t.id);
   if (arrival.listId) msg.listId = arrival.listId.slice(0, 200);
 
@@ -360,8 +383,8 @@ export async function arrive<T extends Doc>(thread: T, ctx: ArriveCtx): Promise<
 
   // Spam: the engine's own verdict, the blocklist, the patterns and what this company taught.
   const listed = ctx.internal ? false : await dnsblListed(ctx.ip);
-  const score = scoreSpam({ workspaceId: ws.id, from: arrival.from, subject: arrival.subject, text: arrival.text, html: arrival.html, auth: msg.auth, internal, known: seenBefore.wroteTo, listed, warn: msg.warn });
-  const spam = !internal && (ctx.authSpam || score.spam);
+  const score = scoreSpam({ workspaceId: ws.id, from: arrival.from, subject: arrival.subject, text: arrival.text, html: arrival.html, auth: msg.auth, internal, known: seenBefore.wroteTo, listed, warn: msg.warn, replyElsewhere: repliesElsewhere(sender, arrival.headers?.['reply-to']), notAddressed: !ctx.internal && !arrival.listId && !ctx.directTo.map(lower).includes(lower(ctx.accountEmail)) });
+  const spam = forged || (!internal && (ctx.authSpam || score.spam));
 
   // Its tab and Important.
   const category = classify(arrival, { accountId: ctx.accountId, knownPerson: seenBefore.wroteTo, internal });
@@ -377,10 +400,10 @@ export async function arrive<T extends Doc>(thread: T, ctx: ArriveCtx): Promise<
   }
   if (!t.important) delete t.important;
 
-  if (spam && (!ex || ex.location !== 'inbox' || score.score >= 8)) {
+  if (spam && (!ex || ex.location !== 'inbox' || score.score >= 8 || forged)) {
     t.location = 'spam';
     t.spamAt = now();
-    t.spamWhy = ctx.authSpam ? ['failed sender checks', ...score.why.filter((w) => w !== 'the sender couldn’t be verified')].slice(0, 4) : score.why.slice(0, 4);
+    t.spamWhy = forged ? ['pretends to be from your own address', ...score.why.filter((w) => w !== 'the sender couldn’t be verified')].slice(0, 4) : ctx.authSpam ? ['failed sender checks', ...score.why.filter((w) => w !== 'the sender couldn’t be verified')].slice(0, 4) : score.why.slice(0, 4);
   } else if (ex?.location === 'spam') {
     // A reply in a conversation already in Spam stays there.
     t.location = 'spam';

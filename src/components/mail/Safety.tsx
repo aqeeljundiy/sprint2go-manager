@@ -54,6 +54,9 @@ export const SPAM_REASONS = [
   mark('links that hide where they go'),
   mark('imitates a known sender'),
   mark('pretends to be a colleague'),
+  mark('pretends to be from your own address'),
+  mark('replies go to a different address'),
+  mark('not addressed to you'),
   mark('reported by your company before'),
   mark('looks like mail your company reported'),
 ];

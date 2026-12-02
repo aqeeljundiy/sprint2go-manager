@@ -162,6 +162,9 @@ const id: Record<string, string> = {
   'links that hide where they go': 'tautan yang menyembunyikan tujuannya',
   'imitates a known sender': 'meniru pengirim yang dikenal',
   'pretends to be a colleague': 'berpura-pura sebagai rekan kerja',
+  'pretends to be from your own address': 'berpura-pura dikirim dari alamat Anda sendiri',
+  'replies go to a different address': 'balasannya dikirim ke alamat lain',
+  'not addressed to you': 'tidak dialamatkan kepada Anda',
   'reported by your company before': 'pernah dilaporkan perusahaan Anda',
   'looks like mail your company reported': 'mirip email yang dilaporkan perusahaan Anda',
 
