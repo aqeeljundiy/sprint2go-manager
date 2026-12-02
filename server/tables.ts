@@ -7,8 +7,7 @@ import type { CellValue, DataTable, TableAction, TableField, TableLogEntry, Tabl
 import { stageIdFor, stagesFrom } from '../src/stages.ts';
 import { companyTz } from '../src/jobTimes.ts';
 import { mark, msg, phrase, type Msg } from '../src/i18n/index.ts';
-import { lookup } from 'node:dns/promises';
-import { isPrivateAddress } from './safeFetch.ts';
+import { FetchError, publicFetch } from './safeFetch.ts';
 
 export interface Env {
   broadcast: (coll: string, upserts: db.Doc[], deletes: string[]) => void;
@@ -155,14 +154,8 @@ const dig = (obj: unknown, path: string) => path.split('.').reduce<unknown>((o, 
 export async function sendHook(t: DataTable, url: string, payload: unknown): Promise<{ ok: boolean; status: number; reply: unknown; note: string; tr?: Msg }> {
   if (!/^https?:\/\//.test(url)) return { ok: false, status: 0, reply: null, ...said(msg('The webhook address must start with https://')) };
   // Never to this server's own network (Dokploy, the cloud's metadata address, other containers): the address is
-  // resolved first and refused when any of it is private. Redirects aren't followed, so they can't lead there either.
-  try {
-    const host = new URL(url).hostname.replace(/^\[|\]$/g, '');
-    const found = await lookup(host, { all: true });
-    if (!found.length || found.some((a) => isPrivateAddress(a.address))) return { ok: false, status: 0, reply: null, ...said(msg('Webhooks can only go to addresses on the public internet.')) };
-  } catch {
-    return { ok: false, status: 0, reply: null, ...said(msg('That webhook address can’t be found.')) };
-  }
+  // checked on the address actually connected to (server/safeFetch.ts publicFetch): resolving first and fetching after
+  // let a DNS trick switch the address in between. Redirects aren't followed, so they can't lead there either.
   const body = JSON.stringify(payload);
   const sig = t.signingSecret ? createHmac('sha256', t.signingSecret).update(body).digest('hex') : '';
   const waits = [0, 1000, 4000, 10000];
@@ -170,7 +163,7 @@ export async function sendHook(t: DataTable, url: string, payload: unknown): Pro
   for (const w of waits) {
     if (w) await new Promise((r) => setTimeout(r, w));
     try {
-      const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'sprint2go-Webhooks', ...(sig ? { 'x-sprint2go-signature': `sha256=${sig}` } : {}) }, body, signal: AbortSignal.timeout(10_000), redirect: 'manual' });
+      const res = await publicFetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'sprint2go-Webhooks', ...(sig ? { 'x-sprint2go-signature': `sha256=${sig}` } : {}) }, body, signal: AbortSignal.timeout(10_000), redirect: 'manual' });
       const text = await res.text().catch(() => '');
       let reply: unknown = text;
       try {
@@ -181,6 +174,7 @@ export async function sendHook(t: DataTable, url: string, payload: unknown): Pro
       last = { ok: res.ok, status: res.status, reply, ...(res.ok ? said(msg('Sent ({status})', { status: res.status })) : said(msg('The other side said {status}', { status: res.status }))) };
       if (res.ok || (res.status < 500 && res.status !== 429)) return last;
     } catch (err) {
+      if (err instanceof FetchError) return { ok: false, status: 0, reply: null, ...said(msg('Webhooks can only go to addresses on the public internet.')) };
       last = { ok: false, status: 0, reply: null, ...(err instanceof Error && err.name === 'TimeoutError' ? said(msg('No answer within 10 seconds')) : said(msg('Couldn’t reach the address'))) };
     }
   }

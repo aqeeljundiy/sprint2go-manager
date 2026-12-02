@@ -384,7 +384,8 @@ export async function handle(p: string, ctx: Ctx): Promise<boolean> {
     const b = POST ? await ctx.body(req) : {};
     const wsId = String(POST ? b.workspaceId ?? '' : ctx.url.searchParams.get('workspaceId') ?? '');
     const ws = ctx.workspaces().find((w) => w.id === wsId);
-    const role = ws?.members.find((m) => m.userId === me)?.role;
+    // A suspended admin is no admin here either.
+    const role = ws?.members.find((m: any) => m.userId === me && !m.suspended)?.role;
     if (!ws || !role || role === 'member') return send(403, { error: mark('Only owners and admins can see this.') });
     const people = ws.members.map((m) => m.userId);
     if (p === '/api/security' && req.method === 'GET') {
@@ -416,6 +417,12 @@ export async function handle(p: string, ctx: Ctx): Promise<boolean> {
       if (target === me) return send(400, { error: mark('Use one of your backup codes, or ask another owner.') });
       if (theirs.role === 'owner' && role !== 'owner') return send(403, { error: mark('Only an owner can reset an owner’s two-step sign-in.') });
       if (!isOn(target)) return send(409, { error: mark('Two-step sign-in isn’t on for them.') });
+      // Two-step sign-in guards their whole account, every company they're in. An admin here resets it only when
+      // they're in no other company (or in others this admin also runs at the same level): otherwise an admin who
+      // learned their password could open their other companies too.
+      const elsewhere = ctx.workspaces().filter((w) => w.id !== ws.id && w.members.some((m) => m.userId === target));
+      const alsoMine = (w: (typeof elsewhere)[number]) => { const mine = w.members.find((m: any) => m.userId === me && !m.suspended)?.role; const theirRole = w.members.find((m) => m.userId === target)?.role; return !!mine && mine !== 'member' && (theirRole !== 'owner' || mine === 'owner'); };
+      if (elsewhere.some((w) => !alsoMine(w))) return send(403, { error: mark('They’re also in another company, so only sprint2go support can reset their two-step sign-in. Ask them to contact support.') });
       const them = db.getDoc('users', target) as { email?: string; name?: string } | undefined;
       forget(target);
       ctx.kick(target);

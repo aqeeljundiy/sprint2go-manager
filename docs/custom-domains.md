@@ -19,13 +19,13 @@ The state lives on the workspace (`whiteLabel.domainStatus`: `waiting`, `found`,
 
 Without these settings the feature is honest about it: agencies can add the address and the record, and see "Ready once sprint2go turns on custom addresses" instead of a certificate.
 
-1. **`custom.sprint2go.com` must exist in DNS:** an A record to the server's public IP (`178.212.35.85`), set to DNS only (grey cloud) in Cloudflare. Agencies point their CNAME at it, and the check compares against its A record.
+1. **`custom.sprint2go.com` must exist in DNS:** an A record to the server's public IP , set to DNS only (grey cloud) in Cloudflare. Agencies point their CNAME at it, and the check compares against its A record.
 2. **Create an API key in Dokploy.** Sign in to Dokploy as an owner or admin (the key can do what its user can), open **Settings, Profile**, and in the **API/CLI** section generate a key. Some versions ask for a name, an expiry and the organization: pick the organization that holds sprint2go and no expiry. Copy the key at once; Dokploy shows it only once. (Labels move between Dokploy versions; it is always under your profile's API settings.)
 3. **Find the application id.** Open the sprint2go project, then the sprint2go application. The id is the last part of the address in the browser: `.../services/application/<applicationId>`.
 4. **Set the environment** on the sprint2go application in Dokploy (Environment tab), then redeploy so the server reads it:
 
    ```
-   DOKPLOY_URL=http://178.212.35.85:3000
+   DOKPLOY_URL=https://<your Dokploy panel>
    DOKPLOY_API_KEY=<the key from step 2>
    DOKPLOY_APP_ID=<the id from step 3>
    ```
@@ -34,7 +34,7 @@ Without these settings the feature is honest about it: agencies can add the addr
 
    ```
    CUSTOM_DOMAIN_TARGET=custom.sprint2go.com   # what agencies point at (the default)
-   CUSTOM_DOMAIN_IP=178.212.35.85              # for bare-domain A records; default: what the target resolves to
+   CUSTOM_DOMAIN_IP=<server IP>                # for bare-domain A records; default: what the target resolves to
    APP_HOSTS=                                  # other addresses that open the app itself, comma-separated
    ```
 

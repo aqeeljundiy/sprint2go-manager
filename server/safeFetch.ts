@@ -7,6 +7,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 import type { Readable } from 'node:stream';
+import { Agent, fetch as undiciFetch } from 'undici';
 
 export class FetchError extends Error {}
 
@@ -64,6 +65,34 @@ function guardedLookup(hostname: string, options: { all?: boolean; family?: numb
     if (options?.all) cb(null, ok);
     else cb(null, ok[0].address, ok[0].family);
   });
+}
+
+/** Connections that refuse private addresses, checked on the address actually connected to (no DNS rebinding). */
+const publicAgent = new Agent({ connect: { lookup: guardedLookup as never } });
+
+/**
+ * fetch() for an address someone typed (a webhook, a custom AI provider): only http(s), never this server's network
+ * (Dokploy, other containers, the cloud's metadata address), checked when connecting, and redirects are never
+ * followed (a public address could otherwise send us inside). A refused address rejects with a FetchError.
+ */
+export async function publicFetch(raw: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal; redirect?: 'manual' } = {}): Promise<Response> {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new FetchError('That isn’t a web address.');
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new FetchError('The address must start with https://');
+  const host = u.hostname.replace(/^[|]$/g, '');
+  if (!allowPrivate() && ((isIP(host) && isPrivateAddress(host)) || /^localhost$|.localhost$|.local$|.internal$/i.test(host))) throw new FetchError('That address points inside a private network, so it can’t be used.');
+  try {
+    const res = await undiciFetch(u, { ...init, redirect: 'manual', dispatcher: publicAgent });
+    return res as unknown as Response;
+  } catch (e) {
+    const cause = (e as { cause?: NodeJS.ErrnoException })?.cause;
+    if (cause?.code === 'S2G_PRIVATE') throw new FetchError('That address points inside a private network, so it can’t be used.');
+    throw e;
+  }
 }
 
 /** A pasted address, cleaned up: webcal:// becomes https://. Throws a FetchError with what's wrong. */

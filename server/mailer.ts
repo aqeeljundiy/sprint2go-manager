@@ -16,6 +16,7 @@ import { randomBytes } from 'node:crypto';
 import * as db from './db.ts';
 import { mailConfigured, sendMail, sendRaw, sesIdentity } from './mail.ts';
 import { domainKey, mayUse, ownership, ownersMap, settle as settleDomain, type Ownership } from './domains.ts';
+import { FetchError, publicFetch } from './safeFetch.ts';
 import { loadTls, onCertChange, startCertKeeper } from './mailcert.ts';
 import { applyInbound, readInvite } from './invites.ts';
 import { maybeAnswer, type Away } from './away.ts';
@@ -1350,13 +1351,14 @@ export async function oneClickUnsubscribe(link: string): Promise<{ ok: boolean; 
   const addrs = isIP(host) ? [host] : [...(await dns.resolve4(host).catch(() => [] as string[])), ...(await dns.resolve6(host).catch(() => [] as string[]))];
   if (!addrs.length) return { ok: false, why: 'The sender’s unsubscribe address doesn’t exist.' };
   if (addrs.some(privateIp)) return { ok: false, why: 'The sender’s unsubscribe link isn’t a safe web address.' };
-  const r = await fetch(u, {
+  // Connected through publicFetch: the address is checked again when connecting (the look-up above could change).
+  const r = await publicFetch(u.toString(), {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': `${MAIL_HOST} unsubscribe` },
     body: 'List-Unsubscribe=One-Click',
-    redirect: 'manual',
     signal: AbortSignal.timeout(10_000),
-  }).catch(() => null);
+  }).catch((e) => (e instanceof FetchError ? 'private' : null));
+  if (r === 'private') return { ok: false, why: 'The sender’s unsubscribe link isn’t a safe web address.' };
   if (!r) return { ok: false, safe: true, why: 'The sender’s server didn’t answer.' };
   return r.status < 400 ? { ok: true, safe: true } : { ok: false, safe: true, why: `The sender’s server refused (${r.status}).` };
 }

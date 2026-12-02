@@ -217,7 +217,7 @@ As built (9 Oct 2026):
 - AI router: one entry point for every AI job; operators pick provider, model and fallback per job for the AI plan, with caps, costs and margins; companies on their own keys choose freely.
 - Calendars: links (.ics) and public holidays read on the server; Google and Microsoft two-way sync waits for their OAuth apps.
 - Meetings: the notetaker (recorder) as its own Dokploy service.
-- Hosting: Dokploy on Contabo (178.212.35.85), sprint2go.com for the site and app.sprint2go.com for the app, Let's Encrypt through Traefik; GitHub Actions for checks and an uptime watch.
+- Hosting: Dokploy on Contabo (<server IP>), sprint2go.com for the site and app.sprint2go.com for the app, Let's Encrypt through Traefik; GitHub Actions for checks and an uptime watch.
 
 ## 11. Roadmap
 

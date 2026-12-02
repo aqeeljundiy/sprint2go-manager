@@ -4,6 +4,7 @@
 // hour per company and provider. Keys never leave the server: lists carry ids, names and prices only.
 // When a provider stops offering a model a company's jobs use, those jobs move to the job's fallback (movesFor).
 import { AIError, apiBase, isModelGone, openaiBase, testKey } from './llm.ts';
+import { publicFetch } from './safeFetch.ts';
 import { canonicalQuery, sha256Hex, signV4 } from './sigv4.ts';
 import { JOBS, PROVIDERS, presetJobs, providerOf } from '../src/data/aiCatalog.ts';
 import { MODEL_ID, catalogList, defaultModelOf, mergeModels, modelLabel, type ModelList, type RawModel } from '../src/data/aiModels.ts';
@@ -97,9 +98,12 @@ class ListError extends Error {
     this.status = status;
   }
 }
-async function getJson(url: string, headers: Record<string, string>): Promise<unknown> {
-  const res = await fetch(url, { headers: { accept: 'application/json', ...headers }, signal: AbortSignal.timeout(12_000), redirect: 'error' }).catch(() => null);
-  if (!res) throw new ListError(0);
+async function getJson(url: string, headers: Record<string, string>, typed = false): Promise<unknown> {
+  // A typed (custom) address: checked on the address actually connected to, so a DNS trick can't reach inside.
+  const res = typed
+    ? await publicFetch(url, { headers: { accept: 'application/json', ...headers }, signal: AbortSignal.timeout(12_000) }).catch(() => null)
+    : await fetch(url, { headers: { accept: 'application/json', ...headers }, signal: AbortSignal.timeout(12_000), redirect: 'error' }).catch(() => null);
+  if (!res || (res.status >= 300 && res.status < 400)) throw new ListError(0);
   if (!res.ok) throw new ListError(res.status);
   const text = await res.text();
   if (text.length > 8_000_000) throw new ListError(0);
@@ -115,7 +119,7 @@ export type Cred = { key: string; baseUrl?: string };
 export async function fetchModels(provider: string, cred: Cred): Promise<RawModel[] | null> {
   if (OPENAI_LISTS.has(provider)) {
     const { base, headers } = openaiBase({ provider, apiKey: cred.key, baseUrl: cred.baseUrl });
-    return parseOpenAIList(await getJson(`${base}/models`, headers));
+    return parseOpenAIList(await getJson(`${base}/models`, headers, !!cred.baseUrl));
   }
   if (provider === 'anthropic') {
     const all: RawModel[] = [];

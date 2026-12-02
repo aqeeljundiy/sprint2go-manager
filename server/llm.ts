@@ -5,6 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createSign } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { sigv4 } from './sigv4.ts';
+import { FetchError, publicFetch } from './safeFetch.ts';
 
 export interface AIConfig {
   provider: string;
@@ -302,11 +303,15 @@ async function openaiCompatible(ai: AIConfig, prompt: string, opts: Opts, plainJ
     ...(opts.schema ? { response_format: strict ? { type: 'json_schema', json_schema: { name: 'result', strict: true, schema: opts.schema } } : { type: 'json_object' } } : {}),
     ...(ai.provider === 'openai' || ai.provider === 'azure' ? { max_completion_tokens: opts.maxTokens ?? 16000 } : { max_tokens: Math.min(opts.maxTokens ?? 8000, 8000) }),
   };
-  const res = await fetch(target.url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...target.headers },
-    body: JSON.stringify(body),
-  });
+  // An address the company typed goes through publicFetch: checked on the address actually connected to (a name that
+  // resolves to this server's network is refused) and no redirects (one could lead to Dokploy or the recorder).
+  const init = { method: 'POST', headers: { 'content-type': 'application/json', ...target.headers }, body: JSON.stringify(body) };
+  const res = ai.baseUrl
+    ? await publicFetch(target.url, init).catch((e) => {
+        throw new AIError(e instanceof FetchError ? 'The provider address points inside a private network, so it can’t be used.' : 'Couldn’t reach the provider address.', 400);
+      })
+    : await fetch(target.url, init);
+  if (ai.baseUrl && res.status >= 300 && res.status < 400) throw new AIError('The provider address redirects somewhere else. Use the address it redirects to.', 400);
   const data = (await res.json().catch(() => ({}))) as { error?: { message?: string }; choices?: { message?: { content?: string }; finish_reason?: string }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
   if (data.usage) ai.onUsage?.(data.usage.prompt_tokens ?? 0, data.usage.completion_tokens ?? 0);
   // Gateways route to many models and not all accept a JSON schema: retry once in plain JSON mode.

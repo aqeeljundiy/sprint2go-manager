@@ -325,16 +325,29 @@ export function storageRoom(wsId: string, userId?: string | null) {
 /* ---------- meeting-bot hours ---------- */
 
 const LIVE = new Set(['queued', 'joining', 'waiting_room', 'recording', 'stopping']);
+// What finished bots recorded, kept by the server: the meeting documents can be edited or deleted from the app, so
+// counting their minutes let a company give itself its hours back.
+db.db.exec('CREATE TABLE IF NOT EXISTS bot_minutes (meeting_id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, at TEXT NOT NULL, minutes INTEGER NOT NULL)');
+{
+  // Meetings recorded before the ledger existed (once; later rows come from the recorder's report).
+  const add = db.db.prepare('INSERT OR IGNORE INTO bot_minutes (meeting_id, workspace_id, at, minutes) VALUES (?, ?, ?, ?)');
+  for (const m of db.allDocs('meetings') as any[]) if (m.bot && m.workspaceId && m.at && Number(m.minutes) > 0) add.run(String(m.id), String(m.workspaceId), String(m.at), Math.round(Number(m.minutes)));
+}
+/** A finished recording's minutes, as the recorder reported them (a second report of the same meeting replaces it). */
+export function noteBotMinutes(meetingId: string, workspaceId: string, at: string, minutes: number) {
+  db.db.prepare('INSERT INTO bot_minutes (meeting_id, workspace_id, at, minutes) VALUES (?, ?, ?, ?) ON CONFLICT (meeting_id) DO UPDATE SET minutes = MAX(minutes, excluded.minutes)').run(meetingId, workspaceId, at, Math.max(0, Math.round(minutes)));
+}
 /** This month's meeting-bot minutes: what the plan allows, what finished and running bots used, what's left. */
 export function meetMinutes(ws: Ws, at = new Date()) {
   const hours = meetHours(planOf(ws), teamSize(ws));
   const allowance = hours === Infinity ? Infinity : hours * 60;
   const since = monthStart(at);
-  let used = 0;
+  let used = (db.db.prepare('SELECT COALESCE(SUM(minutes), 0) AS n FROM bot_minutes WHERE workspace_id = ? AND at >= ?').get(ws.id, since) as { n: number }).n;
+  const counted = new Set((db.db.prepare('SELECT meeting_id FROM bot_minutes WHERE workspace_id = ?').all(ws.id) as { meeting_id: string }[]).map((r) => r.meeting_id));
   for (const m of db.allDocs('meetings') as any[]) {
-    if (m.workspaceId !== ws.id || !m.bot || !m.at || m.at < since) continue;
+    if (m.workspaceId !== ws.id || !m.bot || !m.at || m.at < since || counted.has(String(m.id))) continue;
     if (LIVE.has(m.status) && m.status !== 'queued') used += Math.max(0, (at.getTime() - Date.parse(m.at)) / 60_000);
-    else used += Number(m.minutes) || 0;
+    else used += Math.max(0, Number(m.minutes) || 0);
   }
   used = Math.round(used);
   return { allowance, used, left: allowance === Infinity ? Infinity : Math.max(0, allowance - used), hours };

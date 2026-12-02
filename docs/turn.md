@@ -4,14 +4,14 @@ Huddle audio goes straight from browser to browser. On many mobile carriers and 
 
 How it fits together:
 
-- coturn runs on the same server as sprint2go (178.212.35.85), with host networking.
+- coturn runs on the same server as sprint2go (<server IP>), with host networking.
 - sprint2go and coturn share one secret. sprint2go hands each signed-in team member credentials that work for an hour (`GET /api/ice`); coturn checks them against the secret. The secret never reaches a browser.
 - TLS (for networks that only allow HTTPS) is done by Traefik on port 443, which already renews certificates for every app. Traefik passes the decrypted stream to coturn on 3478/tcp.
 
 ## 1. A secret and a name
 
 1. Make the secret on any computer: `openssl rand -hex 32`. You paste it in two places below.
-2. In Cloudflare, add an A record `turn` (turn.sprint2go.com) pointing to `178.212.35.85`, **DNS only** (grey cloud). The orange-cloud proxy doesn't carry TURN.
+2. In Cloudflare, add an A record `turn` (turn.sprint2go.com) pointing to `<server IP>`, **DNS only** (grey cloud). The orange-cloud proxy doesn't carry TURN.
 
 ## 2. coturn in Dokploy
 
@@ -33,7 +33,7 @@ If Docker Hub has no `4.7` tag yet, use the newest `4.x` tag. Then **Advanced â†
 ```ini
 # sprint2go call relay
 listening-port=3478
-external-ip=178.212.35.85
+external-ip=<server IP>
 realm=sprint2go.com
 
 # Relay ports. Each person in a huddle can hold up to two per other person (one per TURN address), so leave room.
@@ -103,7 +103,7 @@ tcp:
     turn-tls:
       loadBalancer:
         servers:
-          - address: "178.212.35.85:3478"
+          - address: "<server IP>:3478"
 ```
 
 Port 443 gets through office firewalls that block 5349. If you'd rather have coturn do TLS itself on 5349: replace `no-tls` with `tls-listening-port=5349`, add `cert=` and `pkey=` pointing to a certificate for turn.sprint2go.com mounted into the container, open 5349/tcp, and use `turns:turn.sprint2go.com:5349?transport=tcp` below. coturn then needs its own certificate renewals.

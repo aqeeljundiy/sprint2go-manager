@@ -9,7 +9,7 @@ Each of these is built and switched off until its key or account exists; the app
 - **Trusted mail certificate**: a Cloudflare API token with Zone DNS Edit for sprint2go.com, as `CF_DNS_TOKEN` in Dokploy. Our mail server then gets a Let's Encrypt certificate and renews it. Afterwards, tick "Require CA signed certificate" and "Validate certificate hostname" in Elkiya's Google host route.
 - **Off-site backups**: a bucket on Cloudflare R2, Backblaze B2 or AWS S3, as `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_KEY`, `S3_SECRET`. Today the daily backups sit on the same server as the data.
 - **Call relay for huddles**: a coturn container on Dokploy and `TURN_URLS`, `TURN_SECRET` (steps in docs/turn.md). Without it, calls fail on many mobile and office networks and say so.
-- **Agencies' own addresses**: `DOKPLOY_URL`, `DOKPLOY_API_KEY`, `DOKPLOY_APP_ID` and an A record `custom.sprint2go.com` to 178.212.35.85, DNS only (steps in docs/custom-domains.md).
+- **Agencies' own addresses**: `DOKPLOY_URL`, `DOKPLOY_API_KEY`, `DOKPLOY_APP_ID` and an A record `custom.sprint2go.com` to <server IP>, DNS only (steps in docs/custom-domains.md).
 - **Our AI keys**: add them in /admin, AI, and fill the missing model prices (Gemini, Qwen, Mistral). Until then the AI plan has no AI; companies on their own keys work.
 - **Boosted sending (Amazon SES)**: an AWS account with SES out of the sandbox, and `SES_KEY`, `SES_SECRET`, `SES_REGION`.
 - **Google and Microsoft**: sign-in with Google/Microsoft and two-way calendar and mailbox sync need their OAuth apps. Calendar links (.ics) work without them.

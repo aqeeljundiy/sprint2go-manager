@@ -665,10 +665,13 @@ function clientWrite(me: Person, coll: string, d: any): any | null {
 
 const cookie = (req: IncomingMessage, name: string) => req.headers.cookie?.split(/;\s*/).find((c) => c.startsWith(name + '='))?.slice(name.length + 1);
 async function body(req: IncomingMessage): Promise<any> {
+  // Sign-in, sign-up and reset take no session, so they get a small limit; everything else up to 20 MB.
+  const open = /^\/api\/(auth|login|signup|reset|invite|security)\b/.test(String(req.url ?? ''));
+  const max = open ? 64_000 : 20_000_000;
   let raw = '';
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 20_000_000) throw new AIError('Too large', 413);
+    if (raw.length > max) throw new AIError('Too large', 413);
   }
   return raw ? JSON.parse(raw) : {};
 }
@@ -1070,6 +1073,8 @@ function siteRedirect(req: IncomingMessage, res: ServerResponse, p: string) {
 const BOT_LIVE = new Set(['queued', 'joining', 'waiting_room', 'recording', 'stopping', 'processing']);
 /** What only the bot writes while it's in a meeting; the app's own saves can't overwrite these. */
 const BOT_FIELDS = ['status', 'error', 'log', 'transcript', 'recording', 'minutes', 'at'];
+/** Meeting bots one company can have in meetings at once (the recorder has MAX_BOTS for everyone). */
+const BOTS_PER_COMPANY = Math.max(1, Number(process.env.BOTS_PER_COMPANY ?? 2) || 2);
 const STT = ['elevenlabs', 'groq', 'deepgram', 'sumopod', 'openai'];
 
 const recorder = (path: string, init: RequestInit = {}) =>
@@ -1317,7 +1322,9 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, site = false) {
   // Our own work board (public/backlog): for people signed in, never at a company's address.
   // Every /backlog path (the page and its data.json): signed-in people only, never at a company's own address.
   if (path === '/backlog' || path.startsWith('/backlog/')) {
-    if (!signedIn || branded || site) return (res.writeHead(404), res.end());
+    // Only sprint2go's own staff (the operators), not every account anyone can sign up for.
+    const who = signedIn ? personOf(String(db.sessionUser(cookie(req, 's2g')))) : undefined;
+    if (!signedIn || branded || site || !platform.operator(who?.email)) return (res.writeHead(404), res.end());
     if (path === '/backlog' || path === '/backlog/') file = join(DIST, 'backlog', 'index.html');
   }
   // With a separate marketing site, the app's own address opens on sign-in, not the landing page.
@@ -1565,6 +1572,7 @@ function applySync(me: string, incoming: any, from: { conn?: string; operator?: 
   const said = (w: lang.Words) => (typeof w === 'string' ? w : w.text);
   const say = (w: lang.Words | undefined | null) => void (w && said(w) && !why.some((x) => said(x) === said(w)) && why.push(w));
   /** The company of a document, as stored (or as sent, for a new one). */
+  let myLens: ReturnType<typeof teamLens> | undefined;
   const wsOfDoc = (d: any, before: any) => (coll === 'workspaces' ? d.id : (d.workspaceId ?? before?.workspaceId ?? (coll === 'messages' ? (db.getDoc('channels', String(d.channelId ?? before?.channelId)) as any)?.workspaceId : undefined)));
   /** The rules every write passes: nothing moves between companies, settings are the admins', authors are real. */
   const guard = (d: db.Doc): db.Doc | null => {
@@ -1585,6 +1593,20 @@ function applySync(me: string, incoming: any, from: { conn?: string; operator?: 
       return null;
     }
     if (before && 'workspaceId' in before && d.workspaceId !== before.workspaceId) return null;
+    // Nor does a message or a row move into another company's channel or table.
+    if (before && coll === 'messages' && d.channelId !== before.channelId && (db.getDoc('channels', String(d.channelId)) as any)?.workspaceId !== (db.getDoc('channels', String(before.channelId)) as any)?.workspaceId) return null;
+    if (before && coll === 'rows' && d.tableId !== before.tableId && (db.getDoc('tables', String(d.tableId)) as any)?.workspaceId !== (db.getDoc('tables', String(before.tableId)) as any)?.workspaceId) return null;
+    // A task or channel goes on a project only if you can already see that project: being on its task or in its channel
+    // is what puts you on it, so otherwise anyone could join a hidden project by giving themselves a task there.
+    if ((coll === 'todos' || coll === 'channels') && (d as any).clientId && (d as any).clientId !== before?.clientId && !isAdminOf(me, String(wsId))) {
+      const project = db.getDoc('clients', String((d as any).clientId)) as any;
+      // (A project not saved yet, made offline with its first task, has nothing to hide.)
+      if (project && (project.workspaceId !== wsId || !(myLens ??= teamLens(me))('clients', project))) return null;
+    }
+    if (coll === 'rows' && d.tableId) {
+      const t = db.getDoc('tables', String(d.tableId)) as any;
+      if (t && t.workspaceId !== (d.workspaceId ?? before?.workspaceId)) return null;
+    }
     // Outside calendars, calendar links and public holidays have their own rules.
     const cal = feeds.checkWrite(coll, d, me, DEMO);
     if (cal !== 'pass') return cal;
@@ -2197,6 +2219,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
         if (Array.isArray(b.transcript)) next.transcript = b.transcript;
         if (b.recording) {
           next.minutes = Math.max(1, Math.round(b.recording.seconds / 60));
+          billing.noteBotMinutes(m.id, String(m.workspaceId), String(next.at ?? m.at ?? new Date().toISOString()), next.minutes);
           const video = b.recording.videoMb ? { videoUrl: `/api/meet/video/${m.id}`, videoMb: b.recording.videoMb } : {};
           next.recording = { keep: b.recording.videoMb ? 'video' : 'audio', sizeMb: b.recording.sizeMb, seconds: b.recording.seconds, url: `/api/meet/audio/${m.id}`, ...video };
         }
@@ -3061,6 +3084,9 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
     if (p === '/api/account/emails' || p === '/api/account/backup-email') {
       const list = () => ({ main: String(meDoc?.email ?? ''), extra: db.loginEmailsOf(me), email: db.backupEmailOf(me), max: db.MAX_LOGIN_EMAILS });
       if (req.method === 'GET') return json(res, 200, list());
+      // A new sign-in email can take over the account (it gets reset codes), so not while support is signed in as
+      // someone, and only with the account's password: a stolen session alone isn't enough.
+      if (session?.operator) return json(res, 403, { error: mark('Support can’t change sign-in emails while signed in as someone.') });
       if (req.method === 'DELETE') {
         const b = await body(req).catch(() => ({}));
         const which = String(b.email ?? db.backupEmailOf(me) ?? '').toLowerCase();
@@ -3076,6 +3102,8 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
         const owner = db.findLogin(mail);
         if (owner?.user_id === me) return json(res, 409, { error: mark('That email already signs in to your account.') });
         if (owner) return json(res, 409, { error: mark('That email already signs in to another account. Sign in with it too, then switch between them from your picture.') });
+        const login = meDoc?.email ? db.findLogin(String(meDoc.email).toLowerCase()) : undefined;
+        if (!login || !(await db.checkPassword(String(b.password ?? ''), login.pw_hash))) return json(res, 400, { error: mark('Your password is wrong.') });
         const code = newCode();
         codes.set(`backup:${me}`, { code, tries: 0, until: Date.now() + 15 * 60_000, data: { email: mail } });
         const sent = await sendCode(mail, 'backup', code, lang.requestLang(req));
@@ -3405,6 +3433,10 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       const hours = billing.meetMinutes(ws);
       if (hours.left !== Infinity && hours.left < 1)
         return json(res, 409, { error: isAdminOf(me, ws.id) ? msg('The notetaker’s {n} hours for this month are used up. Add 10 more hours in Settings, Plan & billing, Add-ons, or it starts again on the 1st.', { n: hours.hours }) : msg('The notetaker’s {n} hours for this month are used up. An owner can add 10 more hours in Settings, Plan & billing, or it starts again on the 1st.', { n: hours.hours }), reason: 'hours' });
+      // Bots are shared by every company here: one company has at most BOTS_PER_COMPANY in meetings at once, so it
+      // can't hold them all (four bogus links used to keep every other company waiting).
+      const busy = (db.allDocs('meetings') as any[]).filter((x) => x.workspaceId === ws.id && x.bot && x.id !== meeting.id && BOT_LIVE.has(x.status) && x.status !== 'processing' && !(x.at && Date.now() - Date.parse(x.at) > 6 * 3600_000)).length; // one stuck for 6 hours doesn't count
+      if (busy >= BOTS_PER_COMPANY) return json(res, 409, { error: msg('{n} notetakers are already in meetings for this company. Send this one when one of them has finished.', { n: BOTS_PER_COMPANY }) });
       const doc = { ...meeting, bot: true, status: 'queued', createdBy: me, transcript: [], log: [...(meeting.log ?? []).slice(0, 5)] };
       const sent = await dispatchBot(ws, doc);
       return json(res, sent ? 502 : 200, sent ? { error: sent } : {});

@@ -45,9 +45,9 @@ function useBackupEmail(toast?: (s: string) => void) {
     busy,
     start: () => (setError(''), setStep({ kind: 'email' })),
     cancel: () => (setError(''), setStep({ kind: 'idle' })),
-    sendCode: (address: string) =>
+    sendCode: (address: string, password: string) =>
       run(async () => {
-        const r = await call('POST', { email: address });
+        const r = await call('POST', { email: address, password });
         if (!r.ok) return setError(r.data.error ? t(r.data.error) : t('Couldn’t send the code. Try again.'));
         setStep({ kind: 'code', email: address.trim().toLowerCase(), devCode: r.data.devCode });
       }),
@@ -72,6 +72,7 @@ function useBackupEmail(toast?: (s: string) => void) {
 /** The form: the address, then the code sent to it. */
 function BackupForm({ b }: { b: ReturnType<typeof useBackupEmail> }) {
   const [address, setAddress] = useState('');
+  const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   if (b.step.kind === 'idle') return null;
   const onCode = b.step.kind === 'code';
@@ -80,7 +81,7 @@ function BackupForm({ b }: { b: ReturnType<typeof useBackupEmail> }) {
       className="backup-form"
       onSubmit={(e) => {
         e.preventDefault();
-        void (onCode ? b.confirm(code) : b.sendCode(address));
+        void (onCode ? b.confirm(code) : b.sendCode(address, password));
       }}
     >
       {onCode ? (
@@ -93,6 +94,7 @@ function BackupForm({ b }: { b: ReturnType<typeof useBackupEmail> }) {
         <>
           <small>{t('A personal address is safest: a company you leave can close its mailbox.')}</small>
           <input key="email" autoFocus type="email" autoComplete="email" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="you@gmail.com" aria-label={t('Email address')} />
+          <input key="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('Your password')} aria-label={t('Your password')} />
         </>
       )}
       {b.error && <small className="form-error" role="alert">{b.error}</small>}
@@ -100,7 +102,7 @@ function BackupForm({ b }: { b: ReturnType<typeof useBackupEmail> }) {
         <button type="button" className="ghost-btn" onClick={b.cancel}>
           {t('Cancel')}
         </button>
-        <button type="submit" className="primary-btn sm" disabled={b.busy || (onCode ? code.replace(/\D/g, '').length !== 6 : !address.includes('@'))}>
+        <button type="submit" className="primary-btn sm" disabled={b.busy || (onCode ? code.replace(/\D/g, '').length !== 6 : !address.includes('@') || !password)}>
           {onCode ? t('Confirm') : t('Send code')}
         </button>
       </div>

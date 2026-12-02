@@ -529,6 +529,10 @@ const id: Record<string, string> = {
   "Only an owner can do this for another operator.": "Hanya pemilik yang bisa melakukan ini untuk operator lain.",
   "Only owners change who the owners are.":"Hanya pemilik yang dapat mengubah siapa pemiliknya.",
   "Too many wrong codes for this account today. Try again tomorrow.": "Terlalu banyak kode salah untuk akun ini hari ini. Coba lagi besok.",
+  "Support can’t change sign-in emails while signed in as someone.": "Dukungan tidak dapat mengubah email masuk saat masuk sebagai orang lain.",
+  "They’re also in another company, so only sprint2go support can reset their two-step sign-in. Ask them to contact support.": "Orang ini juga ada di perusahaan lain, jadi hanya dukungan sprint2go yang dapat mengatur ulang masuk dua langkahnya. Minta mereka menghubungi dukungan.",
+  "{n} notetakers are already in meetings for this company. Send this one when one of them has finished.": "{n} pencatat sudah ada di rapat untuk perusahaan ini. Kirim yang ini setelah salah satunya selesai.",
+  "Your password is wrong.": "Kata sandi Anda salah.",
 };
 
 export default id;
