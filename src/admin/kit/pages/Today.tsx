@@ -6,6 +6,7 @@ import { useAct, useAdmin, useApi } from '../../ui';
 import { Card, Chip, Failed, Page, type Tone } from '../parts';
 import { isNewCompany, GRACE_DAYS } from '../rules';
 import { t, tn } from '../../../i18n';
+import { RevealCode } from '../../RevealCode';
 
 interface Tk { id: string; number: number; subject: string; company: string | null; requester: string; priority: string; dueAt?: string; createdAt?: string; updatedAt?: string }
 interface TodayData {
@@ -17,8 +18,8 @@ interface TodayData {
     overdue: { id: string; number: string; workspaceId: string; company: string | null; total: number; dueAt: string }[];
     trialsEnding: { id: string; name: string; trialEnds: string; after: number }[];
     atRisk: { id: string; name: string; score: number; mrr: number; lastActive: string | null }[];
-    signups: { email: string; name: string; code: string; until: string; disposable: boolean }[];
-    codes: { key: string; code: string; until: string }[];
+    signups: { email: string; name: string; until: string; disposable: boolean }[];
+    codes: { key: string; until: string }[];
     deletions: { id: string; workspaceId: string; company: string | null; runAt: string; requestedBy: string }[];
     flagged: { id: string; name: string; email: string }[];
     warnings: { kind: string; text: string; level: 'high' | 'normal'; to?: string }[];
@@ -126,8 +127,8 @@ export function Today() {
               {more && (
                 <ul className="s2k-rows">
                   {q.warnings.filter((w) => w.level !== 'high').map((w) => <Row key={w.kind} title={w.text} href={w.to ? v2(w.to) : undefined} />)}
-                  {q.signups.map((s) => <Row key={s.email} title={`${t('Sign-up code for {name}', { name: s.name })}: ${s.code}`} sub={`${s.email}${s.disposable ? ` · ${t('throwaway address')}` : ''} · ${t('valid until {time}', { time: dateTime(s.until) })}`} />)}
-                  {q.codes.map((c) => <Row key={c.key} title={`${t('Password reset code')}: ${c.code}`} sub={`${c.key.replace(/^reset:/, '')} · ${t('valid until {time}', { time: dateTime(c.until) })}`} />)}
+                  {q.signups.map((s) => <Row key={s.email} title={t('Sign-up code for {name}', { name: s.name })} sub={`${s.email}${s.disposable ? ` · ${t('throwaway address')}` : ''} · ${t('valid until {time}', { time: dateTime(s.until) })}`}><RevealCode kind="signup" id={s.email} className="ak-btn ak-btn--ghost" codeClass="" /></Row>)}
+                  {q.codes.map((c) => <Row key={c.key} title={t('Password reset code')} sub={`${c.key.replace(/^reset:/, '')} · ${t('valid until {time}', { time: dateTime(c.until) })}`}><RevealCode kind="reset" id={c.key} className="ak-btn ak-btn--ghost" codeClass="" /></Row>)}
                   {q.deletions.map((d) => <Row key={d.id} title={t('{company} is deleted {when}', { company: d.company ?? d.workspaceId, when: rel(d.runAt) })} sub={t('asked by {name}', { name: d.requestedBy })} href={`/admin/v2/companies/${d.workspaceId}`} />)}
                   {q.flagged.map((u) => <Row key={u.id} title={t('Throwaway sign-up: {name}', { name: u.name })} sub={u.email} href={`/admin/v2/people/${u.id}`} />)}
                 </ul>

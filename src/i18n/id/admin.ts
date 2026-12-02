@@ -1480,6 +1480,9 @@ const id: Record<string, string> = {
   "{number} marked paid": "{number} ditandai lunas",
   // /admin/v2 Invoices: bank details shortcut
   "Bank details": "Detail bank",
+  "Show code": "Tampilkan kode",
+  "Expired": "Kedaluwarsa",
+  "Showing it is written in the audit log": "Menampilkannya dicatat di log audit",
 };
 
 export default id;

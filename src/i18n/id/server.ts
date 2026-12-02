@@ -533,6 +533,8 @@ const id: Record<string, string> = {
   "They’re also in another company, so only sprint2go support can reset their two-step sign-in. Ask them to contact support.": "Orang ini juga ada di perusahaan lain, jadi hanya dukungan sprint2go yang dapat mengatur ulang masuk dua langkahnya. Minta mereka menghubungi dukungan.",
   "{n} notetakers are already in meetings for this company. Send this one when one of them has finished.": "{n} pencatat sudah ada di rapat untuk perusahaan ini. Kirim yang ini setelah salah satunya selesai.",
   "Your password is wrong.": "Kata sandi Anda salah.",
+  "Too many codes for this email. Try again in an hour.": "Terlalu banyak kode untuk email ini. Coba lagi dalam satu jam.",
+  "That code has expired.": "Kode itu sudah kedaluwarsa.",
 };
 
 export default id;

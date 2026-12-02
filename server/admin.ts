@@ -586,12 +586,12 @@ export async function handleAdmin(p: string, ctx: AdminCtx): Promise<boolean> {
           signups: may('impersonate')
             ? Array.from(ctx.signups.entries())
                 .filter(([, s]) => s.until > t)
-                .map(([e, s]) => ({ email: e, name: s.name, code: s.code, until: new Date(s.until).toISOString(), disposable: platform.isDisposable(e) }))
+                .map(([e, s]) => ({ email: e, name: s.name, until: new Date(s.until).toISOString(), disposable: platform.isDisposable(e) }))
             : [],
           codes: may('impersonate')
             ? Array.from(ctx.codes.entries())
                 .filter(([, c]) => c.until > t)
-                .map(([key, c]) => ({ key, code: c.code, until: new Date(c.until).toISOString() }))
+                .map(([key, c]) => ({ key, until: new Date(c.until).toISOString() }))
             : [],
           deletions: requests.map((r) => ({ ...r, company: name(r.workspaceId) })),
           flagged: flagged.map((u) => ({ id: u.id, name: u.name, email: u.email })),
@@ -600,6 +600,16 @@ export async function handleAdmin(p: string, ctx: AdminCtx): Promise<boolean> {
       }),
       true
     );
+  }
+
+  // One code, shown only when an operator asks for it, and written in the audit log: a code opens someone's account.
+  if (sub === 'today/code' && POST) {
+    if (deny('impersonate')) return true;
+    const { kind, key } = await body(req);
+    const hit = kind === 'signup' ? ctx.signups.get(String(key ?? '')) : kind === 'reset' ? ctx.codes.get(String(key ?? '')) : undefined;
+    if (!hit || hit.until < Date.now()) return (json(res, 404, { error: mark('That code has expired.') }), true);
+    log(kind === 'signup' ? 'code.signup.shown' : 'code.reset.shown', String(key));
+    return (json(res, 200, { code: hit.code }), true);
   }
 
   /* ----- search everything (⌘K) ----- */

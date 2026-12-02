@@ -2,10 +2,11 @@ import { useState, type ReactNode } from 'react';
 import { AlertTriangle, CalendarClock, Sprout, Clock, CreditCard, KeyRound, LifeBuoy, ShieldAlert, Trash2, TrendingDown, UserPlus } from 'lucide-react';
 
 import { rel, dateTime, day, duration, post, rp, rpShort, type CompanyRow } from '../api';
-import { Confirm, CopyBtn, deltaOf, Empty, Failed, Loading, Page, Stat, Stats, useAct, useAdmin, useApi } from '../ui';
+import { Confirm, deltaOf, Empty, Failed, Loading, Page, Stat, Stats, useAct, useAdmin, useApi } from '../ui';
 import { t, tn, tx } from '../../i18n';
 import { adminV2 } from '../../surface';
 import { GRACE_DAYS, isNewCompany } from '../kit/rules';
+import { RevealCode } from '../RevealCode';
 
 interface TodayData {
   kpis: { mrr: number; mrrLastMonth: number | null; companies: number; unlimited?: number; newThisMonth: number; active7: number; activePrev7: number; people: number; openTickets: number; medianFirstReplyMin: number | null; satisfaction: number | null };
@@ -16,8 +17,8 @@ interface TodayData {
     overdue: { id: string; number: string; workspaceId: string; company: string | null; total: number; dueAt: string }[];
     trialsEnding: { id: string; name: string; trialEnds: string; after: number }[];
     atRisk: { id: string; name: string; score: number; mrr: number; lastActive: string | null }[];
-    signups: { email: string; name: string; code: string; until: string; disposable: boolean }[];
-    codes: { key: string; code: string; until: string }[];
+    signups: { email: string; name: string; until: string; disposable: boolean }[];
+    codes: { key: string; until: string }[];
     deletions: { id: string; workspaceId: string; company: string | null; runAt: string; requestedBy: string }[];
     flagged: { id: string; name: string; email: string }[];
     warnings: { kind: string; text: string; level: 'high' | 'normal'; to?: string }[];
@@ -170,16 +171,14 @@ export function Today() {
         <Group title={t('Waiting for their sign-up code')} n={q.signups.length}>
           {q.signups.map((s) => (
             <Row key={s.email} icon={<UserPlus size={15} />} tone={s.disposable ? 'warn' : undefined} title={`${s.name} · ${s.email}`} sub={s.disposable ? t('Throwaway address · code valid until {time}', { time: dateTime(s.until) }) : t('code valid until {time}', { time: dateTime(s.until) })}>
-              <code className="adm-code">{s.code}</code>
-              <CopyBtn text={s.code} iconOnly label={t('Copy code')} />
+              <RevealCode kind="signup" id={s.email} />
             </Row>
           ))}
         </Group>
         <Group title={t('Password reset codes')} n={q.codes.length}>
           {q.codes.map((c) => (
             <Row key={c.key} icon={<KeyRound size={15} />} title={c.key.replace(/^reset:/, '')} sub={t('valid until {time}', { time: dateTime(c.until) })}>
-              <code className="adm-code">{c.code}</code>
-              <CopyBtn text={c.code} iconOnly label={t('Copy code')} />
+              <RevealCode kind="reset" id={c.key} />
             </Row>
           ))}
         </Group>

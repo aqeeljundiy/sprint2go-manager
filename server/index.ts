@@ -694,6 +694,12 @@ function countOf(key: string, windowMs: number) {
   const now = Date.now();
   return (attempts.get(key) ?? []).filter((t) => now - t < windowMs).length;
 }
+const noteFail = (key: string) => void attempts.set(key, [...(attempts.get(key) ?? []), Date.now()]);
+// Keys nobody has used for a day go (the longest window is a day), so the map doesn't grow forever.
+setInterval(() => {
+  const old = Date.now() - 86_400_000;
+  for (const [k, list] of attempts) if (!list.length || list[list.length - 1]! < old) attempts.delete(k);
+}, 60 * 60_000).unref();
 function tooMany(key: string, max: number, windowMs: number) {
   const now = Date.now();
   const list = (attempts.get(key) ?? []).filter((t) => now - t < windowMs);
@@ -1072,7 +1078,7 @@ function siteRedirect(req: IncomingMessage, res: ServerResponse, p: string) {
 }
 const BOT_LIVE = new Set(['queued', 'joining', 'waiting_room', 'recording', 'stopping', 'processing']);
 /** What only the bot writes while it's in a meeting; the app's own saves can't overwrite these. */
-const BOT_FIELDS = ['status', 'error', 'log', 'transcript', 'recording', 'minutes', 'at'];
+const BOT_FIELDS = ['status', 'error', 'log', 'transcript', 'recording', 'minutes', 'at', 'sentAt', 'startedReported'];
 /** Meeting bots one company can have in meetings at once (the recorder has MAX_BOTS for everyone). */
 const BOTS_PER_COMPANY = Math.max(1, Number(process.env.BOTS_PER_COMPANY ?? 2) || 2);
 const STT = ['elevenlabs', 'groq', 'deepgram', 'sumopod', 'openai'];
@@ -1121,6 +1127,7 @@ const meetLine = (message: string) => ({ message, at: new Date().toISOString() }
  * Null when it's on its way; otherwise why not (the meeting is then marked failed).
  */
 async function dispatchBot(ws: any, doc: any): Promise<string | null> {
+  doc = { ...doc, sentAt: new Date().toISOString() }; // when the bot left: reports can't claim more time than this
   saveMeeting(doc);
   const names = ws.members.map((x: any) => (db.getDoc('users', x.userId) as any)?.name).filter(Boolean);
   // The plan's meeting-bot hours this month: the bot leaves when they run out.
@@ -2040,10 +2047,16 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
     if (p === '/api/login' && req.method === 'POST') {
       const { email, password } = await body(req);
       const mail = String(email ?? '').trim().toLowerCase();
-      if (tooMany(`login:${ipOf(req)}`, 30, 15 * 60_000) || tooMany(`login:${mail}`, 10, 15 * 60_000)) return json(res, 429, { error: mark('Too many attempts. Wait a few minutes and try again.') });
+      // Only wrong passwords count against an account, and mostly per address they come from: someone else's guesses
+      // lock out their own address, not the owner's. Across every address an account takes 100 wrong ones an hour.
+      const ip = ipOf(req);
+      if (tooMany(`login:${ip}`, 30, 15 * 60_000) || countOf(`login-fail:${mail}:${ip}`, 15 * 60_000) >= 10 || countOf(`login-fail:${mail}`, 60 * 60_000) >= 100) return json(res, 429, { error: mark('Too many attempts. Wait a few minutes and try again.') });
       const login = mail && db.findLogin(mail);
       const good = login && typeof password === 'string' ? await db.checkPassword(password, login.pw_hash) : (await db.burnPasswordTime(String(password ?? '')), false);
-      if (!good || !login) return json(res, 401, { error: mark('Wrong email or password.') });
+      if (!good || !login) {
+        if (mail) (noteFail(`login-fail:${mail}:${ip}`), noteFail(`login-fail:${mail}`));
+        return json(res, 401, { error: mark('Wrong email or password.') });
+      }
       if ((db.getDoc('users', login.user_id) as any)?.suspended) return json(res, 403, { error: mark('This account is suspended. Contact support.') });
       const t = db.newSession(login.user_id);
       setSession(res, t);
@@ -2072,6 +2085,8 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       if (typeof password !== 'string' || password.length < 8) return json(res, 400, { error: mark('Use at least 8 characters for the password.') });
       if (db.findLogin(mail)) return json(res, 409, { error: mark('There’s already an account with this email. Sign in instead.') });
       if (tooMany(`signup:${ipOf(req)}`, 10, 60 * 60_000)) return json(res, 429, { error: mark('Too many sign-ups from here. Try again later.') });
+      // Per address too: nobody fills someone's inbox with sign-up codes, or keeps asking for fresh codes to guess.
+      if (tooMany(`signup-to:${mail}`, 5, 60 * 60_000)) return json(res, 429, { error: mark('Too many codes for this email. Try again in an hour.') });
       const code = newCode();
       signups.set(mail, { name: String(name).trim().slice(0, 80), hash: await db.hashPassword(password), code, tries: 0, until: Date.now() + 15 * 60_000 });
       const sent = await sendCode(mail, 'signup', code, lang.requestLang(req));
@@ -2210,10 +2225,21 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       const b = await body(req);
       const m = db.getDoc('meetings', String(b.id ?? '')) as any;
       if (!m?.bot) return json(res, 404, {});
+      // Only a bot that's still out (or a transcription that was asked for) reports: a finished meeting's notes,
+      // transcript and minutes stay as they are, whatever arrives later.
+      if (!BOT_LIVE.has(m.status)) return json(res, 200, { ignored: true });
+      if (b.again && m.status !== 'processing') return json(res, 200, { ignored: true });
       const next = { ...m };
-      if (Array.isArray(b.log) && b.log.length) next.log = [...(m.log ?? []), ...b.log].slice(-300);
-      if (Array.isArray(b.utterances) && b.utterances.length) next.transcript = [...(m.transcript ?? []), ...b.utterances];
-      if (b.startedAt) next.at = b.startedAt;
+      if (Array.isArray(b.log) && b.log.length) next.log = [...(m.log ?? []), ...b.log.slice(-300)].slice(-300);
+      if (Array.isArray(b.utterances) && b.utterances.length) next.transcript = [...(m.transcript ?? []), ...b.utterances.slice(0, 2000)].slice(-50_000);
+      // When it started: once, and not before the bot was sent or in the future.
+      if (b.startedAt && !m.startedReported) {
+        const t = Date.parse(String(b.startedAt));
+        const sent = Date.parse(String(m.sentAt ?? ''));
+        if (Number.isFinite(t) && t <= Date.now() + 60_000 && (!Number.isFinite(sent) || t >= sent - 60_000)) Object.assign(next, { at: new Date(t).toISOString(), startedReported: true });
+      }
+      // Minutes can't be more than the time since the bot was sent.
+      if (b.recording && Number.isFinite(Date.parse(String(m.sentAt ?? '')))) b.recording.seconds = Math.min(Number(b.recording.seconds) || 0, (Date.now() - Date.parse(String(m.sentAt))) / 1000 + 60);
       if (b.error) next.error = String(b.error).slice(0, 300);
       if (b.status === 'recorded') {
         if (Array.isArray(b.transcript)) next.transcript = b.transcript;

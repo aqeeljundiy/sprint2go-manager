@@ -20,7 +20,7 @@ import { FetchError, publicFetch } from './safeFetch.ts';
 import { loadTls, onCertChange, startCertKeeper } from './mailcert.ts';
 import { applyInbound, readInvite } from './invites.ts';
 import { maybeAnswer, type Away } from './away.ts';
-import { overRoom, overRoomWhy } from './billing.ts';
+import { overRoom, overRoomWhy, storageRoom } from './billing.ts';
 import * as whitelist from './whitelist.ts';
 import * as track from './readTracking.ts';
 import { crlf, keepRaw } from './mailRaw.ts';
@@ -403,6 +403,8 @@ export function startMailer(d: MailerDeps) {
       // A group or shared inbox that takes mail only from the company or its members refuses everyone else here.
       const hit = accountFor(address.address);
       if (hit && !groups.mayPostTo(hit.ws as any, address.address, session.envelope.mailFrom ? session.envelope.mailFrom.address : '', (id) => db.getDoc('users', id) as any)) return cb(Object.assign(new Error('You aren’t allowed to post to this group'), { responseCode: 550 }));
+      // A company whose storage is full takes no more mail until it makes room: 452 asks the sender to try again later.
+      if (hit && storageFull(hit.ws.id)) return cb(Object.assign(new Error('Mailbox full, try again later'), { responseCode: 452 }));
       if (hit || supportAddresses().includes(lower(address.address)) || probeHook?.accepts(lower(address.address))) return cb();
       cb(Object.assign(new Error('No such mailbox here'), { responseCode: 550 }));
     },
@@ -465,6 +467,21 @@ export function priorityOf(parsed: Pick<ParsedMail, 'headers'>): { priority?: 'h
 
 /** The headers that carry a priority: Importance (Outlook), X-Priority (most others) and Priority. */
 export const priorityHeaders = (p?: 'high' | 'low'): Record<string, string> => (p === 'high' ? { Importance: 'high', 'X-Priority': '1 (Highest)', Priority: 'urgent' } : p === 'low' ? { Importance: 'low', 'X-Priority': '5 (Lowest)', Priority: 'non-urgent' } : {});
+
+/** Whether a company has no storage left, worked out at most once a minute per company (it adds up every file). */
+const fullCache = new Map<string, { at: number; full: boolean }>();
+function storageFull(wsId: string) {
+  const c = fullCache.get(wsId);
+  if (c && Date.now() - c.at < 60_000) return c.full;
+  let full = false;
+  try {
+    full = storageRoom(wsId).left <= 0;
+  } catch {
+    /* can't tell: take the mail */
+  }
+  fullCache.set(wsId, { at: Date.now(), full });
+  return full;
+}
 
 async function receive(raw: Buffer, session: SMTPServerSession) {
   const parsed = await simpleParser(raw);
