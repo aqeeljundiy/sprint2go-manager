@@ -7,6 +7,7 @@ import { once } from 'node:events';
 import { extname, join, normalize } from 'node:path';
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import * as db from './db.ts';
 import * as ai from './ai.ts';
 import { AIError, isModelGone, keyHint, testKey, type AIConfig } from './llm.ts';
@@ -1086,7 +1087,7 @@ const BOTS_PER_COMPANY = Math.max(1, Number(process.env.BOTS_PER_COMPANY ?? 2) |
 const STT = ['elevenlabs', 'groq', 'deepgram', 'sumopod', 'openai'];
 
 const recorder = (path: string, init: RequestInit = {}) =>
-  fetch(`${RECORDER_URL}${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), authorization: `Bearer ${RECORDER_SECRET}` }, signal: AbortSignal.timeout(15_000) });
+  fetch(`${RECORDER_URL}${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), authorization: `Bearer ${RECORDER_SECRET}` }, signal: init.signal ?? AbortSignal.timeout(15_000) });
 
 /** The recorder answers and takes our secret (an older recorder that doesn't say counts as yes). */
 const recorderHealthy = (r: Response) => (r.ok ? r.json().then((j: any) => j?.authed !== false, () => true) : false);
@@ -3516,7 +3517,13 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
         const watch = m.access?.watch ?? 'everyone';
         const me2 = (db.getDoc('users', me) as any)?.name;
         if (staff && ((watch === 'admins' && !isAdminOf(me, m.workspaceId)) || (watch === 'attendees' && !isAdminOf(me, m.workspaceId) && m.createdBy !== me && !(m.attendees ?? []).includes(me2)))) return json(res, 403, { error: mark('You can’t play this recording.') });
-        const r = await recorder(`/recordings/${m.id}${meetId[1] === 'video' ? '/video' : ''}`, { headers: req.headers.range ? { range: String(req.headers.range) } : {} }).catch(() => null);
+        // 15 seconds to start answering, then no limit: a long recording takes longer than that to send. The listener
+        // leaving stops it.
+        const ctrl = new AbortController();
+        const wait = setTimeout(() => ctrl.abort(), 15_000);
+        res.on('close', () => ctrl.abort());
+        const r = await recorder(`/recordings/${m.id}${meetId[1] === 'video' ? '/video' : ''}`, { headers: req.headers.range ? { range: String(req.headers.range) } : {}, signal: ctrl.signal }).catch(() => null);
+        clearTimeout(wait);
         if (!r?.ok || !r.body) return json(res, r?.status === 404 ? 404 : 502, { error: mark('Recording not available.') });
         const h: Record<string, string> = { 'cache-control': 'private, max-age=3600' };
         for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
@@ -3524,7 +3531,8 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
           if (v) h[k] = v;
         }
         res.writeHead(r.status, h);
-        return Readable.fromWeb(r.body as any).pipe(res);
+        // A broken or cut-off stream ends this answer only; unhandled, its error stopped the whole server.
+        return void pipeline(Readable.fromWeb(r.body as any), res).catch(() => res.destroy());
       }
     }
 
