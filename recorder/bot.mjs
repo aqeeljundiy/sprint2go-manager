@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { platforms } from './bot/platforms.mjs';
 import { stopRecorder, startCompositeRecorder, startTrackRecorders, stopTrackRecorders, grabTabAudio, audioLevel, hookAudioTracks, captionSnapshot, CaptionAssembler } from './bot/page.mjs';
-import { fixRecording, durationSec, mixTracks, peakDb, swapVideoAudio, transcribeRecording, LANGUAGES, TRANSCRIBERS } from './transcribe.mjs';
+import { fixRecording, durationSec, mixTracks, peakDb, cutsPerMinute, swapVideoAudio, transcribeRecording, FFMPEG_BIN, LANGUAGES, TRANSCRIBERS } from './transcribe.mjs';
 
 const jobFile = process.argv[2];
 const job = JSON.parse(readFileSync(jobFile, 'utf8'));
@@ -67,6 +67,47 @@ const setStatus = (status, error) => {
 
 let stopAsked = false;
 process.on('message', (m) => { if (m?.stop) stopAsked = true; });
+
+/* ---------- the sound system: one output per bot ---------- */
+// Chrome plays the meeting into this bot's own PulseAudio sink (PULSE_SINK), and ffmpeg records that sink next
+// to the recordings made inside the page. It runs outside the page with its own buffer, so when the page is busy
+// (video, a loaded server) this copy keeps sound the in-page ones cut. Afterwards the copy that cuts least is kept.
+const SINK = `s2g_${String(id).replace(/\W/g, '').slice(-16)}`;
+const pulseFile = join(recDir, `${id}.pulse.webm`);
+let sinkModule = null;
+let pulseRec = null;
+const pactl = (args) => new Promise((resolve) => {
+  const p = spawn('pactl', args, { stdio: ['ignore', 'pipe', 'ignore'] });
+  let out = '';
+  p.stdout.on('data', (d) => (out += d));
+  p.on('error', () => resolve(null));
+  p.on('close', (code) => resolve(code === 0 ? out.trim() : null));
+});
+async function makeSink() {
+  if (process.platform !== 'linux' || sinkModule) return;
+  sinkModule = await pactl(['load-module', 'module-null-sink', `sink_name=${SINK}`, 'rate=48000', 'channels=2', `sink_properties=device.description=${SINK}`]);
+}
+async function dropSink() {
+  if (sinkModule) await pactl(['unload-module', sinkModule]);
+  sinkModule = null;
+}
+function startPulseRecording() {
+  if (!sinkModule) return;
+  pulseRec = spawn(FFMPEG_BIN, ['-hide_banner', '-v', 'error', '-y', '-thread_queue_size', '4096', '-f', 'pulse', '-i', `${SINK}.monitor`,
+    '-ac', '1', '-c:a', 'libopus', '-b:a', '64k', pulseFile], { stdio: ['pipe', 'ignore', 'ignore'] });
+  pulseRec.on('error', () => { pulseRec = null; });
+}
+async function stopPulseRecording() {
+  const p = pulseRec;
+  pulseRec = null;
+  if (!p) return;
+  await new Promise((resolve) => {
+    p.on('close', resolve);
+    try { p.stdin.write('q'); p.stdin.end(); } catch {}
+    setTimeout(() => p.kill('SIGINT'), 4000);
+    setTimeout(resolve, 10000);
+  });
+}
 
 /* ---------- the browser ---------- */
 
@@ -144,7 +185,7 @@ async function launchBrowser({ viaProxy = false } = {}) {
   // looks wrong in two ways a real laptop doesn't: no camera at all, and a clock in UTC. Tested on the
   // live server against an ask-to-join meeting: refused every time without these, in the waiting room
   // every time with them. The fake camera stays off and the fake microphone plays silence.
-  const chromeEnv = { ...process.env, LANG: 'en_US.UTF-8', LANGUAGE: 'en_US:en' };
+  const chromeEnv = { ...process.env, LANG: 'en_US.UTF-8', LANGUAGE: 'en_US:en', ...(sinkModule ? { PULSE_SINK: SINK } : {}) };
   if (process.platform === 'linux') {
     const silence = join(profileDir, 'silence.wav');
     const wav = Buffer.alloc(44 + 48000 * 2);   // 1 s of 48 kHz mono 16-bit silence, looped by Chrome
@@ -226,6 +267,7 @@ const captions = [];
 
 async function main() {
   await setStatus('joining');
+  await makeSink();
 
   // With video, the page's main recorder writes the video and a second, cheap one writes the audio,
   // so the sound survives even if the video stutters. Audio only: the main recorder is the audio.
@@ -324,6 +366,7 @@ async function main() {
     const lvl = await audioLevel(page, 8000).catch(() => null);
     if (lvl != null) log(lvl > 0.002 ? 'Sound is coming through' : 'Silent so far (nobody talking yet, or no sound reaching the bot)');
   }, 20000);
+  startPulseRecording();
   recStart = Date.now();
   await setStatus('recording');
   await post({ startedAt: new Date(recStart).toISOString() });
@@ -369,6 +412,7 @@ async function finish(page, finalStatus) {
     await Promise.race([Promise.all([recDone, videoDone]), sleep(15000)]);
     await Promise.all([...trackParts.values()].map((p) => new Promise((done) => p.out.end(done))));
   }
+  await stopPulseRecording();
   await platform.leave(page).catch(() => {});
   log('Left the meeting');
   await browser.close().catch(() => {});
@@ -394,6 +438,24 @@ async function finish(page, finalStatus) {
   }
   rmSync(streamsFile, { force: true });
   for (const p of trackParts.values()) rmSync(p.file, { force: true });
+
+  // The copy recorded from the sound system: kept when it has sound and cuts out clearly less.
+  try {
+    if (existsSync(pulseFile) && statSync(pulseFile).size > 1000) {
+      const [pulsePeak, pulseCuts, recCuts] = await Promise.all([peakDb(pulseFile), cutsPerMinute(pulseFile), cutsPerMinute(recFile)]);
+      const n = (v) => (v == null ? 'unknown' : String(v));
+      log(`Sound cuts per minute of speech: sound system ${n(pulseCuts)}, page recording ${n(recCuts)}`);
+      if (pulsePeak != null && pulsePeak > -50 && pulseCuts != null && (recCuts == null || pulseCuts < recCuts * 0.5)) {
+        renameSync(pulseFile, recFile);
+        log('Kept the sound recorded from the sound system');
+        if (wantVideo) await swapVideoAudio(videoFile, recFile).catch((e) => log(`The video kept its live sound: ${e.message.slice(0, 120)}`));
+      }
+    } else if (recStart && sinkModule) log('The sound system recorded nothing; kept the page recording');
+  } catch (e) {
+    log(`Could not compare the sound system's copy (${e.message.slice(0, 120)})`);
+  }
+  rmSync(pulseFile, { force: true });
+  await dropSink();
 
   // Seekable files with the right length (remux audio and video in parallel so processing finishes faster).
   // Without ffmpeg (a dev machine) the file is still fine to play; the meeting's own length stands in.
@@ -445,5 +507,8 @@ main()
     await sending;
     chromeProc?.kill();
     try { if (profileDir) rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {}
+    pulseRec?.kill('SIGKILL');
+    rmSync(pulseFile, { force: true });
+    await dropSink();
     process.exit(0);
   });

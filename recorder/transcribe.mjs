@@ -141,6 +141,53 @@ export async function mixTracks(parts, out) {
   }
 }
 
+export const FFMPEG_BIN = FFMPEG;
+
+// How often the sound cuts out: stretches of exact digital silence (3 to 200 ms) with speech on both sides, which
+// normal pauses never are. Per minute of speech, over the first 10 minutes. null when it can't tell (no ffmpeg, no
+// speech). Used to keep whichever recording of a meeting cuts out least.
+export function cutsPerMinute(file) {
+  return new Promise((resolve) => {
+    const p = spawn(FFMPEG, ['-v', 'error', '-t', '600', '-i', file, '-vn', '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    const W = 320; // 20 ms
+    let carry = Buffer.alloc(0);
+    let frameSum = 0, frameN = 0, frames = 0, loudFrames = 0;
+    const loud = []; // per 20 ms frame: loud or not
+    let run = 0, runStartFrame = -1, cuts = 0;
+    const pending = []; // cuts waiting to see the frame after them: [frameBefore, frameAfter]
+    p.stdout.on('data', (chunk) => {
+      const buf = carry.length ? Buffer.concat([carry, chunk]) : chunk;
+      const n = Math.floor(buf.length / 2);
+      for (let i = 0; i < n; i++) {
+        const v = buf.readInt16LE(i * 2);
+        frameSum += v * v;
+        if (++frameN === W) {
+          const isLoud = Math.sqrt(frameSum / W) > 600;
+          loud.push(isLoud);
+          if (isLoud) loudFrames++;
+          frames++;
+          frameSum = 0;
+          frameN = 0;
+        }
+        if (v === 0) {
+          if (run === 0) runStartFrame = frames;
+          run++;
+        } else {
+          if (run >= 48 && run <= 3200) pending.push([runStartFrame - 1, frames + 1]);
+          run = 0;
+        }
+      }
+      carry = buf.subarray(n * 2);
+    });
+    p.on('error', () => resolve(null));
+    p.on('close', () => {
+      for (const [b, e] of pending) if (b >= 0 && e < loud.length && loud[b] && loud[e]) cuts++;
+      const speechMin = (loudFrames * 0.02) / 60;
+      resolve(speechMin > 0.25 ? Math.round((cuts / speechMin) * 10) / 10 : null);
+    });
+  });
+}
+
 // Loudest moment of a recording in dB (0 = full scale, -91 or lower = digital silence). null if unknown.
 export function peakDb(file) {
   return new Promise((resolve) => {
