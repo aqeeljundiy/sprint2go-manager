@@ -20,7 +20,7 @@ export function Home() {
   const changes = todos.filter((tk) => tk.workspaceId === ws.id && tk.approval?.status === 'changes' && !tk.done && (isMine(me)(tk) || tk.createdBy === me.id));
   const unread = threads.filter((th) => myAccounts.has(th.accountId) && th.location === 'inbox' && th.unread && !th.snoozedUntil);
   const day = events.filter(inWs(ws)).filter((e) => (!e.userId || e.userId === me.id) && e.start.slice(0, 10) === today).sort((a, b) => a.start.localeCompare(b.start));
-  const calls = meetings.filter((m) => m.workspaceId === ws.id && m.at.slice(0, 10) === today);
+  const calls = meetings.filter((m) => (m.workspaceId === ws.id || m.personal) && m.at.slice(0, 10) === today);
   const first = me.name.split(' ')[0];
   const hour = new Date().getHours();
   const greet = hour < 11 ? t('Good morning, {name}.', { name: first }) : hour < 15 ? t('Good afternoon, {name}.', { name: first }) : t('Good evening, {name}.', { name: first });

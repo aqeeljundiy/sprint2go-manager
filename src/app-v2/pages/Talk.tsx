@@ -158,7 +158,7 @@ export function Meetings() {
   const [meetings] = useStored('meetings');
   const [clients] = useStored('clients');
   const [open, setOpen] = useState<string | null>(null);
-  const rows = useMemo(() => meetings.filter((m) => m.workspaceId === ws.id), [meetings, ws.id]);
+  const rows = useMemo(() => meetings.filter((m) => m.workspaceId === ws.id || m.personal), [meetings, ws.id]);
   const project = (m: Meeting) => clients.find((c) => c.id === m.clientId)?.name ?? '';
   const now = new Date().toISOString();
   const { el } = useKitList<Meeting>(

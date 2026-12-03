@@ -425,6 +425,8 @@ function teamLens(userId: string): (coll: string, d: any) => any | null {
         return mine.has(wsId) && (d.ownerId === userId || d.uploadedBy === userId || inProject(driveProject(d)) || (!!d.channelId && isMember(channels.get(String(d.channelId)) ?? {})));
       }
       case 'meetings':
+        // From a calendar someone linked for themselves: theirs alone.
+        if (d.personal) return d.createdBy === userId;
         return mine.has(d.workspaceId) && (d.createdBy === userId || inProject(d.clientId) || (!!me?.name && (d.attendees ?? []).includes(me.name)));
       case 'quotes':
         return mine.has(d.workspaceId) && (d.createdBy === userId || inProject(d.clientId));
@@ -1078,7 +1080,7 @@ function siteRedirect(req: IncomingMessage, res: ServerResponse, p: string) {
 }
 const BOT_LIVE = new Set(['queued', 'joining', 'waiting_room', 'recording', 'stopping', 'processing']);
 /** What only the bot writes while it's in a meeting; the app's own saves can't overwrite these. */
-const BOT_FIELDS = ['status', 'error', 'log', 'transcript', 'recording', 'minutes', 'at', 'sentAt', 'startedReported'];
+const BOT_FIELDS = ['status', 'error', 'log', 'transcript', 'recording', 'minutes', 'at', 'sentAt', 'startedReported', 'personal'];
 /** Meeting bots one company can have in meetings at once (the recorder has MAX_BOTS for everyone). */
 const BOTS_PER_COMPANY = Math.max(1, Number(process.env.BOTS_PER_COMPANY ?? 2) || 2);
 const STT = ['elevenlabs', 'groq', 'deepgram', 'sumopod', 'openai'];
@@ -1205,7 +1207,8 @@ async function writeMeetingNotes(id: string, again = false) {
     aiAlerts(ws.id);
     const cur = db.getDoc('meetings', id) as any;
     // Transcribing again keeps the filing and the recording as they are.
-    const filed = again || cur.filedBy === 'user' ? { clientId: cur.clientId, filedBy: cur.filedBy, by: '' } : fileMeeting(ws, { ...cur, summary: notes.summary }, notes.folder, clients);
+    // A personal meeting stays out of the company's projects (and so away from their guests) unless its owner files it.
+    const filed = again || cur.filedBy === 'user' || cur.personal ? { clientId: cur.clientId, filedBy: cur.filedBy, by: '' } : fileMeeting(ws, { ...cur, summary: notes.summary }, notes.folder, clients);
     const kept = again ? { recording: cur.recording, line: [] as string[] } : await trimRecording(cur, ws, filed.clientId, true);
     const name = clients.find((c) => c.id === filed.clientId)?.name;
     finish(

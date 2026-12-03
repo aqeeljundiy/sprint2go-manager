@@ -1861,7 +1861,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   const myPortals = useMemo(() => portalsFor(user.email, workspaces.map((w) => w.id), allWorkspaces, clients, channels), [user.email, workspaces, allWorkspaces, clients, channels]);
   const portalItems = myPortals.map((pt) => ({ key: pt.key, ws: pt.ws, client: pt.client, unread: notices.filter((n) => !n.read && n.workspaceId === pt.ws.id && (n.userId === user.id || n.userId === clientInbox(user.email))).length }));
   const myNotices = useMemo(() => notices.filter((n) => n.userId === user.id && n.workspaceId === ws.id), [notices, user.id, ws.id]);
-  const wsMeetings = useMemo(() => meetings.filter((m) => m.workspaceId === ws.id), [meetings, ws.id]);
+  const wsMeetings = useMemo(() => meetings.filter((m) => m.workspaceId === ws.id || m.personal), [meetings, ws.id]);
   const firstOf = (id?: string) => (allUsers.find((u) => u.id === id)?.name ?? 'Someone').split(' ')[0];
   const myFirst = (settings.name || user.name).split(' ')[0];
   const nowIso = () => new Date().toISOString();

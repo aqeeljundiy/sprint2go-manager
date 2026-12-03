@@ -123,6 +123,8 @@ export async function runAutoJoin(deps: AutoJoinDeps, now = Date.now()): Promise
         eventId: e.id,
         scheduledFor: new Date(start).toISOString(),
         auto: true,
+        // A calendar the person linked for themselves (not a company's): the meeting is theirs alone.
+        ...(!e.workspaceId && !cal?.workspaceId ? { personal: true } : {}),
       };
       const error = await deps.send(ws, meeting).catch((err) => (err instanceof Error ? err.message : 'The recorder didn’t answer'));
       if (error) {

@@ -874,6 +874,8 @@ export type MeetingType = 'sales' | 'client' | 'internal' | 'hiring' | 'partner'
 export interface Meeting {
   id: string;
   workspaceId: string;
+  /** Recorded from a calendar the person linked for themselves: only they see it, in every company they’re in. */
+  personal?: boolean;
   title: string;
   at: string;
   minutes: number;
