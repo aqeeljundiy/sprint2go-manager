@@ -71,8 +71,10 @@ export async function runAutoJoin(deps: AutoJoinDeps, now = Date.now()): Promise
       if (!(start > now - BEHIND && start <= now + AHEAD)) continue;
       const link = meetingLinkOf(e);
       if (!link || !notetakerJoins(link.kind)) continue;
-      // The event's company (or its calendar's company), else the owner's first active company.
-      const calWsId = e.workspaceId ?? cals.get(e.calendarId)?.workspaceId;
+      // The event's company (or its calendar's company, or the company a personal calendar was linked from), else the
+      // owner's first active company.
+      const cal = cals.get(e.calendarId);
+      const calWsId = e.workspaceId ?? cal?.workspaceId ?? cal?.meetingsIn;
       const activeMember = (w: any) => (w.members ?? []).some((m: any) => m.userId === e.userId && !m.suspended);
       const ws = wss.find((w) => w.id === calWsId && activeMember(w)) ?? wss.find((w) => activeMember(w));
       if (!ws || ws.suspended || readOnlyWhy(ws)) continue; // a paused company records nothing

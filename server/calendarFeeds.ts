@@ -161,7 +161,10 @@ function tellOwner(cal: any, text: string) {
 }
 
 /** Adds a calendar link for this person, after reading it once (so a wrong link is said straight away). */
-export async function addLink(me: string, b: { url?: unknown; name?: unknown; color?: unknown; share?: unknown }) {
+/** A company this person is an active member of (where a personal calendar's meetings are filed), or undefined. */
+const ownCompany = (me: string, wsId: unknown) => (typeof wsId === 'string' && (db.allDocs('workspaces') as any[]).some((w) => w.id === wsId && (w.members ?? []).some((m: any) => m.userId === me && !m.suspended)) ? wsId : undefined);
+
+export async function addLink(me: string, b: { url?: unknown; name?: unknown; color?: unknown; share?: unknown; meetingsIn?: unknown }) {
   const url = normalizeUrl(String(b.url ?? ''));
   const mine = (db.allDocs('calendars') as any[]).filter((c) => c.ownerId === me && c.source === 'ics');
   if (mine.length >= MAX_LINKS) throw new FetchError(`You have ${MAX_LINKS} calendar links, the most there can be. Remove one first.`);
@@ -180,6 +183,8 @@ export async function addLink(me: string, b: { url?: unknown; name?: unknown; co
     readOnly: true,
     url,
     share: SHARES.includes(b.share as string) ? b.share : 'busy',
+    // The company the notetaker files this calendar's meetings in (the one they linked it from).
+    ...(ownCompany(me, b.meetingsIn) ? { meetingsIn: b.meetingsIn } : {}),
     syncedAt: at,
     checkedAt: at,
   };
@@ -354,7 +359,7 @@ export function checkWrite(coll: string, d: any, me: string, demo: boolean): Doc
     const share = SHARES.includes(d.share) ? d.share : before.share;
     if (share !== before.share) shareChanged.add(before.id);
     // Links: name, colour and sharing are theirs; the address and sync state are the server's.
-    if (before.source === 'ics') return { ...before, name: str(d.name, 80) || before.name, color: isColor(d.color) ? d.color : before.color, share };
+    if (before.source === 'ics') return { ...before, name: str(d.name, 80) || before.name, color: isColor(d.color) ? d.color : before.color, share, meetingsIn: ownCompany(me, d.meetingsIn) ?? before.meetingsIn };
     return { ...d, ownerId: before.ownerId ?? me, share };
   }
   if (d.source === 'holidays') return null; // a company's holidays come from its setting
@@ -366,7 +371,7 @@ export function checkWrite(coll: string, d: any, me: string, demo: boolean): Doc
     } catch {
       return null;
     }
-    return { id: d.id, name: str(d.name, 80) || 'Calendar', color: isColor(d.color) ? d.color : COLORS[0], source: 'ics', ownerId: me, readOnly: true, url, share: SHARES.includes(d.share) ? d.share : 'busy' };
+    return { id: d.id, name: str(d.name, 80) || 'Calendar', color: isColor(d.color) ? d.color : COLORS[0], source: 'ics', ownerId: me, readOnly: true, url, share: SHARES.includes(d.share) ? d.share : 'busy', ...(ownCompany(me, d.meetingsIn) ? { meetingsIn: d.meetingsIn } : {}) };
   }
   // Google, Outlook and iCloud connections aren't real yet: only the demo may pretend.
   if ((d.source === 'google' || d.source === 'microsoft' || d.source === 'icloud') && !demo) return null;

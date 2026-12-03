@@ -149,7 +149,8 @@ export function ConnectCalendar({ me, existing, workspace: ws, isAdmin, live, de
       const r = await fetch('/api/calendars/link', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ url: url.trim(), name: name.trim(), share, color: COLORS[existing.length % COLORS.length] }),
+        // The company you're in when you link it: the notetaker files this calendar's meetings there.
+        body: JSON.stringify({ url: url.trim(), name: name.trim(), share, color: COLORS[existing.length % COLORS.length], meetingsIn: ws.id }),
       }).catch(() => null);
       const d = (await r?.json().catch(() => null)) as { calendar?: CalendarDef; upcoming?: number; error?: string } | null;
       if (r?.ok && d?.calendar) return onLinked(d.calendar, d.upcoming ?? 0);
