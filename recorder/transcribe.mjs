@@ -188,6 +188,22 @@ export function cutsPerMinute(file) {
   });
 }
 
+// How smooth a video is: frames a second, and how often (and how long) the picture froze for over half
+// a second because frames were missing. null if it can't be read.
+export async function videoSmoothness(file) {
+  const out = await run(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', file]).catch(() => '');
+  const ts = String(out).split('\n').map((l) => parseFloat(l)).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+  if (ts.length < 10) return null;
+  const span = ts[ts.length - 1] - ts[0];
+  let freezes = 0, longest = 0;
+  for (let i = 1; i < ts.length; i++) {
+    const gap = ts[i] - ts[i - 1];
+    if (gap > 0.5) freezes++;
+    longest = Math.max(longest, gap);
+  }
+  return { fps: Math.round((ts.length / span) * 10) / 10, freezes, longest: Math.round(longest * 10) / 10 };
+}
+
 // Loudest moment of a recording in dB (0 = full scale, -91 or lower = digital silence). null if unknown.
 export function peakDb(file) {
   return new Promise((resolve) => {
@@ -200,11 +216,13 @@ export function peakDb(file) {
 }
 
 // Give a video recording the clean mixed audio in place of the sound it was recorded with.
-export async function swapVideoAudio(video, audio) {
+// audioDelaySec: how much later the audio started recording than the video (negative: earlier).
+export async function swapVideoAudio(video, audio, audioDelaySec = 0) {
   if (!(await stat(video).catch(() => null))?.size || !(await stat(audio).catch(() => null))?.size) return;
   const tmp = `${video}.swapping.webm`;
+  const delay = Number.isFinite(audioDelaySec) && Math.abs(audioDelaySec) >= 0.05 && Math.abs(audioDelaySec) < 30 ? ['-itsoffset', audioDelaySec.toFixed(3)] : [];
   try {
-    await run(FFMPEG, ['-hide_banner', '-v', 'error', '-y', '-fflags', '+genpts', '-i', video, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', tmp]);
+    await run(FFMPEG, ['-hide_banner', '-v', 'error', '-y', '-fflags', '+genpts', '-i', video, ...delay, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', tmp]);
     if (!(await stat(tmp).catch(() => null))?.size) throw new Error('empty file');
     await rename(tmp, video);
   } finally {
