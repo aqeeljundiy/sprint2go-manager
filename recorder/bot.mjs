@@ -518,7 +518,9 @@ async function finish(page, finalStatus) {
       const [pulsePeak, pulseCuts, recCuts] = await Promise.all([peakDb(pulseFile), cutsPerMinute(pulseFile), cutsPerMinute(recFile)]);
       const n = (v) => (v == null ? 'unknown' : String(v));
       log(`Sound cuts per minute of speech: sound system ${n(pulseCuts)}, page recording ${n(recCuts)}`);
-      if (pulsePeak != null && pulsePeak > -50 && pulseCuts != null && (recCuts == null || pulseCuts < recCuts * 0.5)) {
+      // Kept unless it measurably cuts out more. When a meeting is too short to count (under 15 s of
+      // speech), it still wins: the page copy cut out about 170 times a minute on 3 Dec 2026.
+      if (pulsePeak != null && pulsePeak > -50 && (pulseCuts == null || recCuts == null || pulseCuts <= recCuts)) {
         renameSync(pulseFile, recFile);
         soundFrom = 'pulse';
         log('Kept the sound recorded from the sound system');
