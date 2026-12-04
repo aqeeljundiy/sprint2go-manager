@@ -305,12 +305,16 @@ async function openaiCompatible(ai: AIConfig, prompt: string, opts: Opts, plainJ
   };
   // An address the company typed goes through publicFetch: checked on the address actually connected to (a name that
   // resolves to this server's network is refused) and no redirects (one could lead to Dokploy or the recorder).
-  const init = { method: 'POST', headers: { 'content-type': 'application/json', ...target.headers }, body: JSON.stringify(body) };
+  // 3 minutes, like the other providers: without it a provider that never answers held a job for Node's own
+  // 5-minute limit (meeting notes on 4 Dec) before the fallback could take over.
+  const init = { method: 'POST', headers: { 'content-type': 'application/json', ...target.headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(180_000) };
   const res = ai.baseUrl
     ? await publicFetch(target.url, init).catch((e) => {
         throw new AIError(e instanceof FetchError ? 'The provider address points inside a private network, so it can’t be used.' : 'Couldn’t reach the provider address.', 400);
       })
-    : await fetch(target.url, init);
+    : await fetch(target.url, init).catch(() => {
+        throw new AIError('AI is busy, try again shortly.', 503);
+      });
   if (ai.baseUrl && res.status >= 300 && res.status < 400) throw new AIError('The provider address redirects somewhere else. Use the address it redirects to.', 400);
   const data = (await res.json().catch(() => ({}))) as { error?: { message?: string }; choices?: { message?: { content?: string }; finish_reason?: string }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
   if (data.usage) ai.onUsage?.(data.usage.prompt_tokens ?? 0, data.usage.completion_tokens ?? 0);
