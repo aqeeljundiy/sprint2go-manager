@@ -709,6 +709,8 @@ const id: Record<string, string> = {
   'They cannot open this workspace. Reactivate to restore access.': 'Mereka tidak bisa membuka workspace ini. Aktifkan lagi untuk memulihkan akses.',
   'Workspace role': 'Peran di workspace',
   'e.g. Head of Design': 'mis. Kepala Desain',
+  'Your notetaker’s name': 'Nama notetaker Anda',
+  'The name people see when your notetaker joins. Everyone sets their own.': 'Nama yang dilihat orang saat notetaker Anda bergabung. Setiap orang mengatur namanya sendiri.',
 };
 
 export default id;

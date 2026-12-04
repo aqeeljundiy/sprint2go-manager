@@ -156,6 +156,7 @@ const id: Record<string, string> = {
   "{name} asked you to join as an owner.": "{name} mengajak Anda bergabung sebagai pemilik.",
   "{n} more requests after this one.": "{n} permintaan lagi setelah ini.",
   "Your password": "Kata sandi Anda",
+  '{name}’s Notetaker': 'Notetaker {name}',
 };
 
 export default id;

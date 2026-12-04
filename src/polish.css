@@ -4451,3 +4451,85 @@ a.help-file:hover {
 @media (prefers-reduced-motion: reduce) {
   .backup-email .set-row.sub { animation: none; }
 }
+
+/* A meeting with no name yet (sent by link): Meet's name or the notes' name replaces it. */
+.m-untitled {
+  color: var(--text-2);
+}
+
+/* The notetaker's steps while it works: done, now (a live dot and how long), still to come. Colour only, so
+   nothing shifts as it moves on. */
+.m-steps {
+  margin: 12px 0 4px;
+}
+.m-steps ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.m-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-3);
+  transition: color 0.2s ease;
+}
+.m-steps li.done {
+  color: var(--text-2);
+}
+.m-steps li.now {
+  color: var(--text);
+}
+.m-steps .dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.m-steps li.done .dot {
+  border-color: transparent;
+  background: var(--accent-fill, var(--accent));
+  color: var(--on-accent-fill, #fff);
+}
+.m-steps li.now .dot {
+  border-color: var(--accent);
+}
+.m-steps li.now .dot::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: m-step-live 1.4s ease-in-out infinite;
+}
+.m-step-time {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.m-step-hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+@keyframes m-step-live {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-steps li,
+  .m-steps .dot {
+    transition: none;
+  }
+  .m-steps li.now .dot::after {
+    animation: none;
+  }
+}

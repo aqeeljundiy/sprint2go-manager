@@ -115,7 +115,8 @@ export async function runAutoJoin(deps: AutoJoinDeps, now = Date.now()): Promise
         status: 'queued',
         platform: link.kind === 'zoom' ? 'zoom' : 'meet',
         url: link.url,
-        botName: String(ws.meetings?.botName || 'sprint2go Notetaker').slice(0, 80),
+        // Each person's own notetaker: their name for it, or "<first name>'s Notetaker".
+        botName: String(owner.notetakerName || `${String(owner.name ?? '').split(' ')[0] || 'sprint2go'}’s Notetaker`).slice(0, 80),
         bot: true,
         transcript: [],
         log: [{ message: `Joining by itself from ${String(owner.name ?? 'someone').split(' ')[0]}’s calendar`, at }],

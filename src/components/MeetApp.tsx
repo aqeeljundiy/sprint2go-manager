@@ -81,6 +81,57 @@ export const STATUS_LABEL: Record<NonNullable<Meeting['status']>, string> = {
   stopped: mark('Stopped'),
 };
 export const LIVE = new Set(['queued', 'joining', 'waiting_room', 'recording', 'stopping', 'processing']);
+
+/** A meeting's name. One sent by link starts without one: Meet's own name for it arrives once the bot is in, or the notes name it. */
+export const meetingTitle = (m: Pick<Meeting, 'title'>) => m.title?.trim() || t('New meeting');
+
+/** The notetaker's steps, from sending it to the notes, with the one it's on now. */
+const STEPS = [
+  { label: mark('Joining'), since: /Queued|Joining|Opening|Sent from|by itself/ },
+  { label: mark('Waiting to be let in'), since: /Asked to join|Waiting to be let in|Status: waiting_room/ },
+  { label: mark('Recording'), since: /Let in|Status: recording/ },
+  { label: mark('Transcribing'), since: /Status: processing|Transcrib/ },
+  { label: mark('Writing notes'), since: /Writing notes/ },
+];
+const stepOf = (m: Meeting) => {
+  const s = m.status ?? 'done';
+  if (s === 'queued' || s === 'joining') return 0;
+  if (s === 'waiting_room') return 1;
+  if (s === 'recording' || s === 'stopping') return 2;
+  return (m.log ?? []).some((l) => /Writing notes/.test(l.message)) ? 4 : 3;
+};
+function MeetSteps({ m }: { m: Meeting }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(id);
+  }, []);
+  const at = stepOf(m);
+  const began = [...(m.log ?? [])].reverse().find((l) => STEPS[at].since.test(l.message))?.at;
+  const mins = began ? Math.floor((now - Date.parse(began)) / 60_000) : 0;
+  const hint =
+    at === 1
+      ? t('Let the notetaker in from the meeting.')
+      : at === 4 && mins >= 3
+        ? t('Taking longer than usual: the AI service is slow right now. If it doesn’t answer, another one takes over.')
+        : at >= 3
+          ? t('The name, summary and tasks appear here when this is done.')
+          : '';
+  return (
+    <div className="m-steps" role="status">
+      <ol>
+        {STEPS.map((st, i) => (
+          <li key={st.label} className={i < at ? 'done' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
+            <span className="dot">{i < at && <Check size={10} strokeWidth={3} />}</span>
+            {t(st.label)}
+            {i === at && mins >= 1 && <span className="m-step-time">{tn(mins, '{n} min', '{n} min')}</span>}
+          </li>
+        ))}
+      </ol>
+      {hint && <p className="m-step-hint">{hint}</p>}
+    </div>
+  );
+}
 // Getters: the words come in the language on screen when they're read.
 export const TYPE_LABEL: Record<MeetingType, string> = {
   get sales() { return t('Sales'); },
@@ -359,7 +410,7 @@ function MeetingRows({ list, clients, tasks, onOpen, onFile, showStatusDone = fa
           <div key={m.id} className="m-row" role="button" tabIndex={0} onClick={(e) => !(e.target as HTMLElement).closest('.sel, .pop, .m-file') && onOpen(m.id)} onKeyDown={(e) => e.key === 'Enter' && onOpen(m.id)} {...menu.bind} onContextMenu={(e) => (setHit(m), menu.bind.onContextMenu(e))} onPointerDown={(e) => (setHit(m), menu.bind.onPointerDown?.(e))}>
             <CallMark kind={m.platform ?? 'meet'} size={28} />
             <span className="m-main">
-              <strong>{m.title}</strong>
+              <strong className={m.title?.trim() ? undefined : 'm-untitled'}>{meetingTitle(m)}</strong>
               <small>
                 {fullDate(m.at)}
                 {m.type ? ` · ${TYPE_LABEL[m.type]}` : ''}
@@ -888,7 +939,7 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
             </button>
           </div>
         )}
-        <h2 className="m-title">{m.title}</h2>
+        <h2 className={`m-title${m.title?.trim() ? '' : ' m-untitled'}`}>{meetingTitle(m)}</h2>
         <p className="m-sub">
           {fullDate(m.at)} · {m.platform === 'zoom' ? 'Zoom' : 'Google Meet'}
           {m.error && <span className="m-err"> · {t(m.error)}</span>}
@@ -899,11 +950,7 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
             </span>
           ))}
         </p>
-        {live && phone && (
-          <p className="m-live">
-            <i /> {t(STATUS_LABEL[status])}
-          </p>
-        )}
+        {live && <MeetSteps m={m} />}
         {phone && (
           // Phones: the meeting's facts as rows (Calendar's details), where the desktop has "At a glance".
           <div className="m-facts">

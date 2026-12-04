@@ -1456,7 +1456,7 @@ function applySync(me: string, incoming: any, from: { conn?: string; operator?: 
   // Optional profile details (phone, pronouns, place, department, manager, time zone): short strings, kept when not sent.
   const profileExtras = (d: db.Doc, before: db.Doc) => {
     const out: Record<string, unknown> = {};
-    for (const k of ['timeZone', 'phone', 'pronouns', 'location', 'department', 'reportsTo']) {
+    for (const k of ['timeZone', 'phone', 'pronouns', 'location', 'department', 'reportsTo', 'notetakerName']) {
       if (!(k in d)) continue;
       const v = typeof d[k] === 'string' ? (d[k] as string).trim().slice(0, k === 'reportsTo' ? 64 : 80) : '';
       out[k] = k === 'timeZone' && v && !/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(v) ? before[k] : v || undefined;
@@ -2250,6 +2250,12 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
         const t = Date.parse(String(b.startedAt));
         const sent = Date.parse(String(m.sentAt ?? ''));
         if (Number.isFinite(t) && t <= Date.now() + 60_000 && (!Number.isFinite(sent) || t >= sent - 60_000)) Object.assign(next, { at: new Date(t).toISOString(), startedReported: true });
+      }
+      // The meeting's own name, read from Google Meet once the bot is in: names a meeting sent by link without
+      // a title (a meeting code is not a name). The notes name it otherwise.
+      if (typeof b.meetingTitle === 'string' && !String(m.title ?? '').trim()) {
+        const name = b.meetingTitle.replace(/\s+/g, ' ').trim().slice(0, 120);
+        if (name && !/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/i.test(name)) next.title = name;
       }
       // Minutes can't be more than the time since the bot was sent.
       if (b.recording && Number.isFinite(Date.parse(String(m.sentAt ?? '')))) b.recording.seconds = Math.min(Number(b.recording.seconds) || 0, (Date.now() - Date.parse(String(m.sentAt))) / 1000 + 60);

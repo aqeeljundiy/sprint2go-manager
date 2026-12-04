@@ -21,6 +21,8 @@ import { caps } from '../../caps';
 import { relative } from '../../utils';
 import { loadTwoStep } from '../TwoStep';
 import { JOIN_MODES } from '../../meetingLinks';
+import { notetakerNameFor } from '../../notetaker';
+import type { ProfilePatch } from '../ProfileDetails';
 import { isSandbox } from '../../sandbox';
 import { mark, t, tn, tx } from '../../i18n';
 import { tj } from '../../i18n/tj';
@@ -289,7 +291,7 @@ export const KEEP: { value: MeetingSettings['keep']; readonly label: string; rea
   },
 ];
 
-export function MeetingsSection({ ws, canManage, onMeetings }: { ws: Workspace; canManage: boolean; onMeetings: (m: MeetingSettings) => void }) {
+export function MeetingsSection({ ws, canManage, onMeetings, me, onProfile }: { ws: Workspace; canManage: boolean; onMeetings: (m: MeetingSettings) => void; me?: User; onProfile?: (p: ProfilePatch) => void }) {
   const m = ws.meetings ?? DEFAULT_MEETINGS;
   const set = (p: Partial<MeetingSettings>) => onMeetings({ ...m, ...p });
   const phone = usePhone();
@@ -375,15 +377,19 @@ export function MeetingsSection({ ws, canManage, onMeetings }: { ws: Workspace; 
           <Row title={t('Announce recording')} hint={t('The bot says it’s recording when it joins. The host can stop it at any time')}>
             <Switch on={m.announce} onChange={(v) => set({ announce: v })} />
           </Row>
-          {phone ? (
-            <TextRow label={t('Bot name')} value={m.botName} allowEmpty={false} disabled={!canManage} footer={t('The name people see when the notetaker joins.')} onSave={(v) => set({ botName: v })} />
-          ) : (
-          <div className="set-row">
-            <span>
-              <strong>{t('Bot name')}</strong>
-            </span>
-            <input className="inline-input" value={m.botName} onChange={(e) => set({ botName: e.target.value })} />
-          </div>
+          {/* Each person's own notetaker: the name is theirs, not the company's. */}
+          {me && onProfile && (
+            phone ? (
+              <TextRow label={t('Your notetaker’s name')} value={me.notetakerName ?? ''} placeholder={notetakerNameFor({ name: me.name })} footer={t('The name people see when your notetaker joins. Everyone sets their own.')} onSave={(v) => onProfile({ notetakerName: v.trim() })} />
+            ) : (
+              <div className="set-row">
+                <span>
+                  <strong>{t('Your notetaker’s name')}</strong>
+                  <small>{t('The name people see when your notetaker joins. Everyone sets their own.')}</small>
+                </span>
+                <NotetakerNameInput me={me} onSave={(v) => onProfile({ notetakerName: v })} />
+              </div>
+            )
           )}
         </div>
       </fieldset>
@@ -1255,5 +1261,14 @@ function ResetTwoStep({ person, required, onClose, onReset }: { person: User; re
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Your notetaker's name: saves when you leave the field. Empty means the default, "<first name>'s Notetaker". */
+function NotetakerNameInput({ me, onSave }: { me: User; onSave: (v: string) => void }) {
+  const [v, setV] = useState(me.notetakerName ?? '');
+  useEffect(() => setV(me.notetakerName ?? ''), [me.notetakerName]);
+  return (
+    <input className="inline-input" value={v} maxLength={60} placeholder={notetakerNameFor({ name: me.name })} aria-label={t('Your notetaker’s name')} onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() !== (me.notetakerName ?? '') && onSave(v.trim())} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
   );
 }

@@ -548,6 +548,7 @@ export interface User {
   reportsTo?: string; // a user id: their manager
   hiddenApps?: AppId[]; // apps this person hid from their own sidebar (the company still has them)
   nicknames?: string[]; // "Bim" for Owen; used by the brain dump
+  notetakerName?: string; // what their meeting notetaker is called when it joins (default: "<first name>'s Notetaker")
   clientOf?: { workspaceId: string; clientId: string }; // someone at a client: signs in to their portal only
   suspended?: { at: string; by: string; reason: string }; // set by an operator: can't sign in
   deletedAt?: string; // the account was deleted; the record stays so old messages keep a name

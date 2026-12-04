@@ -141,6 +141,7 @@ import { accessFor, afterEnd, clientInbox, clientPeople, portalsFor, requestStat
 import { firstOf as firstStage, kindOf as stageKind, registerStages, stageAfterMove, stageIdFor, stageName, stageOf, stagePhrase, stagesForTask } from './stages';
 import { celebrate } from './components/ui/confetti';
 import type { AskScope, MeetPage } from './components/MeetApp';
+import { notetakerNameFor } from './notetaker';
 import { DEFAULT_MEETINGS, trialPlan } from './data/workspaces';
 import { DEMO_SCRIPT } from './data/team';
 import { htmlToText, sanitize, textToHtml } from './sanitize';
@@ -3371,7 +3372,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
       setSendBotOpen(true);
       return;
     }
-    sendBot({ url, title: e.title, botName: meetSettings.botName, clientId: '', attendees, fromEvent: e.id });
+    sendBot({ url, title: e.title, botName: notetakerNameFor(user), clientId: '', attendees, fromEvent: e.id });
     setSentEvents((s2) => ({ ...s2, [e.id]: 'pending' }));
   };
 
@@ -6646,7 +6647,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
       {sendBotOpen && (
         <SendBotDialog
           clients={wsClients}
-          botName={meetSettings.botName}
+          botName={notetakerNameFor(user)}
           languages={meetSettings.languages}
           real={recorderOn && real}
           workspaceId={ws.id}

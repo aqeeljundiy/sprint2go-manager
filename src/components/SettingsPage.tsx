@@ -1141,7 +1141,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
               <DemoCompanyBlock d={demo} />
             </div>
           )}
-          {section === 'meetings' && <MeetingsSection ws={ws} canManage={canManage} onMeetings={admin.onMeetings} />}
+          {section === 'meetings' && <MeetingsSection ws={ws} canManage={canManage} onMeetings={admin.onMeetings} me={users.find((u) => u.id === me)} onProfile={onProfile} />}
           {!sections.some((x) => x.id === section) && (
             <p className="muted">
               {demo?.inDemo && DEMO_OUT.includes(section)

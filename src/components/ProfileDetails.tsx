@@ -5,7 +5,7 @@ import { ChoiceRow, Group, TextRow } from './ui/Grouped';
 import { t } from '../i18n';
 
 /** The optional details on your profile card. Each shows on the card only when it's filled in. */
-export type ProfilePatch = Partial<Pick<User, 'phone' | 'pronouns' | 'location' | 'department' | 'reportsTo'>>;
+export type ProfilePatch = Partial<Pick<User, 'phone' | 'pronouns' | 'location' | 'department' | 'reportsTo' | 'notetakerName'>>;
 
 const FIELDS = () =>
   [

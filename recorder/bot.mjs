@@ -443,6 +443,18 @@ async function main() {
   recStart = startedAt.capture || startedAt.pulse || startedAt.page;
   await setStatus('recording');
   await post({ startedAt: new Date(recStart).toISOString() });
+  // The meeting's name as Google Meet shows it (a calendar meeting's title), so a meeting sent by link is named
+  // at once. A meeting started on the spot only has its code; the server ignores that.
+  if (platform === platforms.meet) {
+    const name = await page.evaluate(() => {
+      const el = document.querySelector('[data-meeting-title]');
+      return (el?.getAttribute('data-meeting-title') || el?.textContent || document.title.replace(/^(Google )?Meet\s*[-–:]\s*/i, '') || '').trim();
+    }).catch(() => '');
+    if (name && !/^(Google )?Meet$/i.test(name)) {
+      log(`Meeting name: ${name.slice(0, 120)}`);
+      await post({ meetingTitle: name.slice(0, 120) });
+    }
+  }
 
   // Meet's live captions in the company's main meeting language (they default to English).
   const lang = job.stt?.languages?.[0] || job.stt?.language || 'auto';
