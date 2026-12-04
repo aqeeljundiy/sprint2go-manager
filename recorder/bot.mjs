@@ -408,11 +408,9 @@ async function main() {
   if (!page) return;
 
   log('Let in');
-  await sleep(2000);
-  // Meet's live captions in the company's main meeting language (they default to English).
-  const lang = job.stt?.languages?.[0] || job.stt?.language || 'auto';
-  await platform.afterJoin(page, log, { captionLanguage: LANGUAGES[lang]?.meet && lang !== 'en' ? { name: LANGUAGES[lang].label.split(' (')[0], pattern: LANGUAGES[lang].meet } : null });
-  if (job.announce !== false) await platform.announce(page, `Hi, I'm ${job.botName}. I'm recording this meeting${wantVideo ? '' : "'s audio"} and taking notes.`, log);
+  // Recording starts the moment the bot is in. Layout, captions and the chat notice come after: done
+  // first, they took 25 s on 3 Dec 2026 and the start of the meeting was lost.
+  startPulseRecording();
 
   // The live recording is the tab's own sound: it always has what the meeting played, but on a busy
   // server it drops bits and clicks. BOT_TAB_AUDIO=0 records a Web Audio mix of the call streams instead.
@@ -432,10 +430,14 @@ async function main() {
     const lvl = await audioLevel(page, 8000).catch(() => null);
     if (lvl != null) log(lvl > 0.002 ? 'Sound is coming through' : 'Silent so far (nobody talking yet, or no sound reaching the bot)');
   }, 20000);
-  startPulseRecording();
-  recStart = Date.now();
+  recStart = startedAt.pulse || startedAt.page;
   await setStatus('recording');
   await post({ startedAt: new Date(recStart).toISOString() });
+
+  // Meet's live captions in the company's main meeting language (they default to English).
+  const lang = job.stt?.languages?.[0] || job.stt?.language || 'auto';
+  await platform.afterJoin(page, log, { captionLanguage: LANGUAGES[lang]?.meet && lang !== 'en' ? { name: LANGUAGES[lang].label.split(' (')[0], pattern: LANGUAGES[lang].meet } : null });
+  if (job.announce !== false) await platform.announce(page, `Hi, I'm ${job.botName}. I'm recording this meeting${wantVideo ? '' : "'s audio"} and taking notes.`, log);
 
   const assembler = new CaptionAssembler((speaker, text, at) => {
     const line = { speaker, text, at: Math.max(0, at - recStart) };

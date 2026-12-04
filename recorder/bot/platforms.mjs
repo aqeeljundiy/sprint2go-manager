@@ -62,12 +62,21 @@ const MEET_DIALOGS = [
   /^Close$/i,
   /^OK$/i,
 ];
+// "Continue as guest" starts Meet's check of the browser ("System info will be sent to confirm you're
+// not a bot"), which takes several seconds on a busy server. Clicking it again restarts the check: on
+// 4 Dec 2026 the bot clicked every 2 to 3 s for 80 s and never got through. So it's clicked once and
+// given 20 s before another try.
+const GUEST_WAIT_MS = 20000;
+const guestClickedAt = new WeakMap();
 export async function dismissMeetDialogs(page, log) {
   for (let i = 0; i < 5; i++) {
     let clicked = false;
     for (const name of MEET_DIALOGS) {
+      const isGuest = String(name).includes('Continue as guest');
+      if (isGuest && Date.now() - (guestClickedAt.get(page) || 0) < GUEST_WAIT_MS) continue;
       const b = page.getByRole('button', { name }).first();
       if (await b.isVisible().catch(() => false)) {
+        if (isGuest) guestClickedAt.set(page, Date.now());
         const label = (await b.innerText().catch(() => '')) || String(name);
         await jitter(300, 700);
         await humanClick(page, b);
@@ -112,7 +121,8 @@ export const meet = {
     const nameInput = page.locator('input[aria-label*="name" i], input[placeholder*="name" i], input[type="text"], input:not([type])').first();
     const joinBtn = page.getByRole('button', { name: /^(Ask to join|Join now|Join anyway|Switch here)( without .+)?$/i }).first();
     // Either the name box or join button shows up, or Meet tells us we can't join / must sign in.
-    const until = Date.now() + 45000;
+    // Long enough for a slow page load plus two tries of the guest check (see GUEST_WAIT_MS).
+    const until = Date.now() + 75000;
     while (!(await nameInput.isVisible().catch(() => false))) {
       await dismissMeetDialogs(page, log);
       const url = page.url();
@@ -324,7 +334,8 @@ export const zoom = {
 
     const frame = await zoomFrame(page);
     const nameInput = frame.locator('#input-for-name, input[placeholder*="name" i], input[aria-label*="name" i]').first();
-    const until = Date.now() + 45000;
+    // Long enough for a slow page load plus two tries of the guest check (see GUEST_WAIT_MS).
+    const until = Date.now() + 75000;
     while (!(await nameInput.isVisible().catch(() => false))) {
       const t = await bodyText(page);
       const bad = t.match(/This meeting link is invalid[^\n]*|Invalid meeting ID[^\n]*|meeting ID is not valid[^\n]*|Passcode wrong[^\n]*/i);
