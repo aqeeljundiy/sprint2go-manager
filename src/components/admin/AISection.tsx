@@ -5,6 +5,7 @@ import { PushScreen } from '../ui/PushScreen';
 import { term, brand as product } from '../../terms';
 import { server } from '../../sync';
 import { AISpend } from './AISpend';
+import { AIChatGPT } from './AIChatGPT';
 import { AlertTriangle, CheckCircle2, KeyRound, Loader2, Play, Plus, ShieldOff, Sparkles, Trash2, X } from 'lucide-react';
 import type { AIJobId, AISettings, ProviderConn, ProviderId, User, Workspace } from '../../types';
 import { CRED_FIELDS, JOBS, PROVIDERS, costPer100, presetJobs, providerOf } from '../../data/aiCatalog';
@@ -600,6 +601,8 @@ export function AISection({ ws, people, users, me, canManage, onAI, onBilling, t
             )}
           </div>
         )}
+
+        <AIChatGPT wsId={ws.id} canManage={canManage} toast={toast} />
 
         <div className="set-block">
           <h3>{ai.payer === 'sprint2go' ? t('Providers') : t('Your AI keys')}</h3>

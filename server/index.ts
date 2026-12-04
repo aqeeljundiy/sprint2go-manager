@@ -890,10 +890,10 @@ const onOurAI = (ws: any) => !!ws && ws.ai?.payer !== 'own' && aiplan.planAI(ws)
  */
 function aiFor(wsId: string, job: string): AIConfig[] {
   // The owner's own subscriptions and keys first, when /admin assigns them to this company (server/aiAccounts.ts);
-  // the company's own setup follows as the fallback, exactly as before.
+  // then the company's own ChatGPT sign-in (Settings, AI); the company's own setup follows as the fallback.
   const r = JOBS.find((j) => j.id === job)?.rec;
   const mine = aiAccounts.chainFor(wsId, r ? [r.balanced, r.best, r.cheap].filter((m): m is string => !!m) : undefined);
-  return [...mine, ...companyAIFor(wsId, job)];
+  return [...mine, ...aiAccounts.companyChain(wsId), ...companyAIFor(wsId, job)];
 }
 function companyAIFor(wsId: string, job: string): AIConfig[] {
   const ws = workspaces().find((w) => w.id === wsId);
@@ -3975,6 +3975,15 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       return json(res, 404, {});
     }
 
+    // The company's own ChatGPT sign-in (Settings, AI): its admins only. The login stays sealed on the server.
+    if (p === '/api/ai/chatgpt' || p.startsWith('/api/ai/chatgpt/')) {
+      const wsId = url.searchParams.get('ws') ?? '';
+      if (!isAdminOf(me, wsId)) return json(res, 403, { error: mark('Only admins can connect ChatGPT.') });
+      if (session?.operator && req.method !== 'GET') return json(res, 403, { error: mark('ChatGPT is theirs to connect: you’re signed in as them.') });
+      const meUser = db.getDoc('users', me) as any;
+      if (await aiAccounts.handleCompany(p.slice('/api/ai/chatgpt'.length).replace(/^\//, ''), { req, res, json, body, wsId, email: String(meUser?.email ?? me) })) return;
+      return json(res, 404, {});
+    }
     // AI keys: kept encrypted here; the browser only ever sees the last 4 characters.
     if (p === '/api/ai/keys' && req.method === 'POST') {
       const { workspaceId, provider, key, baseUrl, test = true } = await body(req);

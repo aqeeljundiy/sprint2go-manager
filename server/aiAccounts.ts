@@ -25,6 +25,9 @@ db.db.exec(`
   );
   CREATE TABLE IF NOT EXISTS ai_account_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `);
+// A company's own ChatGPT sign-in (Settings, AI) is a row here too, with the company in workspace_id. Those rows never
+// show in /admin and only ever run that company's AI.
+if (!(db.db.prepare('PRAGMA table_info(ai_accounts)').all() as { name: string }[]).some((c) => c.name === 'workspace_id')) db.db.exec('ALTER TABLE ai_accounts ADD COLUMN workspace_id TEXT');
 
 export type Kind = 'claude' | 'codex' | 'key';
 /** The provider names a subscription runs under in an AIConfig (and in the usage log). */
@@ -66,6 +69,7 @@ interface Row {
   added_by: string | null;
   added_at: string;
   archived_at: string | null;
+  workspace_id: string | null;
 }
 export interface Settings {
   priority: string[]; // account ids, first is tried first
@@ -77,7 +81,10 @@ const DEFAULTS: Settings = { priority: [], autoSwitch: true, limit: 90, workspac
 
 const now = () => new Date().toISOString();
 const month = () => now().slice(0, 7);
-const rows = (all = false) => db.db.prepare(`SELECT * FROM ai_accounts${all ? '' : ' WHERE archived_at IS NULL'} ORDER BY added_at`).all() as unknown as Row[];
+/** The owner's accounts (/admin); a company's own sign-in is left out. */
+const rows = (all = false) => db.db.prepare(`SELECT * FROM ai_accounts WHERE workspace_id IS NULL${all ? '' : ' AND archived_at IS NULL'} ORDER BY added_at`).all() as unknown as Row[];
+/** A company's own ChatGPT sign-in, if it has one. */
+const companyRow = (wsId: string) => db.db.prepare("SELECT * FROM ai_accounts WHERE workspace_id = ? AND kind = 'codex' AND archived_at IS NULL ORDER BY added_at DESC").get(wsId) as unknown as Row | undefined;
 const row = (id: string) => db.db.prepare('SELECT * FROM ai_accounts WHERE id = ?').get(id) as unknown as Row | undefined;
 const infoOf = (r: Row): Info => {
   try {
@@ -221,6 +228,7 @@ interface Login {
   kind: 'claude' | 'codex';
   label: string;
   accountId: string | null; // reconnecting this account
+  wsId: string | null; // a company's own sign-in (Settings, AI), not the owner's
   by: string;
   dir: string;
   child: ChildProcess | null;
@@ -235,15 +243,15 @@ interface Login {
 const logins = new Map<string, Login>();
 const LOGIN_MINUTES = 15;
 
-async function startLogin(kind: 'claude' | 'codex', label: string, by: string, accountId: string | null): Promise<Login> {
+async function startLogin(kind: 'claude' | 'codex', label: string, by: string, accountId: string | null, wsId: string | null = null): Promise<Login> {
   if (!toolReady(kind)) throw new AIError(kind === 'claude' ? mark('This server doesn’t have the Claude sign-in tool yet. It comes with the next deploy.') : mark('This server doesn’t have the ChatGPT sign-in tool yet. It comes with the next deploy.'), 409);
-  for (const l of logins.values()) if (l.state === 'running' && (accountId ? l.accountId === accountId : false)) await cancelLogin(l.id);
+  for (const l of logins.values()) if (l.state === 'running' && ((accountId && l.accountId === accountId) || (wsId && l.wsId === wsId))) await cancelLogin(l.id);
   const id = 'login-' + randomBytes(6).toString('hex');
   const dir = await privateDir(id);
   const [cmd, ...pre] = binOf(kind);
   const args = kind === 'claude' ? [...pre, 'auth', 'login'] : [...pre, 'login', '--device-auth'];
   let end!: () => void;
-  const l: Login = { id, kind, label, accountId, by, dir, child: null, out: '', state: 'running', url: null, code: null, error: null, resultId: null, closed: new Promise<void>((r) => (end = r)) };
+  const l: Login = { id, kind, label, accountId, wsId, by, dir, child: null, out: '', state: 'running', url: null, code: null, error: null, resultId: null, closed: new Promise<void>((r) => (end = r)) };
   logins.set(id, l);
   const child = spawn(cmd, args, { env: toolEnv(kind, dir), cwd: dir, stdio: ['pipe', 'pipe', 'pipe'], ...asTool });
   l.child = child;
@@ -296,6 +304,17 @@ async function startLogin(kind: 'claude' | 'codex', label: string, by: string, a
 }
 function saveLogin(l: Login, files: Record<string, string>): string {
   const who = whoFromFiles(l.kind, files);
+  if (l.wsId) {
+    // One sign-in per company: a new one replaces the old.
+    const old = companyRow(l.wsId);
+    const id = old?.id ?? 'acct-' + randomBytes(5).toString('hex');
+    if (old) {
+      db.db.prepare('UPDATE ai_accounts SET sealed = ?, added_by = ? WHERE id = ?').run(sealSecret({ files }), l.by, id);
+      setInfo(id, { ...who, signedOut: false, restUntil: 0, usageNext: 0, lastError: null });
+    } else db.db.prepare('INSERT INTO ai_accounts (id, kind, provider, label, sealed, model, info, added_by, added_at, workspace_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, 'codex', SUB_PROVIDER.codex, 'ChatGPT', sealSecret({ files }), null, JSON.stringify({ ...who, addedVia: 'sign-in' }), l.by, now(), l.wsId);
+    db.audit(l.by, 'ai-account.company-connected', l.wsId, `ChatGPT${who.email ? `, ${who.email}` : ''}`);
+    return id;
+  }
   if (l.accountId && row(l.accountId)) {
     db.db.prepare('UPDATE ai_accounts SET sealed = ? WHERE id = ?').run(sealSecret({ files }), l.accountId);
     setInfo(l.accountId, { ...who, signedOut: false, restUntil: 0, usageNext: 0, lastError: null });
@@ -501,7 +520,8 @@ export async function refreshUsage(id: string, force = false) {
 }
 /** Every five minutes: each subscription's usage (that's what auto-switch looks at). */
 export function startUsageLoop() {
-  const tick = () => void Promise.all(rows().filter((r) => r.kind !== 'key').map((r) => refreshUsage(r.id).catch(() => {})));
+  const all = () => db.db.prepare("SELECT * FROM ai_accounts WHERE archived_at IS NULL AND kind != 'key'").all() as unknown as Row[];
+  const tick = () => void Promise.all(all().map((r) => refreshUsage(r.id).catch(() => {})));
   setTimeout(tick, 20_000).unref();
   setInterval(tick, USAGE_EVERY).unref();
 }
@@ -559,6 +579,19 @@ export function chainFor(wsId: string, rec?: string[]): AIConfig[] {
     } else out.push({ provider: r.provider, model: r.model ?? '', apiKey: '', account: r.id, onTokens: bump, onFail: () => {} });
   }
   return out;
+}
+/** The company's own ChatGPT sign-in, as a chain of one (empty when it has none, or it's signed out or resting). */
+export function companyChain(wsId: string): AIConfig[] {
+  const r = companyRow(wsId);
+  if (!r) return [];
+  const info = infoOf(r);
+  if (info.signedOut || (info.restUntil ?? 0) > Date.now()) return [];
+  const bump = (inT: number, outT: number) => {
+    const i = infoOf(row(r.id) ?? r);
+    const fresh = i.month === month();
+    setInfo(r.id, { month: month(), calls: (fresh ? i.calls ?? 0 : 0) + 1, inTokens: (fresh ? i.inTokens ?? 0 : 0) + inT, outTokens: (fresh ? i.outTokens ?? 0 : 0) + outT, lastUsedAt: now() });
+  };
+  return [{ provider: r.provider, model: r.model ?? '', apiKey: '', account: r.id, onTokens: bump, onFail: () => {} }];
 }
 function keyFailed(id: string, e: unknown) {
   const m = e instanceof Error ? e.message : String(e);
@@ -784,6 +817,67 @@ export async function handleAdmin(sub: string, x: AdminBits): Promise<boolean> {
   } catch (e) {
     const status = e instanceof AIError ? e.status : 500;
     console.error('[ai accounts]', sub, e instanceof Error ? scrub(e.message) : 'error');
+    return done({ error: e instanceof AIError ? e.message : mark('Something went wrong.') }, status);
+  }
+  return false;
+}
+
+/* ---------- Settings, AI: a company's own ChatGPT sign-in (its admins) ---------- */
+
+export interface CompanyBits {
+  req: IncomingMessage;
+  res: ServerResponse;
+  json: (res: ServerResponse, status: number, data: unknown) => void;
+  body: (req: IncomingMessage) => Promise<any>;
+  wsId: string;
+  email: string;
+}
+function companyView(wsId: string) {
+  const r = companyRow(wsId);
+  const info = r ? infoOf(r) : null;
+  const fresh = info?.month === month();
+  return {
+    tool: toolReady('codex'),
+    account: r && info
+      ? { email: info.email ?? null, plan: info.plan ?? null, state: stateOf(r), addedAt: r.added_at, lastUsedAt: info.lastUsedAt ?? null, lastError: info.lastError ?? null, usage: info.usage ?? null, calls: fresh ? info.calls ?? 0 : 0 }
+      : null,
+  };
+}
+/** /api/ai/chatgpt[/login[/:id[/code|cancel]]|/remove|/refresh], for one company's admins (checked by the caller). */
+export async function handleCompany(sub: string, x: CompanyBits): Promise<boolean> {
+  const { req, res, json, body, wsId } = x;
+  const done = (data: unknown, status = 200) => (json(res, status, data), true);
+  const GET = req.method === 'GET';
+  const POST = req.method === 'POST';
+  try {
+    if (sub === '' && GET) return done(companyView(wsId));
+    if (sub === 'login' && POST) {
+      const l = await startLogin('codex', 'ChatGPT', x.email, null, wsId);
+      db.audit(x.email, 'ai-account.company-sign-in-started', wsId, 'ChatGPT');
+      return done(loginView(l));
+    }
+    const m = /^login\/(login-[a-f0-9]+)(?:\/(code|cancel))?$/.exec(sub);
+    if (m) {
+      const l = logins.get(m[1]);
+      if (!l || l.wsId !== wsId) return done({ id: m[1], state: 'failed', error: mark('This sign-in isn’t running any more. Start again.') });
+      if (!m[2] && GET) return done({ ...loginView(l), ...(l.state === 'done' ? companyView(wsId) : {}) });
+      if (m[2] === 'code' && POST) return done(await sendCode(l.id, String((await body(req)).code ?? '')));
+      if (m[2] === 'cancel' && POST) return (await cancelLogin(l.id), done({ ok: true }));
+    }
+    if (sub === 'refresh' && POST) {
+      const r = companyRow(wsId);
+      if (r) (setInfo(r.id, { restUntil: 0 }), await refreshUsage(r.id, true));
+      return done(companyView(wsId));
+    }
+    if (sub === 'remove' && POST) {
+      // Disconnecting removes the sealed login for good; signing in again brings it back.
+      const r = companyRow(wsId);
+      if (r) (db.db.prepare('DELETE FROM ai_accounts WHERE id = ?').run(r.id), db.audit(x.email, 'ai-account.company-disconnected', wsId, 'ChatGPT'));
+      return done(companyView(wsId));
+    }
+  } catch (e) {
+    const status = e instanceof AIError ? e.status : 500;
+    console.error('[company chatgpt]', sub, e instanceof Error ? scrub(e.message) : 'error');
     return done({ error: e instanceof AIError ? e.message : mark('Something went wrong.') }, status);
   }
   return false;

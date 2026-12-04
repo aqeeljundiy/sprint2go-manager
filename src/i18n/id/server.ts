@@ -535,6 +535,8 @@ const id: Record<string, string> = {
   "Your password is wrong.": "Kata sandi Anda salah.",
   "Too many codes for this email. Try again in an hour.": "Terlalu banyak kode untuk email ini. Coba lagi dalam satu jam.",
   "That code has expired.": "Kode itu sudah kedaluwarsa.",
+  "ChatGPT is theirs to connect: you’re signed in as them.": "ChatGPT harus mereka hubungkan sendiri: Anda masuk sebagai mereka.",
+  "Only admins can connect ChatGPT.": "Hanya admin yang bisa menghubungkan ChatGPT.",
 };
 
 export default id;

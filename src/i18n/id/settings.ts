@@ -711,6 +711,21 @@ const id: Record<string, string> = {
   'e.g. Head of Design': 'mis. Kepala Desain',
   'Your notetaker’s name': 'Nama notetaker Anda',
   'The name people see when your notetaker joins. Everyone sets their own.': 'Nama yang dilihat orang saat notetaker Anda bergabung. Setiap orang mengatur namanya sendiri.',
+  'ChatGPT connected': 'ChatGPT terhubung',
+  'ChatGPT disconnected': 'ChatGPT diputus',
+  'ChatGPT sign-in isn’t available on this server yet.': 'Masuk dengan ChatGPT belum tersedia di server ini.',
+  'ChatGPT signed this out. Sign in again to keep using it; until then your keys and plan below run the AI.': 'ChatGPT mengeluarkan akun ini. Masuk lagi untuk tetap memakainya; sampai itu, kunci dan paket Anda di bawah yang menjalankan AI.',
+  'In use': 'Dipakai',
+  'Last 5 hours': '5 jam terakhir',
+  'Open ChatGPT’s device page and sign in with your ChatGPT account.': 'Buka halaman perangkat ChatGPT dan masuk dengan akun ChatGPT Anda.',
+  'The code shows here in a moment.': 'Kodenya muncul di sini sebentar lagi.',
+  'The sign-in didn’t start. Try again.': 'Proses masuk tidak dimulai. Coba lagi.',
+  'The sign-in didn’t start: {why}': 'Proses masuk tidak dimulai: {why}',
+  'Use your ChatGPT Plus, Pro or Team subscription for the company’s AI instead of paying per use with a key. It runs first; your keys and plan below take over when it’s at its limit.': 'Pakai langganan ChatGPT Plus, Pro, atau Team Anda untuk AI perusahaan, bukan bayar per pemakaian dengan kunci. Langganan ini dipakai lebih dulu; kunci dan paket Anda di bawah mengambil alih saat batasnya tercapai.',
+  'Your ChatGPT subscription': 'Langganan ChatGPT Anda',
+  'Your keys and plan below run the AI until ChatGPT’s limit resets.': 'Kunci dan paket Anda di bawah menjalankan AI sampai batas ChatGPT direset.',
+  'connected {date}': 'terhubung {date}',
+  '{plan} plan': 'paket {plan}',
 };
 
 export default id;
