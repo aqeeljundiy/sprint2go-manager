@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { platforms } from './bot/platforms.mjs';
 import { stopRecorder, startCompositeRecorder, startTrackRecorders, stopTrackRecorders, grabTabAudio, audioLevel, hookAudioTracks, captionSnapshot, CaptionAssembler } from './bot/page.mjs';
-import { fixRecording, durationSec, mixTracks, peakDb, cutsPerMinute, swapVideoAudio, videoSmoothness, transcribeRecording, FFMPEG_BIN, LANGUAGES, TRANSCRIBERS } from './transcribe.mjs';
+import { fixRecording, durationSec, mixTracks, peakDb, cutsPerMinute, swapVideoAudio, videoSmoothness, extractAudio, compressVideo, transcribeRecording, FFMPEG_BIN, LANGUAGES, TRANSCRIBERS } from './transcribe.mjs';
 
 const jobFile = process.argv[2];
 const job = JSON.parse(readFileSync(jobFile, 'utf8'));
@@ -110,20 +110,24 @@ async function stopPulseRecording() {
   });
 }
 
-/* ---------- the screen: one virtual screen per video bot ---------- */
-// Drawing the call onto a canvas and encoding it inside Chrome made 6 to 7 frames a second with
-// hundreds of freezes on a loaded server, and Chrome's encoder put seek points up to 80 s apart, so
-// the player was slow to skip. Instead each video bot gets its own small screen, and ffmpeg records it
-// in its own process at a steady rate, with a seek point every 4 s. The page recorder stays the fallback.
-const SCREEN_W = 960;
-const SCREEN_H = 540;
-const SCREEN_FPS = 8;
-const screenFile = join(recDir, `${id}.screen.webm`);
+/* ---------- the recording: one ffmpeg, the bot's own screen and sound ---------- */
+// Recording inside Chrome's page fell behind on a loaded server: the sound cut out up to 170 times a
+// minute and the video ran at 6 to 7 frames a second with freezes, its seek points up to 80 s apart.
+// Now each bot gets its own screen (video bots) and sound output, and from the moment it's let in one
+// ffmpeg records both into one file, outside Chrome, at a steady rate. After the meeting that file is
+// compressed into MP4s the app can stream (QUALITIES). Recording in the page stays only as a fallback.
+const SCREEN_W = 1280;
+const SCREEN_H = 720;
+const SCREEN_FPS = 10;
+const QUALITIES = [720, 480, 360];
+const captureFile = join(recDir, `${id}.capture.mkv`);
+const qualityFile = (h) => join(recDir, `${id}.v${h}.mp4`);
 let display = null;
 let xvfbProc = null;
-let screenRec = null;
-// When each copy started (ms), so the chosen sound lines up with the screen recording.
-const startedAt = { screen: 0, page: 0, pulse: 0 };
+let captureProc = null;
+let captureUsed = false;
+// When each recording started (ms): the recording's start time, and lining up a fallback's sound.
+const startedAt = { capture: 0, page: 0, pulse: 0 };
 async function makeScreen() {
   if (process.platform !== 'linux' || HEADLESS || display) return;
   for (let n = 100 + Math.floor(Math.random() * 50), tries = 0; tries < 20; n++, tries++) {
@@ -137,36 +141,39 @@ async function makeScreen() {
   log('Could not make a screen of its own; recording the video inside the page');
 }
 function dropScreen() {
-  screenRec?.kill('SIGKILL');
-  screenRec = null;
+  captureProc?.kill('SIGKILL');
+  captureProc = null;
   xvfbProc?.kill('SIGKILL');
   xvfbProc = null;
 }
-// Starts ffmpeg on the bot's screen; resolves true once it is clearly running.
-async function startScreenRecording() {
-  if (!display) return false;
-  startedAt.screen = Date.now();
-  const p = spawn(FFMPEG_BIN, ['-hide_banner', '-v', 'error', '-y', '-f', 'x11grab', '-draw_mouse', '0', '-framerate', String(SCREEN_FPS),
-    '-video_size', `${SCREEN_W}x${SCREEN_H}`, '-i', display,
-    '-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', '8', '-b:v', '500k', '-g', String(SCREEN_FPS * 4), '-keyint_min', String(SCREEN_FPS * 4), '-threads', '2',
-    screenFile], { stdio: ['pipe', 'ignore', 'pipe'] });
+// Starts the one ffmpeg; resolves true once it is clearly running. Needs the bot's sound output, and for
+// video its screen too.
+async function startCapture() {
+  if (!sinkModule || (wantVideo && !display)) return false;
+  const args = ['-hide_banner', '-v', 'error', '-y'];
+  if (wantVideo) args.push('-thread_queue_size', '512', '-f', 'x11grab', '-draw_mouse', '0', '-framerate', String(SCREEN_FPS), '-video_size', `${SCREEN_W}x${SCREEN_H}`, '-i', display);
+  args.push('-thread_queue_size', '4096', '-f', 'pulse', '-fragment_size', '9600', '-i', `${SINK}.monitor`);
+  if (wantVideo) args.push('-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '27', '-g', String(SCREEN_FPS * 4), '-pix_fmt', 'yuv420p', '-threads', '2');
+  args.push('-c:a', 'libopus', '-b:a', '64k', '-ac', '1', captureFile);
+  startedAt.capture = Date.now();
+  const p = spawn(FFMPEG_BIN, args, { stdio: ['pipe', 'ignore', 'pipe'] });
   let err = '';
   p.stderr.on('data', (d) => { if (err.length < 400) err += d; });
   p.on('error', () => {});
-  await sleep(1500);
-  if (p.exitCode !== null) { log(`Could not record the screen (${err.trim().slice(0, 160) || 'ffmpeg stopped'}); recording the video inside the page`); return false; }
-  screenRec = p;
+  await sleep(1200);
+  if (p.exitCode !== null) { log(`Could not start the recording (${err.trim().slice(0, 160) || 'ffmpeg stopped'}); recording inside the page instead`); startedAt.capture = 0; return false; }
+  captureProc = p;
   return true;
 }
-async function stopScreenRecording() {
-  const p = screenRec;
-  screenRec = null;
+async function stopCapture() {
+  const p = captureProc;
+  captureProc = null;
   if (!p) return;
   await new Promise((resolve) => {
     p.on('close', resolve);
     try { p.stdin.write('q'); p.stdin.end(); } catch {}
-    setTimeout(() => p.kill('SIGINT'), 4000);
-    setTimeout(resolve, 10000);
+    setTimeout(() => p.kill('SIGINT'), 5000);
+    setTimeout(resolve, 15000);
   });
 }
 
@@ -229,7 +236,11 @@ async function launchBrowser({ viaProxy = false } = {}) {
     ...(process.platform === 'linux' ? ['--disable-gpu', '--disable-software-rasterizer'] : []),
     '--disable-extensions', '--disable-sync', '--disable-component-update', '--disable-default-apps',
     '--disable-blink-features=AutomationControlled',
-    '--disable-features=Translate,MediaRouter,OptimizationHints,CalculateNativeWinOcclusion,InterestFeedContentSuggestions',
+    // Sound: Chrome's audio in its own process with its small default buffer dropped out 45 times in 15 s
+    // on the server (a test tone into the bot's sound device); in-process with a 4096-sample buffer and
+    // PULSE_LATENCY_MSEC=200 (chromeEnv), none.
+    '--disable-features=Translate,MediaRouter,OptimizationHints,CalculateNativeWinOcclusion,InterestFeedContentSuggestions,AudioServiceOutOfProcess',
+    ...(process.platform === 'linux' ? ['--audio-buffer-size=4096'] : []),
     '--metrics-recording-only', '--no-pings',
   ];
   if (HEADLESS) flags.push('--headless=new');
@@ -246,7 +257,7 @@ async function launchBrowser({ viaProxy = false } = {}) {
   // looks wrong in two ways a real laptop doesn't: no camera at all, and a clock in UTC. Tested on the
   // live server against an ask-to-join meeting: refused every time without these, in the waiting room
   // every time with them. The fake camera stays off and the fake microphone plays silence.
-  const chromeEnv = { ...process.env, LANG: 'en_US.UTF-8', LANGUAGE: 'en_US:en', ...(sinkModule ? { PULSE_SINK: SINK } : {}), ...(display ? { DISPLAY: display } : {}) };
+  const chromeEnv = { ...process.env, LANG: 'en_US.UTF-8', LANGUAGE: 'en_US:en', ...(sinkModule ? { PULSE_SINK: SINK, PULSE_LATENCY_MSEC: '200' } : {}), ...(display ? { DISPLAY: display } : {}) };
   if (process.platform === 'linux') {
     const silence = join(profileDir, 'silence.wav');
     const wav = Buffer.alloc(44 + 48000 * 2);   // 1 s of 48 kHz mono 16-bit silence, looped by Chrome
@@ -410,27 +421,26 @@ async function main() {
   log('Let in');
   // Recording starts the moment the bot is in. Layout, captions and the chat notice come after: done
   // first, they took 25 s on 3 Dec 2026 and the start of the meeting was lost.
-  startPulseRecording();
-
-  // The live recording is the tab's own sound: it always has what the meeting played, but on a busy
-  // server it drops bits and clicks. BOT_TAB_AUDIO=0 records a Web Audio mix of the call streams instead.
-  if (process.env.BOT_TAB_AUDIO !== '0') await grabTabAudio(page);
-  if (wantVideo && (await startScreenRecording())) {
-    pageVideo = false;
-    videoOut.end(resolveVideo);
+  if (await startCapture()) {
+    // The normal way: one ffmpeg records the bot's screen and sound into one file; nothing records in the page.
+    captureUsed = true;
+    audioOut.end(resolveRec);
+    videoOut?.end(resolveVideo);
+    log(`Recording ${wantVideo ? `video (${SCREEN_W}x${SCREEN_H}, ${SCREEN_FPS} frames a second) and sound` : 'sound'} from the bot's ${wantVideo ? 'screen and ' : ''}sound system`);
+  } else {
+    // Fallback (no sound system or screen of its own): record inside the page, as before.
+    startPulseRecording();
+    if (process.env.BOT_TAB_AUDIO !== '0') await grabTabAudio(page);
+    startedAt.page = Date.now();
+    const r = await startCompositeRecorder(page, { video: pageVideo });
+    const streams = await startTrackRecorders(page).catch(() => 0);
+    log(`Recording inside the page: ${wantVideo ? 'video and ' : ''}sound from ${streams ? `${streams} speaker stream${streams === 1 ? '' : 's'} and ${r.tabAudio ? 'the tab' : 'a live mix'}` : r.tabAudio ? 'the tab' : 'a live mix'}`);
+    setTimeout(async () => {
+      const lvl = await audioLevel(page, 8000).catch(() => null);
+      if (lvl != null) log(lvl > 0.002 ? 'Sound is coming through' : 'Silent so far (nobody talking yet, or no sound reaching the bot)');
+    }, 20000);
   }
-  startedAt.page = Date.now();
-  const r = await startCompositeRecorder(page, { video: pageVideo });
-  // Next to it, each speaker stream of the call is recorded on its own and mixed after the meeting. That
-  // recording has no gaps or clicks, but Google Meet's streams can be silent (30 Nov 2026: a whole meeting
-  // came out as digital silence while the tab had the voices), so afterwards the one with sound is kept.
-  const streams = await startTrackRecorders(page).catch(() => 0);
-  log(`Recording ${wantVideo ? `video (${pageVideo ? 'inside the page' : `the bot's screen, ${SCREEN_FPS} frames a second`}) and audio` : 'audio'}; sound from ${streams ? `${streams} speaker stream${streams === 1 ? '' : 's'}, each recorded on its own, and ${r.tabAudio ? 'the tab' : 'a live mix'} next to them` : r.tabAudio ? 'the tab' : `${r.audioTracks} call stream${r.audioTracks === 1 ? '' : 's'} (live mix)`}`);
-  setTimeout(async () => {
-    const lvl = await audioLevel(page, 8000).catch(() => null);
-    if (lvl != null) log(lvl > 0.002 ? 'Sound is coming through' : 'Silent so far (nobody talking yet, or no sound reaching the bot)');
-  }, 20000);
-  recStart = startedAt.pulse || startedAt.page;
+  recStart = startedAt.capture || startedAt.pulse || startedAt.page;
   await setStatus('recording');
   await post({ startedAt: new Date(recStart).toISOString() });
 
@@ -474,86 +484,48 @@ async function main() {
 }
 
 async function finish(page, finalStatus) {
-  if (recStart) {
+  if (recStart && !captureUsed) {
     await stopRecorder(page);
     await Promise.race([stopTrackRecorders(page), sleep(15000)]);
     await Promise.race([Promise.all([recDone, videoDone]), sleep(15000)]);
     await Promise.all([...trackParts.values()].map((p) => new Promise((done) => p.out.end(done))));
   }
-  await Promise.all([stopPulseRecording(), stopScreenRecording()]);
-  // The screen recording becomes the video (it has no sound yet: the chosen sound is put in below).
-  let screenUsed = false;
-  let soundFrom = 'page';
-  if (existsSync(screenFile) && statSync(screenFile).size > 1000) { renameSync(screenFile, videoFile); screenUsed = true; }
-  rmSync(screenFile, { force: true });
+  await Promise.all([stopPulseRecording(), stopCapture()]);
   await platform.leave(page).catch(() => {});
   log('Left the meeting');
   await browser.close().catch(() => {});
   if (finalStatus === 'stopped' && !recStart) return setStatus('stopped');
   await setStatus('processing');
-
-  // The speaker streams become the recording when they have sound; otherwise the live recording stays.
-  const streamsFile = join(recDir, `${id}.streams.webm`);
-  const db = (v) => (v == null ? 'unknown' : v === -Infinity ? 'silent' : `${Math.round(v)} dB`);
-  try {
-    if (await mixTracks([...trackParts.values()], streamsFile)) {
-      const [streamsPeak, livePeak] = await Promise.all([peakDb(streamsFile), peakDb(recFile)]);
-      log(`Loudest moment: speaker streams ${db(streamsPeak)}, live recording ${db(livePeak)}`);
-      // Use the streams unless they are silent while the live recording is not.
-      if (streamsPeak != null && (streamsPeak > -50 || !(livePeak > -50))) {
-        renameSync(streamsFile, recFile);
-        log(`Sound mixed from ${trackParts.size} speaker stream${trackParts.size === 1 ? '' : 's'}`);
-        if (wantVideo && !screenUsed) await swapVideoAudio(videoFile, recFile).catch((e) => log(`The video kept its live sound: ${e.message.slice(0, 120)}`));
-      } else log('The speaker streams had no sound, so the live recording is kept');
-    } else if (recStart) log('No speaker stream was recorded; kept the live recording');
-  } catch (e) {
-    log(`Could not mix the speaker streams (${e.message.slice(0, 120)}); kept the live recording`);
-  }
-  rmSync(streamsFile, { force: true });
-  for (const p of trackParts.values()) rmSync(p.file, { force: true });
-
-  // The copy recorded from the sound system: kept when it has sound and cuts out clearly less.
-  try {
-    if (existsSync(pulseFile) && statSync(pulseFile).size > 1000) {
-      const [pulsePeak, pulseCuts, recCuts] = await Promise.all([peakDb(pulseFile), cutsPerMinute(pulseFile), cutsPerMinute(recFile)]);
-      const n = (v) => (v == null ? 'unknown' : String(v));
-      log(`Sound cuts per minute of speech: sound system ${n(pulseCuts)}, page recording ${n(recCuts)}`);
-      // Kept unless it measurably cuts out more. When a meeting is too short to count (under 15 s of
-      // speech), it still wins: the page copy cut out about 170 times a minute on 3 Dec 2026.
-      if (pulsePeak != null && pulsePeak > -50 && (pulseCuts == null || recCuts == null || pulseCuts <= recCuts)) {
-        renameSync(pulseFile, recFile);
-        soundFrom = 'pulse';
-        log('Kept the sound recorded from the sound system');
-        if (wantVideo && !screenUsed) await swapVideoAudio(videoFile, recFile).catch((e) => log(`The video kept its live sound: ${e.message.slice(0, 120)}`));
-      }
-    } else if (recStart && sinkModule) log('The sound system recorded nothing; kept the page recording');
-  } catch (e) {
-    log(`Could not compare the sound system's copy (${e.message.slice(0, 120)})`);
-  }
-  rmSync(pulseFile, { force: true });
   await dropSink();
   dropScreen();
-  if (screenUsed) await swapVideoAudio(videoFile, recFile, (startedAt[soundFrom] - startedAt.screen) / 1000).catch((e) => log(`Could not put the sound into the video: ${e.message.slice(0, 120)}`));
-  // How smooth the video came out, so a choppy recording shows up in the log instead of in the player.
-  if (wantVideo && existsSync(videoFile)) {
-    const s = await videoSmoothness(videoFile).catch(() => null);
-    if (s) log(`Video: ${s.fps} frames a second, ${s.freezes} freeze${s.freezes === 1 ? '' : 's'} over half a second (longest ${s.longest} s)`);
-  }
 
-  // Seekable files with the right length (remux audio and video in parallel so processing finishes faster).
-  // Without ffmpeg (a dev machine) the file is still fine to play; the meeting's own length stands in.
-  const [remuxedSec] = await Promise.all([
-    fixRecording(recFile).catch((e) => (log(`Could not tidy the recording: ${e.message}`), null)),
-    wantVideo && existsSync(videoFile) ? fixRecording(videoFile).catch(() => {}) : Promise.resolve(),
-  ]);
+  // The sound (<id>.webm, what's played and transcribed) and, for video, the compressed MP4s.
+  let compressing = Promise.resolve([]);
+  if (captureUsed) {
+    rmSync(videoFile, { force: true });
+    if (existsSync(captureFile) && statSync(captureFile).size > 1000) {
+      await extractAudio(captureFile, recFile).catch((e) => log(`Could not take the sound out of the recording: ${e.message.slice(0, 120)}`));
+      const cuts = await cutsPerMinute(recFile).catch(() => null);
+      if (cuts != null) log(`Sound: ${cuts} cuts per minute of speech`);
+      if (wantVideo) {
+        const s = await videoSmoothness(captureFile).catch(() => null);
+        if (s) log(`Video: ${s.fps} frames a second, ${s.freezes} freeze${s.freezes === 1 ? '' : 's'} over half a second (longest ${s.longest} s)`);
+        compressing = compressAll();
+      } else rmSync(captureFile, { force: true });
+    } else log('The recording came out empty');
+  } else await pickPageSound();
+
+  // Seekable files with the right length. Without ffmpeg (a dev machine) the meeting's own length stands in.
+  const remuxedSec = await fixRecording(recFile).catch((e) => (log(`Could not tidy the recording: ${e.message}`), null));
+  if (!captureUsed && wantVideo && existsSync(videoFile)) await fixRecording(videoFile).catch(() => {});
   const seconds = remuxedSec ?? (await durationSec(recFile)) ?? (existsSync(recFile) ? (Date.now() - recStart) / 1000 : null);
   const mb = (f) => (existsSync(f) ? Math.round((statSync(f).size / 1048576) * 10) / 10 : 0);
   const sizeMb = mb(recFile);
-  const videoMb = wantVideo && existsSync(videoFile) ? mb(videoFile) : 0;
 
   // Transcript: from the recording when a speech service is set (much better than captions outside
   // English); names come from the captions. Otherwise the live captions are the transcript.
   // Kept next to the audio so "Transcribe again" later still knows who spoke when.
+  // It runs while the video is being compressed.
   try { writeFileSync(join(recDir, `${id}.captions.json`), JSON.stringify(captions)); } catch {}
   let transcript = captions.map((c) => ({ speaker: c.speaker, text: c.text, at: c.t_ms }));
   const stt = job.stt;
@@ -569,8 +541,89 @@ async function finish(page, finalStatus) {
     }
   } else if (!transcript.length) log('No captions came through and no speech service is set, so there is no transcript');
 
+  const qualities = await compressing;
+  const videoMbOf = (sizes) => Math.round(sizes.reduce((s, h) => s + mb(qualityFile(h)), 0) * 10) / 10;
+  const videoMb = !wantVideo ? 0 : captureUsed ? videoMbOf(qualities) : mb(videoFile);
   await flush();
-  await post({ status: 'recorded', recording: seconds ? { seconds: Math.round(seconds), sizeMb, ...(videoMb ? { videoMb } : {}) } : null, transcript });
+  await post({ status: 'recorded', recording: seconds ? { seconds: Math.round(seconds), sizeMb, ...(videoMb ? { videoMb } : {}), ...(qualities.length ? { qualities } : {}) } : null, transcript });
+
+  // The meeting can be watched now; the smaller sizes (for slow connections) follow.
+  if (qualities.length && existsSync(captureFile)) {
+    const t0 = Date.now();
+    const more = [];
+    for (const h of QUALITIES.filter((x) => !qualities.includes(x))) {
+      try {
+        await compressVideo(captureFile, qualityFile(h), h);
+        more.push(h);
+      } catch (e) {
+        log(`Could not make the ${h}p video: ${e.message.slice(0, 120)}`);
+      }
+    }
+    rmSync(captureFile, { force: true });
+    if (more.length) {
+      const all = QUALITIES.filter((h) => qualities.includes(h) || more.includes(h));
+      log(`Smaller video sizes ready: ${more.map((h) => `${h}p`).join(', ')} (${Math.round((Date.now() - t0) / 1000)} s)`);
+      await flush();
+      await post({ status: 'video-sizes', qualities: all, videoMb: videoMbOf(all) });
+    }
+  }
+}
+
+// The full-size video, ready to stream at once (MP4, index at the front, a seek point every 4 s): the recording's
+// own picture, copied, with the sound made playable everywhere. The smaller sizes are made after the recording
+// is already in the app (finish). Returns the sizes that worked.
+async function compressAll() {
+  const h = QUALITIES[0];
+  const t0 = Date.now();
+  try {
+    await compressVideo(captureFile, qualityFile(h), h, { keepVideo: true });
+    log(`Video ready in ${h}p (${Math.round((Date.now() - t0) / 1000)} s)`);
+    return [h];
+  } catch (e) {
+    log(`Could not make the ${h}p video (${e.message.slice(0, 120)}); trying again at full quality`);
+  }
+  try {
+    await compressVideo(captureFile, qualityFile(h), h);
+    return [h];
+  } catch (e) {
+    log(`Could not make the video: ${e.message.slice(0, 120)}; the sound is kept`);
+    return [];
+  }
+}
+
+// Fallback only (recorded inside the page): pick the cleanest sound and put it into the video.
+async function pickPageSound() {
+  const streamsFile = join(recDir, `${id}.streams.webm`);
+  const db = (v) => (v == null ? 'unknown' : v === -Infinity ? 'silent' : `${Math.round(v)} dB`);
+  try {
+    if (await mixTracks([...trackParts.values()], streamsFile)) {
+      const [streamsPeak, livePeak] = await Promise.all([peakDb(streamsFile), peakDb(recFile)]);
+      log(`Loudest moment: speaker streams ${db(streamsPeak)}, live recording ${db(livePeak)}`);
+      if (streamsPeak != null && (streamsPeak > -50 || !(livePeak > -50))) {
+        renameSync(streamsFile, recFile);
+        log(`Sound mixed from ${trackParts.size} speaker stream${trackParts.size === 1 ? '' : 's'}`);
+      }
+    }
+  } catch (e) {
+    log(`Could not mix the speaker streams (${e.message.slice(0, 120)}); kept the live recording`);
+  }
+  rmSync(streamsFile, { force: true });
+  for (const p of trackParts.values()) rmSync(p.file, { force: true });
+  try {
+    if (existsSync(pulseFile) && statSync(pulseFile).size > 1000) {
+      const [pulsePeak, pulseCuts, recCuts] = await Promise.all([peakDb(pulseFile), cutsPerMinute(pulseFile), cutsPerMinute(recFile)]);
+      const n = (v) => (v == null ? 'unknown' : String(v));
+      log(`Sound cuts per minute of speech: sound system ${n(pulseCuts)}, page recording ${n(recCuts)}`);
+      if (pulsePeak != null && pulsePeak > -50 && (pulseCuts == null || recCuts == null || pulseCuts <= recCuts)) {
+        renameSync(pulseFile, recFile);
+        log('Kept the sound recorded from the sound system');
+      }
+    }
+  } catch (e) {
+    log(`Could not compare the sound system's copy (${e.message.slice(0, 120)})`);
+  }
+  rmSync(pulseFile, { force: true });
+  if (wantVideo) await swapVideoAudio(videoFile, recFile).catch((e) => log(`The video kept its live sound: ${e.message.slice(0, 120)}`));
 }
 
 main()
@@ -592,7 +645,7 @@ main()
     try { if (profileDir) rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {}
     pulseRec?.kill('SIGKILL');
     dropScreen();
-    rmSync(screenFile, { force: true });
+    rmSync(captureFile, { force: true });
     rmSync(pulseFile, { force: true });
     await dropSink();
     process.exit(0);

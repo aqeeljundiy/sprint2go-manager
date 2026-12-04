@@ -400,6 +400,12 @@ const id: Record<string, string> = {
   '{name}: profile and options': '{name}: profil dan opsi',
   'Confirm turn off': 'Konfirmasi matikan',
   'Tap again to turn off link': 'Ketuk lagi untuk mematikan link',
+  'Back 10 seconds': 'Mundur 10 detik',
+  'Forward 10 seconds': 'Maju 10 detik',
+  'Playback speed': 'Kecepatan putar',
+  'Video quality': 'Kualitas video',
+  'Normal': 'Normal',
+  'Exit full screen': 'Keluar dari layar penuh',
 };
 
 export default id;

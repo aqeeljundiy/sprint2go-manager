@@ -527,7 +527,7 @@ function clientLens(me: Person) {
         if (!meetings.has(d.id)) return null;
         const notes = meetings.get(d.id);
         // The recording only when the guest settings allow it, and only as the server's playback links.
-        const rec = d.bot && d.recording?.url && access.recordings !== 'off' ? { url: `/api/meet/audio/${d.id}`, ...(access.recordings === 'video' && d.recording.videoUrl ? { videoUrl: `/api/meet/video/${d.id}` } : {}) } : undefined;
+        const rec = d.bot && d.recording?.url && access.recordings !== 'off' ? { url: `/api/meet/audio/${d.id}`, ...(access.recordings === 'video' && d.recording.videoUrl ? { videoUrl: `/api/meet/video/${d.id}`, ...(d.recording.qualities ? { qualities: d.recording.qualities } : {}) } : {}) } : undefined;
         const base = { id: d.id, workspaceId: d.workspaceId, title: d.title, at: d.at, minutes: d.minutes, clientId: d.clientId, attendees: d.attendees, status: d.status, sharedWithClient: d.sharedWithClient, actions: [] as any[], summary: '', ...(rec ? { bot: true, recording: rec } : {}) };
         return notes ? { ...base, summary: d.summary, decisions: d.decisions, keyPoints: d.keyPoints, actions: (d.actions ?? []).map((a: any) => ({ title: a.title, due: a.due })) } : base;
       }
@@ -1173,7 +1173,7 @@ async function trimRecording(cur: any, ws: any, clientId: string | undefined, ha
   }
   if (keep === 'audio' && cur.recording.videoUrl) {
     await recorder(`/recordings/${cur.id}?only=video`, { method: 'DELETE' }).catch(() => {});
-    return { recording: { ...cur.recording, keep: 'audio', videoUrl: undefined, videoMb: undefined }, line: [`Kept: audio and ${what} (the video was deleted)`] };
+    return { recording: { ...cur.recording, keep: 'audio', videoUrl: undefined, videoMb: undefined, qualities: undefined }, line: [`Kept: audio and ${what} (the video was deleted)`] };
   }
   return { recording: { ...cur.recording, keep }, line: [keep === 'video' ? `Kept: video, audio and ${what}` : `Kept: audio and ${what}`] };
 }
@@ -1500,7 +1500,7 @@ function applySync(me: string, incoming: any, from: { conn?: string; operator?: 
         }
         if (keep === 'audio' && before.recording.videoUrl) {
           void recorder(`/recordings/${d!.id}?only=video`, { method: 'DELETE' }).catch(() => {});
-          return { ...d, recording: { ...before.recording, keep: 'audio', videoUrl: undefined, videoMb: undefined } };
+          return { ...d, recording: { ...before.recording, keep: 'audio', videoUrl: undefined, videoMb: undefined, qualities: undefined } };
         }
       }
       if (!before?.bot || !BOT_LIVE.has(before.status)) return d;
@@ -2229,6 +2229,15 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       const b = await body(req);
       const m = db.getDoc('meetings', String(b.id ?? '')) as any;
       if (!m?.bot) return json(res, 404, {});
+      const cleanQualities = (v: unknown) => (Array.isArray(v) ? [...new Set<number>(v.filter((q: unknown) => q === 360 || q === 480 || q === 720))].sort((x, y) => y - x) : []);
+      // The smaller video sizes, made after the meeting was already playable: only the sizes and storage change.
+      if (b.status === 'video-sizes') {
+        if (!m.recording?.videoUrl) return json(res, 200, { ignored: true });
+        const qualities = cleanQualities(b.qualities);
+        const videoMb = Number(b.videoMb);
+        saveMeeting({ ...m, recording: { ...m.recording, ...(qualities.length ? { qualities } : {}), ...(videoMb > 0 && videoMb < 1e6 ? { videoMb } : {}) } });
+        return json(res, 200, {});
+      }
       // Only a bot that's still out (or a transcription that was asked for) reports: a finished meeting's notes,
       // transcript and minutes stay as they are, whatever arrives later.
       if (!BOT_LIVE.has(m.status)) return json(res, 200, { ignored: true });
@@ -2250,7 +2259,8 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
         if (b.recording) {
           next.minutes = Math.max(1, Math.round(b.recording.seconds / 60));
           billing.noteBotMinutes(m.id, String(m.workspaceId), String(next.at ?? m.at ?? new Date().toISOString()), next.minutes);
-          const video = b.recording.videoMb ? { videoUrl: `/api/meet/video/${m.id}`, videoMb: b.recording.videoMb } : {};
+          const qualities = cleanQualities(b.recording.qualities);
+          const video = b.recording.videoMb ? { videoUrl: `/api/meet/video/${m.id}`, videoMb: b.recording.videoMb, ...(qualities.length ? { qualities } : {}) } : {};
           next.recording = { keep: b.recording.videoMb ? 'video' : 'audio', sizeMb: b.recording.sizeMb, seconds: b.recording.seconds, url: `/api/meet/audio/${m.id}`, ...video };
         }
         next.status = 'processing';
@@ -3522,7 +3532,9 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
         const ctrl = new AbortController();
         const wait = setTimeout(() => ctrl.abort(), 15_000);
         res.on('close', () => ctrl.abort());
-        const r = await recorder(`/recordings/${m.id}${meetId[1] === 'video' ? '/video' : ''}`, { headers: req.headers.range ? { range: String(req.headers.range) } : {}, signal: ctrl.signal }).catch(() => null);
+        // Video comes in sizes (?q=720, 480 or 360); the recorder picks the largest there is without one.
+        const q = meetId[1] === 'video' && /^(360|480|720)$/.test(url.searchParams.get('q') ?? '') ? `?q=${url.searchParams.get('q')}` : '';
+        const r = await recorder(`/recordings/${m.id}${meetId[1] === 'video' ? '/video' : ''}${q}`, { headers: req.headers.range ? { range: String(req.headers.range) } : {}, signal: ctrl.signal }).catch(() => null);
         clearTimeout(wait);
         if (!r?.ok || !r.body) return json(res, r?.status === 404 ? 404 : 502, { error: mark('Recording not available.') });
         const h: Record<string, string> = { 'cache-control': 'private, max-age=3600' };
@@ -4499,7 +4511,7 @@ setInterval(() => {
     const days = (workspaces().find((w) => w.id === m.workspaceId) as any)?.meetings?.downgradeAfter ?? 60;
     if (!days || now - Date.parse(m.at) < days * 86_400_000) continue;
     void recorder(`/recordings/${m.id}?only=video`, { method: 'DELETE' }).then(
-      () => saveMeeting({ ...m, recording: { ...m.recording, keep: 'audio', videoUrl: undefined, videoMb: undefined }, log: [...(m.log ?? []), meetLine(`Video turned into audio after ${days} days`)] }),
+      () => saveMeeting({ ...m, recording: { ...m.recording, keep: 'audio', videoUrl: undefined, videoMb: undefined, qualities: undefined }, log: [...(m.log ?? []), meetLine(`Video turned into audio after ${days} days`)] }),
       () => {},
     );
   }

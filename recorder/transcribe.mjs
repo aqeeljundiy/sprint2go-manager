@@ -188,6 +188,35 @@ export function cutsPerMinute(file) {
   });
 }
 
+// The sound of a recording on its own, as Opus in WebM (copied, not re-encoded).
+export async function extractAudio(file, out) {
+  const tmp = `${out}.extracting.webm`;
+  try {
+    await run(FFMPEG, ['-hide_banner', '-v', 'error', '-y', '-i', file, '-vn', '-map', '0:a:0', '-c:a', 'copy', tmp]);
+    if (!(await stat(tmp).catch(() => null))?.size) throw new Error('no sound in the recording');
+    await rename(tmp, out);
+  } finally {
+    await rm(tmp, { force: true });
+  }
+}
+
+// One streamable size of a recording: H.264 + AAC in MP4, index at the front so it starts at once,
+// a seek point every 4 s. Runs at low priority so meetings being recorded aren't slowed.
+// keepVideo: the recording is already this size, so its picture is copied as it is (seconds, not minutes).
+export async function compressVideo(file, out, height, { keepVideo = false } = {}) {
+  const tmp = `${out}.part.mp4`;
+  const nice = process.platform === 'linux' ? ['nice', ['-n', '10', FFMPEG]] : [FFMPEG, []];
+  try {
+    await run(nice[0], [...nice[1], '-hide_banner', '-v', 'error', '-y', '-i', file,
+      ...(keepVideo ? ['-c:v', 'copy'] : ['-vf', `scale=-2:${height}`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', height >= 480 ? '28' : '29', '-g', '40', '-pix_fmt', 'yuv420p', '-threads', '2']),
+      '-c:a', 'aac', '-b:a', height >= 480 ? '96k' : '64k', '-movflags', '+faststart', tmp]);
+    if (!(await stat(tmp).catch(() => null))?.size) throw new Error('empty file');
+    await rename(tmp, out);
+  } finally {
+    await rm(tmp, { force: true });
+  }
+}
+
 // How smooth a video is: frames a second, and how often (and how long) the picture froze for over half
 // a second because frames were missing. null if it can't be read.
 export async function videoSmoothness(file) {

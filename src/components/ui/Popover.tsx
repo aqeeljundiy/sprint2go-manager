@@ -134,6 +134,8 @@ export function Popover({
   }, [open, onClose, anchor]);
 
   if (!open) return null;
+  // In full screen (a video player) only the full-screen element is drawn, so the popover goes inside it.
+  const host = (document.fullscreenElement as HTMLElement | null) ?? document.body;
 
   if (sheet) {
     return createPortal(
@@ -144,7 +146,7 @@ export function Popover({
           {children}
         </div>
       </div>,
-      document.body,
+      host,
     );
   }
 
@@ -158,6 +160,6 @@ export function Popover({
     >
       {children}
     </div>,
-    document.body,
+    host,
   );
 }

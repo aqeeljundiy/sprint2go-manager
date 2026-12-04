@@ -52,6 +52,10 @@ import {
   Mail,
   MessageSquare,
   PenLine,
+  RotateCcw,
+  RotateCw,
+  Maximize,
+  Minimize,
 } from 'lucide-react';
 import type { CalEvent, Client, Meeting, MeetingSettings, MeetingType, Role, Todo, User, Workspace } from '../types';
 import { relative, fullDate } from '../utils';
@@ -485,6 +489,71 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
   const real = (keep === 'audio' || keep === 'video') && !!m.recording?.url;
   const isVideo = keep === 'video' && !!m.recording?.videoUrl;
   const duration = real && m.recording?.seconds ? m.recording.seconds * 1000 : (m.minutes || 1) * 60_000;
+  // Video comes in sizes (720p, 480p, 360p, largest first). The size picked is remembered per browser; the default
+  // is 720p, or 480p on a phone.
+  const qualities = isVideo ? m.recording?.qualities ?? [] : [];
+  const qKey = qualities.join();
+  const startQ = () => {
+    const want = Number(localStorage.getItem('s2g.videoQuality')) || (window.matchMedia('(max-width: 767px)').matches ? 480 : 720);
+    return qualities.find((x) => x <= want) ?? qualities[qualities.length - 1] ?? 0;
+  };
+  const [quality, setQuality] = useState(startQ);
+  useEffect(() => setQuality(startQ()), [m.id, qKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [rate, setRate] = useState(1);
+  const [buffering, setBuffering] = useState(false);
+  const [full, setFull] = useState(false);
+  const [menu, setMenu] = useState<'rate' | 'quality' | null>(null);
+  const playerEl = useRef<HTMLDivElement>(null);
+  const rateBtn = useRef<HTMLButtonElement>(null);
+  const qualityBtn = useRef<HTMLButtonElement>(null);
+  const resumeAt = useRef<number | null>(null); // where to carry on after switching size
+  useEffect(() => {
+    if (audio.current) audio.current.playbackRate = rate;
+  }, [rate]);
+  useEffect(() => {
+    const on = () => setFull(!!document.fullscreenElement && document.fullscreenElement === playerEl.current);
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
+  const pickQuality = (h: number) => {
+    setMenu(null);
+    if (h === quality) return;
+    resumeAt.current = audio.current?.currentTime ?? time / 1000;
+    localStorage.setItem('s2g.videoQuality', String(h));
+    setQuality(h);
+  };
+  // A new size (or a fresh load): same place, same speed, and playing on if it was.
+  const onLoaded = (e: React.SyntheticEvent<HTMLMediaElement>) => {
+    const el = e.currentTarget;
+    if (resumeAt.current !== null) el.currentTime = resumeAt.current;
+    resumeAt.current = null;
+    el.playbackRate = rate;
+    if (playing) void el.play().catch(() => setPlaying(false));
+  };
+  const skip = (ms: number) => {
+    const to = Math.max(0, Math.min(duration, time + ms));
+    setTime(to);
+    if (real && audio.current) audio.current.currentTime = to / 1000;
+  };
+  const toggleFull = () => {
+    const el = playerEl.current;
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    else if (el?.requestFullscreen) void el.requestFullscreen().catch(() => {});
+    else (audio.current as HTMLVideoElement & { webkitEnterFullscreen?: () => void })?.webkitEnterFullscreen?.(); // iPhone
+  };
+  const mediaEvents = {
+    preload: 'metadata' as const,
+    onLoadedMetadata: onLoaded,
+    onTimeUpdate: (e: React.SyntheticEvent<HTMLMediaElement>) => setTime(e.currentTarget.currentTime * 1000),
+    onEnded: () => setPlaying(false),
+    // The video's own pause and play (iPhone full screen, media keys) keep the buttons in step.
+    onPlay: () => setPlaying(true),
+    onPause: (e: React.SyntheticEvent<HTMLMediaElement>) => !e.currentTarget.ended && resumeAt.current === null && setPlaying(false),
+    onWaiting: () => setBuffering(true),
+    onPlaying: () => setBuffering(false),
+    onCanPlay: () => setBuffering(false),
+    onSeeked: () => setBuffering(false),
+  };
 
   useEffect(() => {
     if (real) {
@@ -901,11 +970,11 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
                 <span>{status === 'recording' ? t('Recording in progress. It appears here when the meeting ends.') : status === 'failed' || status === 'stopped' ? t('There is no recording for this meeting.') : t('The recording appears here after the meeting.')}</span>
               </div>
             ) : (
-              <div className={`m-player ${keep}${playing ? ' is-playing' : ''}`}>
+              <div ref={playerEl} className={`m-player ${keep}${playing ? ' is-playing' : ''}${playing && buffering ? ' is-buffering' : ''}`}>
                 {isVideo ? (
-                  <video ref={audio as React.RefObject<HTMLVideoElement>} className="m-video-el" src={m.recording!.videoUrl} preload="metadata" playsInline onClick={() => setPlaying((x) => !x)} onTimeUpdate={(e) => setTime(e.currentTarget.currentTime * 1000)} onEnded={() => setPlaying(false)} />
+                  <video ref={audio as React.RefObject<HTMLVideoElement>} className="m-video-el" src={quality ? `${m.recording!.videoUrl}?q=${quality}` : m.recording!.videoUrl} playsInline onClick={() => setPlaying((x) => !x)} {...mediaEvents} />
                 ) : (
-                  real && <audio ref={audio as React.RefObject<HTMLAudioElement>} src={m.recording!.url} preload="metadata" onTimeUpdate={(e) => setTime(e.currentTarget.currentTime * 1000)} onEnded={() => setPlaying(false)} />
+                  real && <audio ref={audio as React.RefObject<HTMLAudioElement>} src={m.recording!.url} {...mediaEvents} />
                 )}
                 {keep === 'audio' && (
                   <span className="voice-wave playing-static">
@@ -915,14 +984,57 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
                   </span>
                 )}
                 <button className="m-play" onClick={() => setPlaying((x) => !x)} aria-label={playing ? t('Pause') : t('Play')}>
-                  {playing ? <Pause size={20} /> : <Play size={20} />}
+                  {playing && buffering ? <span className="m-spin" aria-hidden /> : playing ? <Pause size={20} /> : <Play size={20} />}
                 </button>
-                <div className="m-bar" onClick={(e) => seek(((e.clientX - e.currentTarget.getBoundingClientRect().left) / e.currentTarget.clientWidth) * duration)}>
-                  <span style={{ width: `${(time / duration) * 100}%` }} />
+                <div className="m-controls">
+                  <button type="button" className="m-ctl m-skip" onClick={() => skip(-10_000)} aria-label={t('Back 10 seconds')} title={t('Back 10 seconds')}>
+                    <RotateCcw size={16} />
+                  </button>
+                  <button type="button" className="m-ctl m-skip" onClick={() => skip(10_000)} aria-label={t('Forward 10 seconds')} title={t('Forward 10 seconds')}>
+                    <RotateCw size={16} />
+                  </button>
+                  <div className="m-bar" onClick={(e) => seek(((e.clientX - e.currentTarget.getBoundingClientRect().left) / e.currentTarget.clientWidth) * duration)}>
+                    <span style={{ width: `${Math.min(100, (time / duration) * 100)}%` }} />
+                  </div>
+                  <span className="m-time">
+                    {mmss(time)} / {mmss(duration)}
+                  </span>
+                  {real && (
+                    <button ref={rateBtn} type="button" className={`m-ctl m-ctl-text${menu === 'rate' ? ' on' : ''}`} onClick={() => setMenu(menu === 'rate' ? null : 'rate')} aria-label={t('Playback speed')} title={t('Playback speed')}>
+                      {rate}×
+                    </button>
+                  )}
+                  {qualities.length > 1 && (
+                    <button ref={qualityBtn} type="button" className={`m-ctl m-ctl-text${menu === 'quality' ? ' on' : ''}`} onClick={() => setMenu(menu === 'quality' ? null : 'quality')} aria-label={t('Video quality')} title={t('Video quality')}>
+                      {quality}p
+                    </button>
+                  )}
+                  {isVideo && (
+                    <button type="button" className="m-ctl" onClick={toggleFull} aria-label={full ? t('Exit full screen') : t('Full screen')} title={full ? t('Exit full screen') : t('Full screen')}>
+                      {full ? <Minimize size={16} /> : <Maximize size={16} />}
+                    </button>
+                  )}
                 </div>
-                <span className="m-time">
-                  {mmss(time)} / {mmss(duration)}
-                </span>
+                <Popover anchor={rateBtn} open={menu === 'rate'} onClose={() => setMenu(null)} width={150} title={t('Playback speed')} align="end" menu>
+                  <div className="sel-pop">
+                    {[1, 1.25, 1.5, 2].map((r) => (
+                      <button key={r} type="button" className="sel-opt" aria-selected={r === rate} onClick={() => (setRate(r), setMenu(null))}>
+                        <span className="sel-label">{r === 1 ? t('Normal') : `${r}×`}</span>
+                        {r === rate && <Check size={14} className="sel-check" />}
+                      </button>
+                    ))}
+                  </div>
+                </Popover>
+                <Popover anchor={qualityBtn} open={menu === 'quality'} onClose={() => setMenu(null)} width={150} title={t('Video quality')} align="end" menu>
+                  <div className="sel-pop">
+                    {qualities.map((h) => (
+                      <button key={h} type="button" className="sel-opt" aria-selected={h === quality} onClick={() => pickQuality(h)}>
+                        <span className="sel-label">{h}p</span>
+                        {h === quality && <Check size={14} className="sel-check" />}
+                      </button>
+                    ))}
+                  </div>
+                </Popover>
               </div>
             )}
             {status === 'done' && (

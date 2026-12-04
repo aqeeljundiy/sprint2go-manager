@@ -5,7 +5,7 @@
 //   POST   /bots                 { id, url, botName, callback, stt?, names?, announce? }  start a bot
 //   POST   /bots/:id/stop        ask the bot to leave (it still transcribes what it has)
 //   GET    /recordings/:id       the audio (WebM/Opus), with Range support for seeking
-//   GET    /recordings/:id/video the video, when the meeting was recorded with video
+//   GET    /recordings/:id/video the video (MP4, ?q=720|480|360), when the meeting was recorded with video
 //   POST   /recordings/:id/transcribe  { stt, names, callback }  transcribe the audio again (another language, say)
 //   DELETE /recordings/:id       remove the audio and video   (?only=video removes just the video)
 //   GET    /health               { ok, bots }
@@ -29,6 +29,7 @@ if (!SECRET) { console.error('Set RECORDER_SECRET'); process.exit(1); }
 mkdirSync(REC_DIR, { recursive: true });
 
 const bots = new Map();   // id -> child process
+const QUALITIES = [720, 480, 360];   // the video sizes a recording is compressed to after the meeting (bot.mjs)
 const safeId = (s) => /^[\w-]{4,80}$/.test(s || '');
 
 function authed(req) {
@@ -100,10 +101,17 @@ createServer(async (req, res) => {
     const rec = pathname.match(/^\/recordings\/([\w-]+)(\/video)?$/);
     if (rec && safeId(rec[1])) {
       const video = !!rec[2];
-      const file = join(REC_DIR, `${rec[1]}${video ? '.video' : ''}.webm`);
+      // Video: the compressed MP4 at the size asked for (?q=720, 480 or 360), else the largest there is,
+      // else the older WebM from before the MP4s.
+      const q = Number(new URL(req.url, 'http://x').searchParams.get('q'));
+      const mp4 = (h) => join(REC_DIR, `${rec[1]}.v${h}.mp4`);
+      const file = !video ? join(REC_DIR, `${rec[1]}.webm`)
+        : (QUALITIES.includes(q) && existsSync(mp4(q)) ? mp4(q) : QUALITIES.map(mp4).find((f) => existsSync(f))) ?? join(REC_DIR, `${rec[1]}.video.webm`);
+      const type = !video ? 'audio/webm' : file.endsWith('.mp4') ? 'video/mp4' : 'video/webm';
       if (req.method === 'DELETE') {
         const only = new URL(req.url, 'http://x').searchParams.get('only');
         rmSync(join(REC_DIR, `${rec[1]}.video.webm`), { force: true });
+        for (const h of QUALITIES) rmSync(mp4(h), { force: true });
         if (only !== 'video') for (const f of [`${rec[1]}.webm`, `${rec[1]}.captions.json`]) rmSync(join(REC_DIR, f), { force: true });
         return json(res, 200, { ok: true });
       }
@@ -115,10 +123,10 @@ createServer(async (req, res) => {
         const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
         const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
         if (start >= size || start > end) { res.writeHead(416, { 'content-range': `bytes */${size}` }); return res.end(); }
-        res.writeHead(206, { 'content-type': video ? 'video/webm' : 'audio/webm', 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': end - start + 1 });
+        res.writeHead(206, { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': end - start + 1 });
         return createReadStream(file, { start, end }).pipe(res);
       }
-      res.writeHead(200, { 'content-type': video ? 'video/webm' : 'audio/webm', 'accept-ranges': 'bytes', 'content-length': size });
+      res.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes', 'content-length': size });
       return createReadStream(file).pipe(res);
     }
     return json(res, 404, { error: 'Not found' });
