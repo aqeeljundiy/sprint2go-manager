@@ -56,6 +56,8 @@ import {
   RotateCw,
   Maximize,
   Minimize,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type { CalEvent, Client, Meeting, MeetingSettings, MeetingType, Role, Todo, User, Workspace } from '../types';
 import { relative, fullDate } from '../utils';
@@ -553,6 +555,7 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
   const [rate, setRate] = useState(1);
   const [buffering, setBuffering] = useState(false);
   const [full, setFull] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [menu, setMenu] = useState<'rate' | 'quality' | null>(null);
   const playerEl = useRef<HTMLDivElement>(null);
   const rateBtn = useRef<HTMLButtonElement>(null);
@@ -1034,6 +1037,9 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
                   {playing && buffering ? <span className="m-spin" aria-hidden /> : playing ? <Pause size={20} /> : <Play size={20} />}
                 </button>
                 <div className="m-controls">
+                  <button type="button" className="m-ctl" onClick={() => setPlaying((x) => !x)} aria-label={playing ? t('Pause') : t('Play')} title={playing ? t('Pause') : t('Play')}>
+                    {playing ? <Pause size={16} /> : <Play size={16} />}
+                  </button>
                   <button type="button" className="m-ctl m-skip" onClick={() => skip(-10_000)} aria-label={t('Back 10 seconds')} title={t('Back 10 seconds')}>
                     <RotateCcw size={16} />
                   </button>
@@ -1054,6 +1060,21 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
                   {qualities.length > 1 && (
                     <button ref={qualityBtn} type="button" className={`m-ctl m-ctl-text${menu === 'quality' ? ' on' : ''}`} onClick={() => setMenu(menu === 'quality' ? null : 'quality')} aria-label={t('Video quality')} title={t('Video quality')}>
                       {quality}p
+                    </button>
+                  )}
+                  {real && (
+                    <button
+                      type="button"
+                      className="m-ctl"
+                      onClick={() => {
+                        const next = !muted;
+                        setMuted(next);
+                        if (audio.current) audio.current.muted = next;
+                      }}
+                      aria-label={muted ? t('Unmute') : t('Mute')}
+                      title={muted ? t('Unmute') : t('Mute')}
+                    >
+                      {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
                     </button>
                   )}
                   {isVideo && (

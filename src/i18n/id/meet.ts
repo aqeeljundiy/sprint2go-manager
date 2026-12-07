@@ -411,6 +411,8 @@ const id: Record<string, string> = {
   'Let the notetaker in from the meeting.': 'Izinkan notetaker masuk dari rapat.',
   'Taking longer than usual: the AI service is slow right now. If it doesn’t answer, another one takes over.': 'Lebih lama dari biasanya: layanan AI sedang lambat. Jika tidak menjawab, layanan lain mengambil alih.',
   'The name, summary and tasks appear here when this is done.': 'Nama, ringkasan, dan tugas muncul di sini setelah selesai.',
+  'Mute': 'Bisukan',
+  'Unmute': 'Bunyikan',
 };
 
 export default id;

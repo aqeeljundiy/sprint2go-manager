@@ -118,7 +118,7 @@ async function stopPulseRecording() {
 // compressed into MP4s the app can stream (QUALITIES). Recording in the page stays only as a fallback.
 const SCREEN_W = 1280;
 const SCREEN_H = 720;
-const SCREEN_FPS = 10;
+const SCREEN_FPS = 15;
 const QUALITIES = [720, 480, 360];
 const captureFile = join(recDir, `${id}.capture.mkv`);
 const qualityFile = (h) => join(recDir, `${id}.v${h}.mp4`);
@@ -231,7 +231,9 @@ async function launchBrowser({ viaProxy = false } = {}) {
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
     '--no-first-run', '--no-default-browser-check',
     '--lang=en-US', '--accept-lang=en-US,en',
-    process.platform === 'linux' ? '--kiosk' : '--window-size=1280,807',
+    // Kiosk alone left Chrome about 1050 px wide on the server's screen (no window manager there), so the
+    // recording had a black strip on the right (7 Dec 2026). The window size makes it fill the screen.
+    ...(process.platform === 'linux' ? ['--kiosk', '--window-size=1280,720', '--start-fullscreen'] : ['--window-size=1280,807']),
     '--window-position=0,0',
     ...(process.platform === 'linux' ? ['--disable-gpu', '--disable-software-rasterizer'] : []),
     '--disable-extensions', '--disable-sync', '--disable-component-update', '--disable-default-apps',
@@ -240,7 +242,9 @@ async function launchBrowser({ viaProxy = false } = {}) {
     // on the server (a test tone into the bot's sound device); in-process with a 4096-sample buffer and
     // PULSE_LATENCY_MSEC=200 (chromeEnv), none.
     '--disable-features=Translate,MediaRouter,OptimizationHints,CalculateNativeWinOcclusion,InterestFeedContentSuggestions,AudioServiceOutOfProcess',
-    ...(process.platform === 'linux' ? ['--audio-buffer-size=4096'] : []),
+    // A busy server (load 24 on 12 cores on 7 Dec 2026) still cut the sound ~30 times a minute at 4096:
+    // a larger buffer only adds delay, which a recording doesn't mind.
+    ...(process.platform === 'linux' ? ['--audio-buffer-size=8192'] : []),
     '--metrics-recording-only', '--no-pings',
   ];
   if (HEADLESS) flags.push('--headless=new');
@@ -257,7 +261,7 @@ async function launchBrowser({ viaProxy = false } = {}) {
   // looks wrong in two ways a real laptop doesn't: no camera at all, and a clock in UTC. Tested on the
   // live server against an ask-to-join meeting: refused every time without these, in the waiting room
   // every time with them. The fake camera stays off and the fake microphone plays silence.
-  const chromeEnv = { ...process.env, LANG: 'en_US.UTF-8', LANGUAGE: 'en_US:en', ...(sinkModule ? { PULSE_SINK: SINK, PULSE_LATENCY_MSEC: '200' } : {}), ...(display ? { DISPLAY: display } : {}) };
+  const chromeEnv = { ...process.env, LANG: 'en_US.UTF-8', LANGUAGE: 'en_US:en', ...(sinkModule ? { PULSE_SINK: SINK, PULSE_LATENCY_MSEC: '500' } : {}), ...(display ? { DISPLAY: display } : {}) };
   if (process.platform === 'linux') {
     const silence = join(profileDir, 'silence.wav');
     const wav = Buffer.alloc(44 + 48000 * 2);   // 1 s of 48 kHz mono 16-bit silence, looped by Chrome
@@ -483,6 +487,7 @@ async function main() {
     if (tick % 5) continue;
     await platform.ensureMuted?.(page, log);
     await platform.dismissDialogs?.(page);
+    await platform.cleanView?.(page);
     const s = await platform.state(page);
     if (s === 'ended' || s === 'denied') { log('The meeting ended'); assembler.flush(); return finish(page); }
     if (Date.now() - recStart > MAX_MEETING_MS) { log('Hit the maximum meeting length'); assembler.flush(); return finish(page); }

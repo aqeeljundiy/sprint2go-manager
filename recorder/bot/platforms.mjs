@@ -209,7 +209,8 @@ export const meet = {
   async spotlight(page, log) {
     try {
       if (!(await clickButton(page, [/^More options$/i], { timeout: 4000 }))) return;
-      const item = page.getByRole('menuitem', { name: /Change layout/i }).first();
+      // "Change layout" was renamed "Adjust view" (it failed on 7 Dec 2026 and Chrome drew all six videos).
+      const item = page.getByRole('menuitem', { name: /Change layout|Adjust view/i }).first();
       await item.waitFor({ timeout: 3000 });
       await item.click();
       const spot = page.getByRole('radio', { name: /Spotlight/i }).first();
@@ -224,6 +225,45 @@ export const meet = {
     }
   },
 
+  // The recording shows the people only: Meet's own top bar and controls are made see-through and its captions are
+  // taken out of the picture (still in the page, so they're read for speaker names). Run again every few seconds,
+  // because Meet redraws them. The buttons still work for the bot (Playwright clicks see-through ones).
+  async cleanView(page) {
+    await page.evaluate(() => {
+      const W = innerWidth;
+      const H = innerHeight;
+      const hide = (el) => {
+        if (!el || el.dataset.s2gHidden) return;
+        el.dataset.s2gHidden = '1';
+        el.style.setProperty('opacity', '0', 'important');
+      };
+      // The full-width bar along the top or bottom edge that holds this element.
+      const barOf = (from, edge) => {
+        for (let el = from; el && el !== document.body; el = el.parentElement) {
+          const r = el.getBoundingClientRect();
+          if (r.width >= W * 0.85 && r.height <= H * 0.3 && (edge === 'bottom' ? r.bottom >= H - 8 : r.top <= 8)) return el;
+        }
+        return null;
+      };
+      const leave = document.querySelector('button[aria-label*="Leave call" i]');
+      if (leave) hide(barOf(leave, 'bottom'));
+      const code = (location.pathname.match(/[a-z]{3}-[a-z]{4}-[a-z]{3}/) || [])[0];
+      const top = [...document.querySelectorAll('button[aria-label*="Meeting details" i], button[aria-label*="meeting info" i]')][0]
+        ?? (code ? [...document.querySelectorAll('div,span')].find((e) => e.childElementCount === 0 && e.textContent.trim() === code) : null);
+      if (top) hide(barOf(top, 'top'));
+      // Anything else small pinned to the bottom corners (the Gemini and chat buttons in some layouts).
+      for (const b of document.querySelectorAll('button')) {
+        const r = b.getBoundingClientRect();
+        if (r.width && r.bottom >= H - 8 && r.height < 90 && (r.left < 120 || r.right > W - 220)) hide(b.parentElement);
+      }
+      const cap = document.querySelector('[role="region"][aria-label*="aption" i]') || document.querySelector('[jsname="dsyhDe"]');
+      if (cap && !cap.dataset.s2gHidden) {
+        cap.dataset.s2gHidden = '1';
+        for (const [k, v] of [['position', 'fixed'], ['left', '0'], ['top', '0'], ['width', '900px'], ['opacity', '0'], ['pointer-events', 'none'], ['z-index', '-1']]) cap.style.setProperty(k, v, 'important');
+      }
+    }).catch(() => {});
+  },
+
   async afterJoin(page, log, { captionLanguage } = {}) {
     await this.ensureMuted(page, log);
     await dismissMeetDialogs(page, log);
@@ -233,6 +273,7 @@ export const meet = {
     if (!on) await page.keyboard.press('c');
     log(on ? 'Captions turned on' : 'Captions toggled with keyboard shortcut');
     if (captionLanguage) await this.captionLanguage(page, captionLanguage, log);
+    await this.cleanView(page);
   },
 
   // Meet captions in English unless told otherwise: More options → Settings → Captions → Meeting language.

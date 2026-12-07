@@ -2996,9 +2996,8 @@ kbd {
   opacity: 0;
   transform: scale(0.92);
 }
-.m-player.video.is-playing:hover .m-play {
-  opacity: 1;
-  transform: none;
+.m-player.video.is-playing .m-play {
+  pointer-events: none;
 }
 
 /* The player's controls: one row along the bottom (skip, progress, time, speed, size, full screen). */
