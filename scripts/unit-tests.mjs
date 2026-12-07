@@ -487,7 +487,8 @@ await test('Auto-join: only events about to start, with a Meet or Zoom link, tha
   assert.equal(ajSent[0].createdBy, 'aj-ana');
   assert.equal(ajSent[0].eventId, 'soon');
   assert.equal(ajSent[0].bot, true);
-  assert.equal(ajSent[0].botName, 'AJ Notetaker');
+  // Each person's own notetaker: the calendar owner's name for it, else "<first name>'s Notetaker" (not the company's).
+  assert.equal(ajSent[0].botName, 'Ana’s Notetaker');
   assert.equal((await autojoin.runAutoJoin(ajDeps, T0 + 30_000)).length, 0, 'never twice');
   const later = await autojoin.runAutoJoin(ajDeps, T0 + 9 * 60_000);
   assert.deepEqual(later.map((x) => x.eventId), ['later']);

@@ -35,8 +35,6 @@ const api = async <T,>(wsId: string, path: string, method: 'GET' | 'POST' = 'GET
   if (!r.ok) throw new Error(d.error ? t(d.error) : t('Could not reach the server.'));
   return d as T;
 };
-// DEMO ONLY: no server, so the sign-in is played out with a made-up code.
-const DEMO_CODE = 'ABCD-12345';
 
 /** "Plus", "Pro", "Team": ChatGPT sends its plan in lower case. */
 const planName = (p: string | null) => (p ? p.charAt(0).toUpperCase() + p.slice(1) : null);
@@ -88,7 +86,8 @@ export function AIChatGPT({ wsId, canManage, toast }: { wsId: string; canManage:
     setErr(null);
     setLogin(null);
     setBusy(true);
-    if (!server.on) return (setLogin({ id: 'login-demo', state: 'running', url: 'https://auth.openai.com/codex/device', code: DEMO_CODE, error: null }), setBusy(false));
+    // DEMO ONLY: no server, so the sign-in is played out with a made-up code.
+    if (!server.on) return (setLogin({ id: 'login-demo', state: 'running', url: 'https://auth.openai.com/codex/device', code: 'ABCD-12345', error: null }), setBusy(false));
     void api<Login>(wsId, '/login', 'POST')
       .then((l) => (l.state === 'failed' ? setErr(l.error ? t('The sign-in didn’t start: {why}', { why: l.error }) : t('The sign-in didn’t start. Try again.')) : setLogin(l)), (e: Error) => setErr(e.message))
       .finally(() => setBusy(false));
