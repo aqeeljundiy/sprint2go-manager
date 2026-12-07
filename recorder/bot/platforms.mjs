@@ -285,17 +285,55 @@ export const meet = {
     }
   },
 
-  async afterJoin(page, log, { captionLanguage, botName = '' } = {}) {
+  // How much video Meet sends the bot. Decoding everyone's video is most of the bot's work (about 1.5 to 2 cores with
+  // six cameras on 7 Dec 2026), so: none at all when only sound is kept, one low-resolution video when video is kept.
+  // Meet: More options, Settings, Video, "Receive resolution".
+  async receive(page, mode, log) {
+    const wanted = mode === 'audio' ? [/^Audio only/i] : [/360p\)?,? one video at a time/i, /one video at a time/i, /Standard definition/i, /360p/i];
+    try {
+      if (!(await clickButton(page, [/^More options$/i], { timeout: 4000 }))) throw new Error('no menu');
+      const item = page.getByRole('menuitem', { name: /Settings$/i }).first();
+      await item.waitFor({ timeout: 3000 });
+      await item.click();
+      const tab = page.getByRole('tab', { name: /^Video/i }).first();
+      await tab.waitFor({ timeout: 4000 });
+      await tab.click();
+      const box = page.getByRole('combobox', { name: /Receive resolution|Maximum receive/i }).first();
+      await box.waitFor({ timeout: 4000 });
+      await box.click();
+      let picked = '';
+      for (const name of wanted) {
+        const opt = page.getByRole('option', { name }).first();
+        if (await opt.count()) {
+          picked = (await opt.innerText().catch(() => '')).trim();
+          await opt.click({ timeout: 3000 });
+          break;
+        }
+      }
+      await page.keyboard.press('Escape').catch(() => {});
+      await clickButton(page, [/^Close dialog$/i, /^Close$/i]);
+      log(picked ? `Takes in less video: ${picked.replace(/\s+/g, ' ')}` : 'Could not find a lower receive setting (kept Meet’s default)');
+    } catch {
+      await page.keyboard.press('Escape').catch(() => {});
+      log('Could not lower the video Meet sends the bot (kept the default)');
+    }
+  },
+
+  async afterJoin(page, log, { captionLanguage, botName = '', video = true } = {}) {
     await this.ensureMuted(page, log);
     await dismissMeetDialogs(page, log);
-    await this.spotlight(page, log);
+    await this.receive(page, video ? 'low' : 'audio', log);
+    // Only sound: nothing on screen is recorded, so the layout and the tiles don't matter.
+    if (video) await this.spotlight(page, log);
     // Captions on: the toolbar button, else the "c" keyboard shortcut.
     const on = await clickButton(page, [/Turn on captions/i], { timeout: 8000 });
     if (!on) await page.keyboard.press('c');
     log(on ? 'Captions turned on' : 'Captions toggled with keyboard shortcut');
     if (captionLanguage) await this.captionLanguage(page, captionLanguage, log);
-    await this.hideSelf(page, botName, log);
-    await this.cleanView(page, botName);
+    if (video) {
+      await this.hideSelf(page, botName, log);
+      await this.cleanView(page, botName);
+    }
   },
 
   // Meet captions in English unless told otherwise: More options → Settings → Captions → Meeting language.

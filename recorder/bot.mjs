@@ -462,7 +462,7 @@ async function main() {
 
   // Meet's live captions in the company's main meeting language (they default to English).
   const lang = job.stt?.languages?.[0] || job.stt?.language || 'auto';
-  await platform.afterJoin(page, log, { botName: job.botName, captionLanguage: LANGUAGES[lang]?.meet && lang !== 'en' ? { name: LANGUAGES[lang].label.split(' (')[0], pattern: LANGUAGES[lang].meet } : null });
+  await platform.afterJoin(page, log, { botName: job.botName, video: wantVideo, captionLanguage: LANGUAGES[lang]?.meet && lang !== 'en' ? { name: LANGUAGES[lang].label.split(' (')[0], pattern: LANGUAGES[lang].meet } : null });
   if (job.announce !== false) await platform.announce(page, `Hi, I'm ${job.botName}. I'm recording this meeting${wantVideo ? '' : "'s audio"} and taking notes.`, log);
 
   const assembler = new CaptionAssembler((speaker, text, at) => {
@@ -487,7 +487,7 @@ async function main() {
     if (tick % 5) continue;
     await platform.ensureMuted?.(page, log);
     await platform.dismissDialogs?.(page);
-    await platform.cleanView?.(page, job.botName);
+    if (wantVideo) await platform.cleanView?.(page, job.botName);
     const s = await platform.state(page);
     if (s === 'ended' || s === 'denied') { log('The meeting ended'); assembler.flush(); return finish(page); }
     if (Date.now() - recStart > MAX_MEETING_MS) { log('Hit the maximum meeting length'); assembler.flush(); return finish(page); }
