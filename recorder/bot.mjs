@@ -3,7 +3,7 @@
 // back to sprint2go by HTTP: status, log lines, live captions, and at the end the transcript.
 // Audio only: the meeting's mixed sound, recorded as Opus in WebM.
 import { chromium } from 'playwright';
-import { cpSync, createWriteStream, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, createWriteStream, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -445,6 +445,7 @@ async function main() {
     }, 20000);
   }
   recStart = startedAt.capture || startedAt.pulse || startedAt.page;
+  try { cpuAtStart = cpuParts(); } catch {}
   await setStatus('recording');
   await post({ startedAt: new Date(recStart).toISOString() });
   // The meeting's name as Google Meet shows it (a calendar meeting's title), so a meeting sent by link is named
@@ -500,7 +501,50 @@ async function main() {
   }
 }
 
+/* ---------- where the CPU goes (Linux): logged at the end of each meeting, to find what to cut ---------- */
+
+/** CPU seconds so far for each part: Chrome by process type, the capture ffmpeg, the bot itself. */
+function cpuParts() {
+  if (process.platform !== 'linux') return null;
+  const procs = new Map();
+  for (const pid of readdirSync('/proc').filter((d) => /^\d+$/.test(d))) {
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+      const f = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+      const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8');
+      procs.set(Number(pid), { ppid: Number(f[1]), sec: (Number(f[11]) + Number(f[12])) / 100, type: /--type=([\w-]+)/.exec(cmd)?.[1] ?? '' });
+    } catch {}
+  }
+  const under = (root) => {
+    const out = [];
+    const walk = (pid) => { for (const [c, p] of procs) if (p.ppid === pid) (out.push(c), walk(c)); };
+    if (procs.has(root)) (out.push(root), walk(root));
+    return out;
+  };
+  const parts = { bot: procs.get(process.pid)?.sec ?? 0 };
+  if (captureProc?.pid) parts.capture = under(captureProc.pid).reduce((n, pid) => n + procs.get(pid).sec, 0);
+  if (chromeProc?.pid) {
+    for (const pid of under(chromeProc.pid)) {
+      const p = procs.get(pid);
+      const key = p.type === 'renderer' ? 'chrome page' : p.type === 'gpu-process' ? 'chrome drawing' : p.type === 'utility' ? 'chrome network and sound' : p.type ? `chrome ${p.type}` : 'chrome main';
+      parts[key] = (parts[key] ?? 0) + p.sec;
+    }
+  }
+  return parts;
+}
+let cpuAtStart = null;
+function logCpu() {
+  const end = cpuParts();
+  if (!end || !cpuAtStart || !recStart) return;
+  const secs = (Date.now() - recStart) / 1000;
+  if (secs < 30) return;
+  const rows = Object.entries(end).map(([k, v]) => [k, Math.max(0, v - (cpuAtStart[k] ?? 0)) / secs]).filter(([, c]) => c >= 0.01).sort((a, b) => b[1] - a[1]);
+  const total = rows.reduce((n, [, c]) => n + c, 0);
+  log(`CPU while recording: ${total.toFixed(2)} cores in all (${rows.map(([k, c]) => `${k} ${c.toFixed(2)}`).join(', ')})`);
+}
+
 async function finish(page, finalStatus) {
+  try { logCpu(); } catch {}
   if (recStart && !captureUsed) {
     await stopRecorder(page);
     await Promise.race([stopTrackRecorders(page), sleep(15000)]);
