@@ -228,8 +228,8 @@ export const meet = {
   // The recording shows the people only: Meet's own top bar and controls are made see-through and its captions are
   // taken out of the picture (still in the page, so they're read for speaker names). Run again every few seconds,
   // because Meet redraws them. The buttons still work for the bot (Playwright clicks see-through ones).
-  async cleanView(page) {
-    await page.evaluate(() => {
+  async cleanView(page, botName = '') {
+    await page.evaluate((botName) => {
       const W = innerWidth;
       const H = innerHeight;
       const hide = (el) => {
@@ -256,15 +256,36 @@ export const meet = {
         const r = b.getBoundingClientRect();
         if (r.width && r.bottom >= H - 8 && r.height < 90 && (r.left < 120 || r.right > W - 220)) hide(b.parentElement);
       }
+      // The bot's own tile (it has no camera, so it's only a name on a colour): see-through wherever Meet puts it.
+      const selfMarks = [...document.querySelectorAll('[data-self-name]')];
+      if (botName) for (const e of document.querySelectorAll('[data-participant-id] *')) if (e.childElementCount === 0 && e.textContent.trim() === botName) selfMarks.push(e);
+      for (const mark of selfMarks) hide(mark.closest('[data-participant-id]') || mark.closest('[data-requested-participant-id]'));
       const cap = document.querySelector('[role="region"][aria-label*="aption" i]') || document.querySelector('[jsname="dsyhDe"]');
       if (cap && !cap.dataset.s2gHidden) {
         cap.dataset.s2gHidden = '1';
         for (const [k, v] of [['position', 'fixed'], ['left', '0'], ['top', '0'], ['width', '900px'], ['opacity', '0'], ['pointer-events', 'none'], ['z-index', '-1']]) cap.style.setProperty(k, v, 'important');
       }
-    }).catch(() => {});
+    }, botName).catch(() => {});
   },
 
-  async afterJoin(page, log, { captionLanguage } = {}) {
+  // Meet's own way to take yourself out of the grid, so the others get the room: the bot tile's menu, "Minimize" or
+  // "Hide yourself". cleanView hides whatever is left of it either way.
+  async hideSelf(page, botName, log) {
+    try {
+      const tile = page.locator('[data-participant-id]').filter({ has: page.locator('[data-self-name]') }).first();
+      await tile.hover({ timeout: 3000 });
+      const more = tile.getByRole('button', { name: /More options/i }).first();
+      await more.click({ timeout: 3000 });
+      const item = page.getByRole('menuitem', { name: /Hide yourself|Minimi[sz]e|Remove from main view/i }).first();
+      await item.click({ timeout: 3000 });
+      log?.('Took the bot’s own tile out of the grid');
+    } catch {
+      await page.keyboard.press('Escape').catch(() => {});
+      log?.('Could not take the bot’s own tile out of the grid (it stays hidden in the picture)');
+    }
+  },
+
+  async afterJoin(page, log, { captionLanguage, botName = '' } = {}) {
     await this.ensureMuted(page, log);
     await dismissMeetDialogs(page, log);
     await this.spotlight(page, log);
@@ -273,7 +294,8 @@ export const meet = {
     if (!on) await page.keyboard.press('c');
     log(on ? 'Captions turned on' : 'Captions toggled with keyboard shortcut');
     if (captionLanguage) await this.captionLanguage(page, captionLanguage, log);
-    await this.cleanView(page);
+    await this.hideSelf(page, botName, log);
+    await this.cleanView(page, botName);
   },
 
   // Meet captions in English unless told otherwise: More options → Settings → Captions → Meeting language.
