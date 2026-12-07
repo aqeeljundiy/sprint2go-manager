@@ -339,8 +339,14 @@ ${transcriptText(input.transcript)}
       },
     ),
   );
-  out.topics = (out.topics ?? []).map((tp: { name: string; at: number }) => ({ name: tp.name, at: toMs(tp.at) ?? 0 }));
-  out.actions = (out.actions ?? []).map((a: { title: string; owner: string | null; due: string | null; saidAt: number | null }) => ({ title: a.title, owner: a.owner ?? undefined, due: a.due ?? undefined, saidAt: toMs(a.saidAt) }));
+  // Models without structured outputs may leave fields out or rename one (a topic's "title" for "name").
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+  out.title = typeof out.title === 'string' ? out.title : '';
+  out.summary = typeof out.summary === 'string' ? out.summary : '';
+  for (const k of ['keyPoints', 'decisions', 'openQuestions', 'tags']) out[k] = list(out[k]);
+  out.type = ['sales', 'client', 'internal', 'hiring', 'partner', 'one_on_one', 'other'].includes(out.type) ? out.type : 'other';
+  out.topics = (Array.isArray(out.topics) ? out.topics : []).map((tp: { name?: string; title?: string; at: number }) => ({ name: String(tp.name ?? tp.title ?? ''), at: toMs(tp.at) ?? 0 })).filter((tp: { name: string }) => tp.name);
+  out.actions = (Array.isArray(out.actions) ? out.actions : []).map((a: { title: string; owner: string | null; due: string | null; saidAt: number | null }) => ({ title: a.title, owner: a.owner ?? undefined, due: a.due ?? undefined, saidAt: toMs(a.saidAt) }));
   out.folder = input.clientNames.includes(out.folder) ? out.folder : '';
   return out;
 }

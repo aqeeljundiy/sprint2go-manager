@@ -1234,6 +1234,7 @@ async function writeMeetingNotes(id: string, again = false) {
       ...kept.line,
     );
   } catch (err) {
+    console.error('[meeting notes]', id, err instanceof Error ? `${err.name}: ${err.message.slice(0, 300)}` : String(err));
     finish({}, `Could not write notes: ${err instanceof AIError ? err.message : 'the AI service failed'}. Try "Regenerate notes" later.`);
   }
 }

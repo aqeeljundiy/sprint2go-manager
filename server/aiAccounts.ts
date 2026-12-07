@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import * as db from './db.ts';
-import { AIError, canCall, CLOUD, registerRunner, testKey, type AIConfig, type RunOpts } from './llm.ts';
+import { AIError, canCall, CLOUD, registerRunner, testKey, unfence, type AIConfig, type RunOpts } from './llm.ts';
 import { PROVIDERS } from '../src/data/aiCatalog.ts';
 import { mark, msg } from '../src/i18n/index.ts';
 
@@ -445,7 +445,7 @@ async function runTool(r0: Row, kind: 'claude' | 'codex', prompt: string, opts: 
     }
     if (failure) throw toolError(r.id, kind, failure);
     ai.onUsage?.(inT, outT);
-    return opts.schema ? text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '') : text;
+    return opts.schema ? unfence(text) : text;
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
   }

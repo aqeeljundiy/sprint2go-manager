@@ -88,7 +88,20 @@ export async function complete(prompt: string, opts: Opts): Promise<string> {
 
 /** For providers without structured outputs: the schema goes in the instructions, and code fences come off the answer. */
 const schemaInSystem = (opts: Opts) => (opts.schema ? `${opts.system}\n\nReply with a single JSON object that matches this JSON Schema exactly:\n${JSON.stringify(opts.schema)}` : opts.system);
-const unfence = (text: string) => text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '');
+/**
+ * The JSON out of an answer that should be only JSON. Models without structured outputs sometimes add a sentence first
+ * or wrap it in a code block (SumoPod's claude-sonnet-5 on a 4-minute test meeting, 7 Dec 2026: "No real meeting content
+ * here..." then a ```json block), which failed the notes. Takes the code block, else the outermost braces.
+ */
+export function unfence(text: string): string {
+  const t = text.trim();
+  if (/^[[{]/.test(t) && /[\]}]$/.test(t)) return t;
+  const block = /```(?:json)?\s*([\s\S]*?)```/i.exec(t)?.[1]?.trim();
+  if (block && /^[[{]/.test(block)) return block;
+  const from = t.search(/[[{]/);
+  const to = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
+  return from >= 0 && to > from ? t.slice(from, to + 1) : t;
+}
 
 async function anthropic(ai: AIConfig, prompt: string, opts: Opts) {
   const client = new Anthropic({ apiKey: ai.apiKey, ...(TEST_BASES.anthropic ? { baseURL: TEST_BASES.anthropic } : {}) });
