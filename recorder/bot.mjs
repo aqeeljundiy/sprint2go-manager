@@ -474,6 +474,7 @@ async function main() {
 
   let aloneSince = null;
   let tick = 0;
+  let housekeepingFailed = false;
   for (;;) {
     await sleep(1000);
     tick++;
@@ -486,10 +487,17 @@ async function main() {
 
     if (stopAsked) { assembler.flush(); log('Asked to leave'); return finish(page); }
     if (tick % 5) continue;
-    await platform.ensureMuted?.(page, log);
-    await platform.dismissDialogs?.(page);
-    if (wantVideo) await platform.cleanView?.(page, job.botName);
-    const s = await platform.state(page);
+    // Housekeeping never ends a recording: on 8 Dec 2026 a pop-up button Meet wouldn't let us click
+    // (someone was presenting) timed out and 18 minutes of a meeting were thrown away.
+    try {
+      await platform.ensureMuted?.(page, log);
+      await platform.dismissDialogs?.(page);
+      if (wantVideo) await platform.cleanView?.(page, job.botName);
+    } catch (e) {
+      if (!housekeepingFailed) log(`Skipped a tidy-up step: ${String(e.message).split('\n')[0].slice(0, 120)}`);
+      housekeepingFailed = true;
+    }
+    const s = await platform.state(page).catch(() => null);
     if (s === 'ended' || s === 'denied') { log('The meeting ended'); assembler.flush(); return finish(page); }
     if (Date.now() - recStart > MAX_MEETING_MS) { log('Hit the maximum meeting length'); assembler.flush(); return finish(page); }
     if (Date.now() - recStart > PLAN_MS) { log('The company’s meeting-bot hours for this month ran out'); assembler.flush(); return finish(page); }
@@ -543,7 +551,9 @@ function logCpu() {
   log(`CPU while recording: ${total.toFixed(2)} cores in all (${rows.map(([k, c]) => `${k} ${c.toFixed(2)}`).join(', ')})`);
 }
 
+let finishing = false; // finish has started: if it fails part way, don't run it twice
 async function finish(page, finalStatus) {
+  finishing = true;
   try { logCpu(); } catch {}
   if (recStart && !captureUsed) {
     await stopRecorder(page);
@@ -693,6 +703,12 @@ main()
     if (page) {
       const text = await page.evaluate(() => document.body?.innerText || '').catch(() => '');
       if (text) log(`Page said: ${text.replace(/\s+/g, ' ').slice(0, 600)}`);
+    }
+    // Something broke after recording started: keep what was recorded rather than throw it away.
+    if (recStart && page && !finishing) {
+      log(`Something went wrong, saving what was recorded: ${err.message.split('\n')[0].slice(0, 120)}`);
+      console.error(err);
+      try { await finish(page); return; } catch (e) { console.error(e); }
     }
     await setStatus('failed', err.message.split('\n')[0]);
     console.error(err);

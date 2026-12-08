@@ -23,9 +23,9 @@ export async function clickButton(scope, patterns, { timeout = 0 } = {}) {
 // Google Meet rejects guests that type and click like a script (instant fill, no mouse
 // movement). These move the mouse and type with human-ish timing.
 const jitter = (a, b) => sleep(a + Math.random() * (b - a));
-export async function humanClick(page, locator) {
+export async function humanClick(page, locator, timeout = 30000) {
   const box = await locator.boundingBox();
-  if (!box) return locator.click();
+  if (!box) return locator.click({ timeout });
   const x = box.x + box.width * (0.3 + Math.random() * 0.4);
   const y = box.y + box.height * (0.35 + Math.random() * 0.3);
   await page.mouse.move(x - 80 - Math.random() * 120, y + 40 + Math.random() * 80, { steps: 8 });
@@ -79,7 +79,8 @@ export async function dismissMeetDialogs(page, log) {
         if (isGuest) guestClickedAt.set(page, Date.now());
         const label = (await b.innerText().catch(() => '')) || String(name);
         await jitter(300, 700);
-        await humanClick(page, b);
+        // A button Meet shows but won't let us click (covered while someone presents) is skipped, not waited on.
+        if (!(await humanClick(page, b, 5000).then(() => true, () => false))) continue;
         log?.(`Closed pop-up: ${label.trim()}`);
         clicked = true;
         await sleep(800);
