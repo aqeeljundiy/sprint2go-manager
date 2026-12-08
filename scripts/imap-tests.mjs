@@ -176,6 +176,11 @@ try {
   const carol = await signIn('carol@acme.test');
   const erin = await signIn('erin@offco.test');
   check(alice.ok && bob.ok && carol.ok && erin.ok, 'people sign in to the app');
+  // Acme proves acme.test, as a real company does through its DNS: only a proven domain gets mail here. The readiness
+  // check makes the domain's key; the proof itself is marked in the database (a .test domain has no DNS to read).
+  await alice.json('POST', '/api/mail/ready', { workspaceId: 'w-acme' });
+  const proved = db.prepare("UPDATE mail_domains SET workspace_id = 'w-acme', verified_at = ?, verified_how = 'test' WHERE domain = 'acme.test'").run(new Date().toISOString());
+  check(proved.changes === 1, 'Acme proves its domain');
 
   const info = await alice.json('GET', '/api/mailapps');
   check(info.status === 200 && info.on === true && info.host === MAIL_HOST && info.ports?.imap === imapsPort && info.username === 'alice@acme.test', 'Settings says mail apps work here, with the server, ports and username');
