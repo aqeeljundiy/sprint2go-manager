@@ -196,6 +196,8 @@ try {
   await alice.json('POST', '/api/mail/ready', { workspaceId: 'w-acme' });
   const proved = db.prepare("UPDATE mail_domains SET workspace_id = 'w-acme', verified_at = ?, verified_how = 'test' WHERE domain = 'acme.test'").run(new Date().toISOString());
   check(proved.changes === 1, 'Acme proves its domain');
+  // That readiness check also read acme.test's (missing) SPF and DKIM and switched sending off: put the test's "can send" back.
+  put('workspaces', { ...doc('workspaces', 'w-acme'), mailReady: ready });
 
   /* ---------- 2. labels ---------- */
   const label = (id, name, extra = {}) => ({ id, workspaceId: 'w-acme', accountId: 'a-alice', name, parentId: null, color: '#10b981', show: 'show', ...extra });
