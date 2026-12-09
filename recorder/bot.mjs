@@ -461,8 +461,11 @@ async function main() {
     }
   }
 
-  // Meet's live captions in the company's main meeting language (they default to English).
-  const lang = job.stt?.languages?.[0] || job.stt?.language || 'auto';
+  // Meet's captions name the speakers, and are the only text left if the recording is lost. Indonesian
+  // captions whenever the company speaks Indonesian (they cope with English mixed in; English captions of
+  // Indonesian speech were gibberish on 8 Dec 2026), else its first language Meet has captions for.
+  const langs = job.stt?.languages?.length ? job.stt.languages : [job.stt?.language].filter(Boolean);
+  const lang = langs.includes('id') ? 'id' : langs.find((l) => l !== 'en' && LANGUAGES[l]?.meet) || 'en';
   await platform.afterJoin(page, log, { botName: job.botName, video: wantVideo, captionLanguage: LANGUAGES[lang]?.meet && lang !== 'en' ? { name: LANGUAGES[lang].label.split(' (')[0], pattern: LANGUAGES[lang].meet } : null });
   if (job.announce !== false) await platform.announce(page, `Hi, I'm ${job.botName}. I'm recording this meeting${wantVideo ? '' : "'s audio"} and taking notes.`, log);
 
