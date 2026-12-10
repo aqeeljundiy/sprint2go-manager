@@ -20,6 +20,26 @@ export async function clickButton(scope, patterns, { timeout = 0 } = {}) {
   return false;
 }
 
+// Meet's "More options" menu. Its toolbar slides away after a while with no mouse movement (on 10 Dec 2026 every
+// step that needed the menu failed), so the mouse is moved over the bottom of the screen first to bring it back.
+async function openMoreOptions(page) {
+  for (let i = 0; i < 2; i++) {
+    const vp = page.viewportSize() ?? (await page.evaluate(() => ({ width: innerWidth, height: innerHeight })).catch(() => ({ width: 1280, height: 720 })));
+    await page.mouse.move(vp.width * (0.3 + Math.random() * 0.4), vp.height * 0.5, { steps: 4 }).catch(() => {});
+    await page.mouse.move(vp.width / 2 + (Math.random() - 0.5) * 80, vp.height - 40, { steps: 6 }).catch(() => {});
+    if (await clickButton(page, [/^More options$/i], { timeout: 3000 })) return true;
+  }
+  return false;
+}
+
+/** What Meet has open in front (its pop-ups), to say what blocked a step. */
+async function frontDialogs(page) {
+  const t = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"],[role="alertdialog"]')]
+    .filter((d) => d.getBoundingClientRect().width > 0)
+    .map((d) => d.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | ')).catch(() => '');
+  return t.slice(0, 200);
+}
+
 // Google Meet rejects guests that type and click like a script (instant fill, no mouse
 // movement). These move the mouse and type with human-ish timing.
 const jitter = (a, b) => sleep(a + Math.random() * (b - a));
@@ -209,7 +229,7 @@ export const meet = {
   // instead of every tile, so there is far less video to decode (less CPU, sharper result).
   async spotlight(page, log) {
     try {
-      if (!(await clickButton(page, [/^More options$/i], { timeout: 4000 }))) return;
+      if (!(await openMoreOptions(page))) throw new Error('no menu');
       // "Change layout" was renamed "Adjust view" (it failed on 7 Dec 2026 and Chrome drew all six videos).
       const item = page.getByRole('menuitem', { name: /Change layout|Adjust view/i }).first();
       await item.waitFor({ timeout: 3000 });
@@ -220,9 +240,11 @@ export const meet = {
       log?.('Layout set to Spotlight');
       await page.keyboard.press('Escape');
       await clickButton(page, [/^Close$/i]);
+      return true;
     } catch {
       await page.keyboard.press('Escape').catch(() => {});
       log?.('Could not switch to Spotlight layout (kept the default)');
+      return false;
     }
   },
 
@@ -292,7 +314,7 @@ export const meet = {
   async receive(page, mode, log) {
     const wanted = mode === 'audio' ? [/^Audio only/i] : [/360p\)?,? one video at a time/i, /one video at a time/i, /Standard definition/i, /360p/i];
     try {
-      if (!(await clickButton(page, [/^More options$/i], { timeout: 4000 }))) throw new Error('no menu');
+      if (!(await openMoreOptions(page))) throw new Error('no menu');
       const item = page.getByRole('menuitem', { name: /Settings$/i }).first();
       await item.waitFor({ timeout: 3000 });
       await item.click();
@@ -314,33 +336,59 @@ export const meet = {
       await page.keyboard.press('Escape').catch(() => {});
       await clickButton(page, [/^Close dialog$/i, /^Close$/i]);
       log(picked ? `Takes in less video: ${picked.replace(/\s+/g, ' ')}` : 'Could not find a lower receive setting (kept Meet’s default)');
+      return true;
     } catch {
       await page.keyboard.press('Escape').catch(() => {});
       log('Could not lower the video Meet sends the bot (kept the default)');
+      return false;
     }
   },
 
+  // Returns the steps that didn't work, for retrySetup.
   async afterJoin(page, log, { captionLanguage, botName = '', video = true } = {}) {
+    const failed = [];
     await this.ensureMuted(page, log);
     await dismissMeetDialogs(page, log);
-    await this.receive(page, video ? 'low' : 'audio', log);
+    if (!(await this.receive(page, video ? 'low' : 'audio', log))) failed.push('receive');
     // Only sound: nothing on screen is recorded, so the layout and the tiles don't matter.
-    if (video) await this.spotlight(page, log);
+    if (video && !(await this.spotlight(page, log))) failed.push('spotlight');
     // Captions on: the toolbar button, else the "c" keyboard shortcut.
     const on = await clickButton(page, [/Turn on captions/i], { timeout: 8000 });
     if (!on) await page.keyboard.press('c');
     log(on ? 'Captions turned on' : 'Captions toggled with keyboard shortcut');
-    if (captionLanguage) await this.captionLanguage(page, captionLanguage, log);
+    if (captionLanguage && !(await this.captionLanguage(page, captionLanguage, log))) failed.push('captionLanguage');
     if (video) {
       await this.hideSelf(page, botName, log);
       await this.cleanView(page, botName);
     }
+    if (failed.length) {
+      const front = await frontDialogs(page);
+      if (front) log(`Meet had this open: ${front}`);
+    }
+    return failed;
+  },
+
+  // Tries the steps that failed after joining again, quietly; says when one works. Returns those still failing.
+  async retrySetup(page, failed, { captionLanguage, video = true } = {}, log) {
+    const quiet = () => {};
+    const still = [];
+    for (const step of failed) {
+      await dismissMeetDialogs(page);
+      const ok = step === 'receive' ? await this.receive(page, video ? 'low' : 'audio', (m) => m.startsWith('Takes in less') && log(`${m} (on a later try)`))
+        : step === 'spotlight' ? await this.spotlight(page, quiet)
+        : step === 'captionLanguage' && captionLanguage ? await this.captionLanguage(page, captionLanguage, quiet)
+        : true;
+      if (ok && step === 'spotlight') log('Layout set to Spotlight (on a later try)');
+      if (ok && step === 'captionLanguage') log(`Captions set to ${captionLanguage.name} (on a later try)`);
+      if (!ok) still.push(step);
+    }
+    return still;
   },
 
   // Meet captions in English unless told otherwise: More options → Settings → Captions → Meeting language.
   async captionLanguage(page, { name, pattern }, log) {
     try {
-      if (!(await clickButton(page, [/^More options$/i], { timeout: 4000 }))) throw new Error('no menu');
+      if (!(await openMoreOptions(page))) throw new Error('no menu');
       const item = page.getByRole('menuitem', { name: /Settings$/i }).first();
       await item.waitFor({ timeout: 3000 });
       await item.click();
@@ -359,9 +407,11 @@ export const meet = {
       }
       await page.keyboard.press('Escape');
       await clickButton(page, [/^Close dialog$/i, /^Close$/i]);
+      return true;
     } catch {
       await page.keyboard.press('Escape').catch(() => {});
       log(`Could not set the caption language to ${name} (captions stay in Meet's default)`);
+      return false;
     }
   },
 

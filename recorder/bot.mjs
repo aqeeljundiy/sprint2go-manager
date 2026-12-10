@@ -5,7 +5,7 @@
 import { chromium } from 'playwright';
 import { cpSync, createWriteStream, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
-import { tmpdir } from 'node:os';
+import { setPriority, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { platforms } from './bot/platforms.mjs';
 import { stopRecorder, startCompositeRecorder, startTrackRecorders, stopTrackRecorders, grabTabAudio, audioLevel, hookAudioTracks, captionSnapshot, CaptionAssembler } from './bot/page.mjs';
@@ -119,6 +119,12 @@ async function stopPulseRecording() {
 const SCREEN_W = 1280;
 const SCREEN_H = 720;
 const SCREEN_FPS = 15;
+// Meet keeps about 305 px at the bottom for its captions and controls (hidden, but still taking the room) and
+// 56 px at the top for its bar, so at 1280x720 the people filled only the top 60% of the video (9 and 10 Dec
+// 2026). Video bots get a taller window and record only the 1280x720 band below the top bar, where the people are.
+const WINDOW_H_VIDEO = 1080;
+const CAPTURE_TOP = 56;
+const screenH = () => (wantVideo && process.platform === 'linux' ? WINDOW_H_VIDEO : SCREEN_H);
 const QUALITIES = [720, 480, 360];
 const captureFile = join(recDir, `${id}.capture.mkv`);
 const qualityFile = (h) => join(recDir, `${id}.v${h}.mp4`);
@@ -132,7 +138,7 @@ async function makeScreen() {
   if (process.platform !== 'linux' || HEADLESS || display) return;
   for (let n = 100 + Math.floor(Math.random() * 50), tries = 0; tries < 20; n++, tries++) {
     if (existsSync(`/tmp/.X11-unix/X${n}`) || existsSync(`/tmp/.X${n}-lock`)) continue;
-    const p = spawn('Xvfb', [`:${n}`, '-screen', '0', `${SCREEN_W}x${SCREEN_H}x24`, '-nolisten', 'tcp'], { stdio: 'ignore' });
+    const p = spawn('Xvfb', [`:${n}`, '-screen', '0', `${SCREEN_W}x${screenH()}x24`, '-nolisten', 'tcp'], { stdio: 'ignore' });
     p.on('error', () => {});
     for (let i = 0; i < 50 && !existsSync(`/tmp/.X11-unix/X${n}`) && p.exitCode === null; i++) await sleep(100);
     if (existsSync(`/tmp/.X11-unix/X${n}`) && p.exitCode === null) { xvfbProc = p; display = `:${n}`; return; }
@@ -151,7 +157,7 @@ function dropScreen() {
 async function startCapture() {
   if (!sinkModule || (wantVideo && !display)) return false;
   const args = ['-hide_banner', '-v', 'error', '-y'];
-  if (wantVideo) args.push('-thread_queue_size', '512', '-f', 'x11grab', '-draw_mouse', '0', '-framerate', String(SCREEN_FPS), '-video_size', `${SCREEN_W}x${SCREEN_H}`, '-i', display);
+  if (wantVideo) args.push('-thread_queue_size', '512', '-f', 'x11grab', '-draw_mouse', '0', '-framerate', String(SCREEN_FPS), '-video_size', `${SCREEN_W}x${SCREEN_H}`, '-i', screenH() > SCREEN_H ? `${display}+0,${CAPTURE_TOP}` : display);
   args.push('-thread_queue_size', '4096', '-f', 'pulse', '-fragment_size', '9600', '-i', `${SINK}.monitor`);
   if (wantVideo) args.push('-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '27', '-g', String(SCREEN_FPS * 4), '-pix_fmt', 'yuv420p', '-threads', '2');
   args.push('-c:a', 'libopus', '-b:a', '64k', '-ac', '1', captureFile);
@@ -233,7 +239,7 @@ async function launchBrowser({ viaProxy = false } = {}) {
     '--lang=en-US', '--accept-lang=en-US,en',
     // Kiosk alone left Chrome about 1050 px wide on the server's screen (no window manager there), so the
     // recording had a black strip on the right (7 Dec 2026). The window size makes it fill the screen.
-    ...(process.platform === 'linux' ? ['--kiosk', '--window-size=1280,720', '--start-fullscreen'] : ['--window-size=1280,807']),
+    ...(process.platform === 'linux' ? ['--kiosk', `--window-size=${SCREEN_W},${screenH()}`, '--start-fullscreen'] : ['--window-size=1280,807']),
     '--window-position=0,0',
     ...(process.platform === 'linux' ? ['--disable-gpu', '--disable-software-rasterizer'] : []),
     '--disable-extensions', '--disable-sync', '--disable-component-update', '--disable-default-apps',
@@ -445,6 +451,9 @@ async function main() {
     }, 20000);
   }
   recStart = startedAt.capture || startedAt.pulse || startedAt.page;
+  prioritize();
+  // Meet's bars off the picture at once (they were in the first 45 s of every recording).
+  if (wantVideo) await platform.cleanView?.(page, job.botName);
   try { cpuAtStart = cpuParts(); } catch {}
   await setStatus('recording');
   await post({ startedAt: new Date(recStart).toISOString() });
@@ -466,7 +475,17 @@ async function main() {
   // Indonesian speech were gibberish on 8 Dec 2026), else its first language Meet has captions for.
   const langs = job.stt?.languages?.length ? job.stt.languages : [job.stt?.language].filter(Boolean);
   const lang = langs.includes('id') ? 'id' : langs.find((l) => l !== 'en' && LANGUAGES[l]?.meet) || 'en';
-  await platform.afterJoin(page, log, { botName: job.botName, video: wantVideo, captionLanguage: LANGUAGES[lang]?.meet && lang !== 'en' ? { name: LANGUAGES[lang].label.split(' (')[0], pattern: LANGUAGES[lang].meet } : null });
+  const setup = { botName: job.botName, video: wantVideo, captionLanguage: LANGUAGES[lang]?.meet && lang !== 'en' ? { name: LANGUAGES[lang].label.split(' (')[0], pattern: LANGUAGES[lang].meet } : null };
+  let setupFailed = (await platform.afterJoin(page, log, setup)) ?? [];
+  let setupTries = 0;
+  // Where the people are on the screen, against the band being recorded (checks CAPTURE_TOP and WINDOW_H_VIDEO).
+  if (wantVideo && screenH() > SCREEN_H) {
+    const area = await page.evaluate(() => {
+      const rs = [...document.querySelectorAll('[data-participant-id]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 120 && r.height > 80);
+      return rs.length ? { top: Math.round(Math.min(...rs.map((r) => r.top))), bottom: Math.round(Math.max(...rs.map((r) => r.bottom))), h: innerHeight } : null;
+    }).catch(() => null);
+    if (area) log(`People on screen from ${area.top} to ${area.bottom} px of ${area.h}; recording ${CAPTURE_TOP} to ${CAPTURE_TOP + SCREEN_H}`);
+  }
   if (job.announce !== false) await platform.announce(page, `Hi, I'm ${job.botName}. I'm recording this meeting${wantVideo ? '' : "'s audio"} and taking notes.`, log);
 
   const assembler = new CaptionAssembler((speaker, text, at) => {
@@ -496,6 +515,13 @@ async function main() {
       await platform.ensureMuted?.(page, log);
       await platform.dismissDialogs?.(page);
       if (wantVideo) await platform.cleanView?.(page, job.botName);
+      if (tick % 60 === 0) prioritize();
+      // Setup steps that failed after joining (a pop-up in the way, the toolbar hidden): again every 30 s, 6 times.
+      if (setupFailed.length && tick % 30 === 0 && setupTries < 6 && platform.retrySetup) {
+        setupTries++;
+        setupFailed = await platform.retrySetup(page, setupFailed, setup, log);
+        if (setupFailed.length && setupTries === 6) log(`Gave up on: ${setupFailed.join(', ')}`);
+      }
     } catch (e) {
       if (!housekeepingFailed) log(`Skipped a tidy-up step: ${String(e.message).split('\n')[0].slice(0, 120)}`);
       housekeepingFailed = true;
@@ -514,16 +540,15 @@ async function main() {
 
 /* ---------- where the CPU goes (Linux): logged at the end of each meeting, to find what to cut ---------- */
 
-/** CPU seconds so far for each part: Chrome by process type, the capture ffmpeg, the bot itself. */
-function cpuParts() {
-  if (process.platform !== 'linux') return null;
+/** Every process now: parent, CPU seconds so far, Chrome's process type, command name. */
+function readProcs() {
   const procs = new Map();
   for (const pid of readdirSync('/proc').filter((d) => /^\d+$/.test(d))) {
     try {
       const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
       const f = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
       const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8');
-      procs.set(Number(pid), { ppid: Number(f[1]), sec: (Number(f[11]) + Number(f[12])) / 100, type: /--type=([\w-]+)/.exec(cmd)?.[1] ?? '' });
+      procs.set(Number(pid), { ppid: Number(f[1]), sec: (Number(f[11]) + Number(f[12])) / 100, type: /--type=([\w-]+)/.exec(cmd)?.[1] ?? '', comm: stat.slice(stat.indexOf('(') + 1, stat.lastIndexOf(')')) });
     } catch {}
   }
   const under = (root) => {
@@ -532,6 +557,33 @@ function cpuParts() {
     if (procs.has(root)) (out.push(root), walk(root));
     return out;
   };
+  return { procs, under };
+}
+
+/* A live meeting goes first. The server also runs other apps (load 14 to 30 on 12 cores, Dec 2026), and at the same
+   priority Chrome's sound fell behind: 25 to 44 cuts a minute of speech and 70 freezes a meeting. Chrome, the screen,
+   the sound system and the capture run at a higher priority while the bot is in the meeting; the work after it (making
+   the smaller videos) stays at low priority. Run again now and then, because Chrome starts new processes. */
+const LIVE_NICE = -10;
+const raised = new Set();
+function prioritize() {
+  if (process.platform !== 'linux') return;
+  try {
+    const { procs, under } = readProcs();
+    const pids = [xvfbProc?.pid, ...(chromeProc?.pid ? under(chromeProc.pid) : []), ...(captureProc?.pid ? under(captureProc.pid) : []), ...[...procs].filter(([, p]) => /^pulseaudio$/.test(p.comm)).map(([pid]) => pid)];
+    let n = 0;
+    for (const pid of pids) {
+      if (!pid || raised.has(pid)) continue;
+      try { setPriority(pid, LIVE_NICE); raised.add(pid); n++; } catch {}
+    }
+    if (n && raised.size === n) log(`Meeting runs ahead of other work on the server (${n} processes)`);
+  } catch {}
+}
+
+/** CPU seconds so far for each part: Chrome by process type, the capture ffmpeg, the bot itself. */
+function cpuParts() {
+  if (process.platform !== 'linux') return null;
+  const { procs, under } = readProcs();
   const parts = { bot: procs.get(process.pid)?.sec ?? 0 };
   if (captureProc?.pid) parts.capture = under(captureProc.pid).reduce((n, pid) => n + procs.get(pid).sec, 0);
   if (chromeProc?.pid) {
