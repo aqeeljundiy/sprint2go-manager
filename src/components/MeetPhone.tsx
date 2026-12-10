@@ -120,6 +120,8 @@ interface HomeProps {
   /** The empty list's one action: send the notetaker (when it works here). */
   onSend?: () => void;
   canSendBot?: boolean;
+  /** Above the list: Unfiled's suggested folders. */
+  top?: ReactNode;
 }
 
 /** Whether the notetaker joins this event (its own switch, else the company's rule). */
@@ -285,6 +287,7 @@ export function MeetHome(p: HomeProps) {
         </div>
         )}
 
+        {p.top}
         {!p.unfiled && !p.notesOnly && !q && filter === 'all' && coming.length > 0 && (
           <>
             <h2 className="mh-head">{t('Upcoming')}</h2>
@@ -463,7 +466,7 @@ function MeetComingList(p: HomeProps) {
 }
 
 /** Meet's Folders on phones: tasks from meetings, the unfiled ones, then a folder per project. */
-export function MeetFolders({ clients, meetings, onPage, onSettings }: { clients: Client[]; meetings: Meeting[]; onPage: (p: MeetPage) => void; onSettings: () => void }) {
+export function MeetFolders({ clients, meetings, onPage, onSettings, top }: { clients: Client[]; meetings: Meeting[]; onPage: (p: MeetPage) => void; onSettings: () => void; top?: ReactNode }) {
   const unfiled = meetings.filter((m) => !m.clientId).length;
   const row = (key: string, icon: ReactNode, label: string, sub: string | undefined, go: MeetPage) => (
     <div className="mh-row" key={key}>
@@ -480,6 +483,7 @@ export function MeetFolders({ clients, meetings, onPage, onSettings }: { clients
   return (
     <section className="meet-pane meet-home view-enter">
       <div className="tracking-scroll meet-list">
+        {top}
         <div className="mh-card mh-first">
           {row('tasks', <span className="mh-ficon"><ListChecks size={20} /></span>, t('Tasks from meetings'), undefined, { kind: 'tasks' })}
           {row('unfiled', <span className="mh-ficon"><Inbox size={20} /></span>, t('Unfiled'), unfiled ? tn(unfiled, '{n} to file', '{n} to file') : undefined, { kind: 'unfiled' })}

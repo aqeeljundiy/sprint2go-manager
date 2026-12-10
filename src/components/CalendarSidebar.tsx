@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { AccountPicker } from './AccountPicker';
 import { AlertTriangle, GripVertical, CalendarPlus, Check, ChevronLeft, ChevronDown, ChevronRight, Columns3, Columns4, Globe, Grid3x3, MoreHorizontal, Plus, RefreshCw, Rows3, Settings, Square, Trash2 } from 'lucide-react';
 import type { CalendarDef, User, Workspace } from '../types';
 import type { CalView } from './calendar/calTools';
@@ -22,6 +23,10 @@ interface Props {
   teammates: User[];
   shownMates: Set<string>;
   hidden: Set<string>;
+  /** Connected accounts: pick one to see only its calendars (shared with Meetings, see AccountPicker). */
+  accounts?: string[];
+  account?: string;
+  onAccount?: (a: string) => void;
   busyDays: Set<string>;
   onCursor: (d: Date) => void;
   onToggle: (id: string) => void;
@@ -269,8 +274,9 @@ export function CalendarSidebar(props: Props) {
         </>
       )}
 
+      {props.onAccount && <AccountPicker accounts={props.accounts ?? []} value={props.account ?? ''} onChange={props.onAccount} />}
       <div className="nav-heading sb-label">{t('My calendars')}</div>
-      <nav className="nav cal-list">
+      <nav className={`nav cal-list${props.account ? ' acct-off' : ''}`}>
         {calendars.map((c) => {
           const on = !hidden.has(c.id);
           return (
@@ -299,7 +305,7 @@ export function CalendarSidebar(props: Props) {
       </nav>
 
       {accounts.map((acc) => (
-        <div key={acc} className="cal-list">
+        <div key={acc} className={`cal-list${props.account && acc !== props.account && acc !== 'Public holidays' ? ' acct-off' : ''}`}>
           <div className="nav-heading sb-label cal-acc">
             {(() => {
               const first = external.find((c) => groupOf(c) === acc)!;

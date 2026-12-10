@@ -871,6 +871,7 @@ const JOB_OF: Record<string, string> = {
   catchup: 'summary',
   brief: 'summary',
   folderoverview: 'summary',
+  suggestfolders: 'summary',
   replies: 'replies',
   draft: 'draft',
   rewrite: 'draft',
@@ -1051,6 +1052,7 @@ const routes: Record<string, (b: any) => Promise<unknown>> = {
   brief: (b) => ai.channelBrief(b),
   meetingnotes: (b) => ai.meetingNotes(b),
   folderoverview: (b) => ai.folderOverview(b),
+  suggestfolders: (b) => ai.suggestFolders(b),
   askmeetings: (b) => ai.askMeetings(b),
   complete: (b) => ai.nextWords(b), // Mail's smart compose: the next few words
   translate: (b) => ai.translate(b), // Mail: an email in the reader's language

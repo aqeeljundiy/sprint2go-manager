@@ -483,6 +483,32 @@ export interface FolderOverview {
   next: string[];
 }
 
+export interface FolderSuggestion {
+  name: string;
+  why: string;
+  meetingIds: string[];
+}
+/** Sample folder suggestions: unfiled meetings whose titles share a name (the server's AI reads the notes too). */
+export async function suggestFolders(existing: string[], meetings: { id: string; title: string }[]): Promise<{ groups: FolderSuggestion[] }> {
+  await wait(700);
+  const generic = /^(sync|weekly|meeting|update|review|intro|debrief|call|stand-?in|stand-?up|reminder|p&p|x|and|the|with|monthly|daily|session|kickoff|catch-?up)$/i;
+  const known = new Set(existing.map((n) => n.toLowerCase()));
+  const byWord = new Map<string, string[]>();
+  for (const m of meetings) {
+    const words = new Set(m.title.split(/[^\p{L}\p{N}&]+/u).filter((w) => w.length > 2 && !generic.test(w)));
+    for (const w of words) byWord.set(w, [...(byWord.get(w) ?? []), m.id]);
+  }
+  const taken = new Set<string>();
+  const groups: FolderSuggestion[] = [];
+  for (const [word, ids] of [...byWord].sort((a, b) => b[1].length - a[1].length)) {
+    const mine = ids.filter((id) => !taken.has(id));
+    if (mine.length < 2 || known.has(word.toLowerCase())) continue;
+    mine.forEach((id) => taken.add(id));
+    groups.push({ name: word, why: `${mine.length} meetings with ${word} in the title`, meetingIds: mine });
+  }
+  return { groups };
+}
+
 /** One page on where a client stands, from every meeting filed under them. */
 export async function folderOverview(client: string, meetings: { title: string; summary: string; decisions: string[]; openQuestions: string[] }[], openTasks: string[], doneTasks: number): Promise<FolderOverview> {
   await wait(1300);

@@ -7,7 +7,10 @@ import { t, tn, tx, mark } from '../i18n';
 import { fmtDate, fmtList, fmtNumber, fmtTime, fmtDay } from '../i18n/format';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ProjectPicker } from './ProjectPicker';
-import { SmoothHeight, TabPane } from './ui/Smooth';
+import { SmoothHeight, TabPane, useLeaving } from './ui/Smooth';
+import { ai } from '../ai';
+import { AccountPicker } from './AccountPicker';
+import type { FolderSuggestion } from '../ai/demo';
 import { term } from '../terms';
 import {
   Bot,
@@ -58,6 +61,8 @@ import {
   Minimize,
   Volume2,
   VolumeX,
+  Hash,
+  FolderPlus,
 } from 'lucide-react';
 import type { CalEvent, Client, Meeting, MeetingSettings, MeetingType, Role, Todo, User, Workspace } from '../types';
 import { relative, fullDate } from '../utils';
@@ -160,9 +165,12 @@ const hoursOf = (min: number) => {
 
 /* ---------------- Sidebar ---------------- */
 
-export function MeetSidebar({ page, meetings, clients, canSend, onPage, onSend, onSettings }: {
+export function MeetSidebar({ page, meetings, clients, canSend, onPage, onSend, onSettings, accounts = [], account = '', onAccount }: {
   page: MeetPage;
   meetings: Meeting[];
+  accounts?: string[]; // connected accounts: pick one to see only its meetings (AccountPicker)
+  account?: string;
+  onAccount?: (a: string) => void;
   clients: Client[];
   canSend: boolean;
   onPage: (p: MeetPage) => void;
@@ -181,6 +189,7 @@ export function MeetSidebar({ page, meetings, clients, canSend, onPage, onSend, 
           <span className="sb-label">{t('Send notetaker')}</span>
         </button>
       )}
+      {onAccount && <AccountPicker accounts={accounts} value={account} onChange={onAccount} />}
       <nav className="nav">
         <button className={`nav-item ${is('list') ? 'active' : ''}`} onClick={() => onPage({ kind: 'list' })} title={tx('meet', 'Meetings')}>
           <Video size={17} />
@@ -243,6 +252,12 @@ export interface MeetProps {
   onTranscribeAgain?: (id: string, language?: string) => void; // real recordings: transcribe the audio again, then rewrite the notes
   onDelete: (id: string) => void;
   onFolder: (id: string, clientId: string | null, remember: boolean) => void;
+  /** Make a {project} from a suggested folder and file its meetings there (only for people who may add {projects}). */
+  onCreateFolder?: (name: string, meetingIds: string[]) => void;
+  /** Connected accounts and the one being looked at (AccountPicker; phones show it in Folders). */
+  accounts?: string[];
+  account?: string;
+  onAccount?: (a: string) => void;
   onPatch: (id: string, p: Partial<Meeting>) => void;
   onShare: (id: string) => void;
   onToggleTask: (id: string) => void;
@@ -325,7 +340,7 @@ export function MeetView(p: MeetProps & { part?: 'meetings' | 'notes'; embedded?
     return (
       <>
         {phoneChrome}
-        <MeetFolders clients={p.clients} meetings={p.meetings} onPage={p.onPage} onSettings={() => setSettingsOpen(true)} />
+        <MeetFolders clients={p.clients} meetings={p.meetings} onPage={p.onPage} onSettings={() => setSettingsOpen(true)} top={p.onAccount && <AccountPicker accounts={p.accounts ?? []} value={p.account ?? ''} onChange={p.onAccount} />} />
         {settingsOpen && <MeetSettingsScreen settings={p.settings} rows={p.appSettings ?? []} myRole={p.myRole} autoJoin={p.autoJoin} onJoinMode={p.onJoinMode} onBack={() => setSettingsOpen(false)} />}
       </>
     );
@@ -333,7 +348,7 @@ export function MeetView(p: MeetProps & { part?: 'meetings' | 'notes'; embedded?
     return (
       <>
         {phoneChrome}
-        <MeetHome {...p} unfiled />
+        <MeetHome {...p} unfiled top={p.onCreateFolder && p.meetings.filter((m) => !m.clientId).length >= 2 && <FolderSuggestions {...p} list={p.meetings.filter((m) => !m.clientId)} />} />
       </>
     );
   if (phone && pg.kind !== 'meeting')
@@ -468,11 +483,92 @@ function MeetingList(p: MeetProps & { unfiled: boolean }) {
       <Head title={p.unfiled ? t('Unfiled') : t('Meetings')} sub={p.unfiled ? t('Meetings that didn’t fit a {project} yet.', { project: term.one }) : undefined} onMenu={p.onMenu} />
       <div className="tracking-scroll">
         {!p.unfiled && !filtering && <NextCalls {...p} />}
+        {p.unfiled && !filtering && p.onCreateFolder && list.length >= 2 && <FolderSuggestions {...p} list={list} />}
         {bar(t('Search titles, notes and transcripts'))}
         <MeetingRows list={shown} clients={p.clients} tasks={p.tasks} onOpen={(id) => p.onPage({ kind: 'meeting', id, ...(q ? { q } : {}) })} onFile={(id, cid) => p.onFolder(id, cid, false)} />
         {shown.length === 0 && <EmptyState compact text={filtering ? t('Nothing matches.') : t('No meetings here yet. Use “{send}”.', { send: t('Send notetaker') })} />}
       </div>
     </section>
+  );
+}
+
+/* Unfiled: meetings that belong together, as folders to make in one click. Asked once per set of unfiled meetings
+   (kept for the session); a suggestion put aside with "Not now" stays aside on this device. */
+let suggested: { key: string; groups: FolderSuggestion[] } | null = null;
+const HIDDEN_SUGGESTIONS = 's2g-folder-suggestions-hidden';
+function FolderSuggestions(p: MeetProps & { list: Meeting[] }) {
+  const key = p.list.map((m) => m.id).sort().join(',');
+  const [groups, setGroups] = useState<FolderSuggestion[] | null>(suggested?.key === key ? suggested.groups : null);
+  const [hidden, setHidden] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(HIDDEN_SUGGESTIONS) ?? '[]');
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    if (suggested?.key === key) return setGroups(suggested.groups);
+    let live = true;
+    const meetings = p.list.slice(0, 80).map((m) => ({ id: m.id, title: meetingTitle(m), summary: m.summary ?? '', people: m.attendees.slice(0, 8) }));
+    ai.suggestFolders(p.clients.map((c) => c.name), meetings)
+      .then((r) => {
+        suggested = { key, groups: r.groups };
+        if (live) setGroups(r.groups);
+      })
+      .catch(() => live && setGroups([]));
+    return () => {
+      live = false;
+    };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const unfiled = new Set(p.list.map((m) => m.id));
+  const shown = (groups ?? [])
+    .map((g) => ({ ...g, meetingIds: g.meetingIds.filter((id) => unfiled.has(id)) }))
+    .filter((g) => g.meetingIds.length >= 2 && !hidden.includes(g.name.toLowerCase()) && !p.clients.some((c) => c.name.toLowerCase() === g.name.toLowerCase()));
+  const rows = useLeaving(shown, (g) => g.name);
+  const hide = (name: string) => {
+    const next = [...hidden, name.toLowerCase()];
+    setHidden(next);
+    try {
+      localStorage.setItem(HIDDEN_SUGGESTIONS, JSON.stringify(next.slice(-100)));
+    } catch {
+      /* private mode: hidden for this visit only */
+    }
+  };
+  if (groups && !rows.length) return null;
+  return (
+    <div className="m-suggest">
+      <div className="d-heading">{t('Suggested folders')}</div>
+      <SmoothHeight>
+      {groups === null ? (
+        <div className="m-suggest-wait muted small">
+          <span className="m-spin" aria-hidden="true" /> {t('Looking for meetings that belong together…')}
+        </div>
+      ) : (
+        <div className="m-rows">
+          {rows.map(({ item: g, leaving }) => (
+            <div key={g.name} className={`m-row m-suggest-row${leaving ? ' row-leaving' : ''}`}>
+              <span className="m-suggest-icon" aria-hidden="true">
+                <FolderPlus size={16} />
+              </span>
+              <span className="m-main">
+                <strong>{g.name}</strong>
+                <small>
+                  {tn(g.meetingIds.length, '{n} meeting', '{n} meetings')}
+                  {g.why ? ` · ${g.why}` : ''}
+                </small>
+              </span>
+              <button type="button" className="ghost-btn sm" onClick={() => p.onCreateFolder!(g.name, g.meetingIds)}>
+                {t('Create folder')}
+              </button>
+              <button type="button" className="icon-btn sm" onClick={() => hide(g.name)} aria-label={t('Not now')} title={t('Not now')}>
+                <X size={16} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      </SmoothHeight>
+    </div>
   );
 }
 
@@ -535,6 +631,17 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
   const mTasks = p.tasks.filter((tk) => tk.meetingId === m.id);
   const doneN = mTasks.filter((tk) => tk.done).length;
   const speakers = [...new Set((m.transcript ?? []).map((l) => l.speaker))];
+  // People as names: calendar guests come as email addresses ("aldillah@pixelandprofits.com"), shown as the
+  // teammate's name, else the address's first part ("Aldillah"); the address stays in the tooltip.
+  const personOf = (a: string) => {
+    const email = a.includes('@') ? a.toLowerCase() : '';
+    const u = email ? p.users.find((x) => x.email?.toLowerCase() === email) : (p.users.find((x) => x.name === a) ?? p.users.find((x) => x.name.split(' ')[0] === a.split(' ')[0]));
+    const name = u?.name ?? (email ? email.split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') : a);
+    return { name, user: u, email };
+  };
+  const people = (m.attendees.length ? m.attendees : speakers).map(personOf);
+  // Who can see it, in a few words: the "Who can see" row, which opens the full settings.
+  const watchLabel = ({ everyone: t('Everyone'), attendees: t('People in the meeting'), admins: t('Admins only') } as Record<string, string>)[m.access?.watch ?? 'everyone'] ?? t('Everyone');
   const rawKeep = m.recording?.keep ?? (status === 'done' ? p.settings.keep : undefined);
   const keep = rawKeep === 'video' && !m.recording?.videoUrl ? 'audio' : rawKeep; // demo and older meetings have no real video
   // A real recording from the bot plays through <audio> or <video>; demo meetings run the same controls on a timer.
@@ -947,11 +1054,6 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
           {fullDate(m.at)} · {m.platform === 'zoom' ? 'Zoom' : 'Google Meet'}
           {m.error && <span className="m-err"> · {t(m.error)}</span>}
           {m.attendees.length ? ` · ${tn(m.attendees.length, '{n} invited', '{n} invited')}` : ''}
-          {m.tags?.map((tag) => (
-            <span key={tag} className="m-tag">
-              #{tag}
-            </span>
-          ))}
         </p>
         {live && <MeetSteps m={m} />}
         {phone && (
@@ -987,7 +1089,24 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
                 <span className="dr-icon">
                   <Users size={20} />
                 </span>
-                <span className="dr-text">{fmtList(m.attendees.length ? m.attendees : speakers)}</span>
+                <span className="dr-text">{fmtList(people.map((x) => x.name))}</span>
+              </div>
+            )}
+            {status === 'done' && (
+              <button type="button" className="dr-row" onClick={() => setAccessOpen(true)}>
+                <span className="dr-icon">
+                  <Lock size={20} />
+                </span>
+                <span className="dr-text">{client && m.sharedWithClient ? t('{who}, and {name}', { who: watchLabel, name: client.name }) : watchLabel}</span>
+                <ChevronRight size={20} className="m-fact-chev" aria-hidden="true" />
+              </button>
+            )}
+            {(m.tags?.length ?? 0) > 0 && (
+              <div className="dr-row">
+                <span className="dr-icon">
+                  <Hash size={20} />
+                </span>
+                <span className="dr-text">{fmtList(m.tags!)}</span>
               </div>
             )}
             <button type="button" className="dr-row dr-main" onClick={() => setTab('tasks')}>
@@ -1112,9 +1231,6 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
                   {t('Kept: {what}', { what: t(KEEP_LABEL[keep ?? p.settings.keep]) })}
                   {keep !== 'notes' && m.recording ? ` · ${t('{size} of team storage', { size: sizeOf(m.recording.sizeMb + (keep === 'video' ? m.recording.videoMb ?? 0 : 0)) })}` : ''}
                 </span>
-                <button ref={accessBtn} className="link-btn small" onClick={() => setAccessOpen(true)}>
-                  <Lock size={12} /> {t('Who can see this')}
-                </button>
               </div>
             )}
           </div>
@@ -1125,7 +1241,7 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
               {!phone && (
                 <>
                   <dt>{t('Folder')}</dt>
-                  <dd>
+                  <dd className="m-folder" title={m.filedBy === 'ai' ? t('Filed automatically from what was said') : m.filedBy === 'rule' ? t('Filed by a rule') : undefined}>
                     <ProjectPicker
                       value={m.clientId ?? ''}
                       onChange={(v) => {
@@ -1138,44 +1254,59 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
                       label={t('Folder')}
                       className="sel-flat"
                     />
-                    {m.filedBy && m.filedBy !== 'user' && <span className="muted small m-filed">{m.filedBy === 'ai' ? t('auto-filed') : t('filed by rule')}</span>}
                   </dd>
                   <dt>{t('Type')}</dt>
                   <dd>
                     <Select value={m.type ?? null} onChange={(v) => p.onPatch(m.id, { type: v as MeetingType })} placeholder={t('Type…')} label={t('Type')} className="sel-flat" options={Object.entries(TYPE_LABEL).map(([v, l]) => ({ value: v, label: l }))} />
                   </dd>
+                  {status === 'done' && (
+                    <>
+                      <dt>{t('Who can see')}</dt>
+                      <dd>
+                        <button ref={accessBtn} type="button" className="sel sel-flat m-access-btn" onClick={() => setAccessOpen(true)} aria-haspopup="dialog">
+                          <Lock size={12} aria-hidden="true" />
+                          <span className="m-access-label">{client && m.sharedWithClient ? t('{who}, and {name}', { who: watchLabel, name: client.name }) : watchLabel}</span>
+                          <ChevronDown size={14} aria-hidden="true" />
+                        </button>
+                      </dd>
+                    </>
+                  )}
                 </>
               )}
-              <dt>{t('Tasks')}</dt>
-              <dd>
-                {t('{done}/{total} done', { done: doneN, total: mTasks.length })}
-                <span className="bar wide">
-                  <span style={{ width: `${mTasks.length ? (doneN / mTasks.length) * 100 : 0}%` }} />
-                </span>
-              </dd>
+              {mTasks.length > 0 && (
+                <>
+                  <dt>{t('Tasks')}</dt>
+                  <dd>
+                    {t('{done}/{total} done', { done: doneN, total: mTasks.length })}
+                    <span className="bar wide">
+                      <span style={{ width: `${(doneN / mTasks.length) * 100}%` }} />
+                    </span>
+                  </dd>
+                </>
+              )}
               <dt>{t('Length')}</dt>
               <dd>{m.minutes ? hoursOf(m.minutes) : t('not set')}</dd>
-              <dt>{t('Speakers')}</dt>
-              <dd>{speakers.length}</dd>
-              <dt>{tx('meet', 'People')}</dt>
-              <dd className="chips">
-                {(m.attendees.length ? m.attendees : speakers).map((a) => {
-                  const u = p.users.find((x) => x.name === a) ?? p.users.find((x) => x.name.split(' ')[0] === a.split(' ')[0]);
-                  return (
-                    <span key={a} className="m-person">
-                      {u ? <PersonName who={u.id}>{a}</PersonName> : speakers.includes(a) ? <span className="person-link" {...speakerProps(a)}>{a}</span> : a}
-                    </span>
-                  );
-                })}
-              </dd>
-              {client && (
+              {people.length > 0 && (
                 <>
-                  <dt>{term.One}</dt>
-                  <dd>
-                    <button className="link-btn" onClick={() => p.onOpenClient(client.id)}>
-                      {client.name}
-                    </button>
-                    {m.sharedWithClient && <span className="ap-tag approved">{t('notes visible to {whos}', { whos: term.whos })}</span>}
+                  <dt>{tx('meet', 'People')}</dt>
+                  <dd className="m-people">
+                    {people.map(({ name, user, email }) => (
+                      <span key={email || name} className="m-person" title={email || undefined}>
+                        {user ? <PersonName who={user.id}>{name}</PersonName> : speakers.includes(name) ? <span className="person-link" {...speakerProps(name)}>{name}</span> : name}
+                      </span>
+                    ))}
+                  </dd>
+                </>
+              )}
+              {(m.tags?.length ?? 0) > 0 && (
+                <>
+                  <dt>{t('Topics')}</dt>
+                  <dd className="m-topics">
+                    {m.tags!.map((tag) => (
+                      <span key={tag} className="m-tag">
+                        {tag}
+                      </span>
+                    ))}
                   </dd>
                 </>
               )}

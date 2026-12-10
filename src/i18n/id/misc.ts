@@ -157,6 +157,8 @@ const id: Record<string, string> = {
   "{n} more requests after this one.": "{n} permintaan lagi setelah ini.",
   "Your password": "Kata sandi Anda",
   '{name}’s Notetaker': 'Notetaker {name}',
+  'All accounts': 'Semua akun',
+  'Show calendars and meetings from': 'Tampilkan kalender dan rapat dari',
 };
 
 export default id;

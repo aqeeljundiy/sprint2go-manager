@@ -3146,6 +3146,28 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   const setHolidayRegions = (codes: string[]) => updateSettings({ holidayRegions: regionsToSave(codes, ws.holidays?.country) });
   const myExtCals = useMemo(() => [...extCals.filter((c) => c.ownerId === user.id || (c.source === 'holidays' && c.workspaceId === ws.id && holidays.showCompany)), ...holidays.calendars], [extCals, user.id, ws.id, holidays.showCompany, holidays.calendars]);
   const extIds = useMemo(() => new Set(extCals.map((c) => c.id)), [extCals]);
+  // Which connected account Calendar and Meetings show ("" = all of them): one choice for both, kept on this device.
+  const accountKey = `s2g-view-account:${user.id}`;
+  const [viewAccount, setViewAccount] = useState<string>(() => {
+    try {
+      return localStorage.getItem(accountKey) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const pickAccount = (a: string) => {
+    setViewAccount(a);
+    try {
+      localStorage.setItem(accountKey, a);
+    } catch {
+      /* private mode: for this visit */
+    }
+  };
+  const calAccounts = useMemo(() => [...new Set(myExtCals.filter((c) => c.account && c.source !== 'holidays' && c.source !== 'ics').map((c) => c.account!))].sort(), [myExtCals]);
+  const account = calAccounts.includes(viewAccount) ? viewAccount : '';
+  const accountOfCal = useMemo(() => new Map(extCals.map((c) => [c.id, c.account ?? ''])), [extCals]);
+  // Meetings from one account: the notetaker joined them from that account's calendar.
+  const meetingsShown = useMemo(() => (account ? wsMeetings.filter((m) => !!m.eventId && accountOfCal.get(findEvent(events, m.eventId)?.calendarId ?? '') === account) : wsMeetings), [account, wsMeetings, events, accountOfCal]);
   // Public holidays by day, for the date picker and tasks due on a holiday (the countries this person sees).
   const holidayDays = useMemo(() => {
     const days = new Map<string, string>();
@@ -3191,6 +3213,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
     const from = new Date(`${calToday}T00:00`).getTime() - 86_400_000;
     return expandEvents(myEvents, from, from + 62 * 86_400_000);
   }, [myEvents, calToday]);
+  const nearShown = useMemo(() => (account ? myNear.filter((e) => accountOfCal.get(e.calendarId) === account) : myNear), [account, myNear, accountOfCal]);
   // The notetaker joining by itself: the server does it when the real recorder answers; the demo keeps its switches.
   const autoJoin: 'live' | 'demo' | 'off' = recorderOn && real ? 'live' : demoOk ? 'demo' : 'off';
   // (It joins from two minutes before the start until a minute after; a meeting already going gets "Send now".)
@@ -3557,9 +3580,11 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   }, [wsThreads, events]); // eslint-disable-line react-hooks/exhaustive-deps
   // Public holidays arrive with Google's English names: shown in the reader's language (id/calendar.ts has them).
   const calEvents = useMemo(() => {
-    const shown = visibleEvents.map((e) => (e.feed === 'holidays' ? { ...e, title: t(e.title) } : e));
+    // One account picked: its calendars only (public holidays and teammates' busy times stay).
+    const fromAccount = (e: CalEvent) => !account || e.feed === 'holidays' || e.calendarId.startsWith('mate-') || accountOfCal.get(e.calendarId) === account;
+    const shown = visibleEvents.filter(fromAccount).map((e) => (e.feed === 'holidays' ? { ...e, title: t(e.title) } : e));
     return pendingInvites.length ? [...shown, ...pendingInvites] : shown;
-  }, [visibleEvents, pendingInvites, getLang()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visibleEvents, pendingInvites, account, accountOfCal, getLang()]); // eslint-disable-line react-hooks/exhaustive-deps
   // One date of a repeating event is found by its id too (the id says which date).
   const selectedEvent = findEvent(events, selectedEventId) ?? findEvent(calEvents, selectedEventId);
   // The event being edited (one date of a repeating one: that date, with the series' repeat).
@@ -3968,6 +3993,9 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
         showToast({ text: t('Public holidays removed for everyone'), action: { label: t('Undo'), run: () => (patchWorkspace(ws.id, { holidays: before }), !real && demoHolidays(before?.country ?? null)) } });
       }}
       hidden={hiddenCals}
+      accounts={calAccounts}
+      account={account}
+      onAccount={pickAccount}
       busyDays={busyDays}
       onCursor={(d) => {
         setCalCursor(d);
@@ -4745,13 +4773,16 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   const renderMeet = (extra: { part?: 'meetings' | 'notes'; embedded?: boolean }) => (
           <MeetView
             page={meetPage}
-            meetings={wsMeetings}
+            meetings={meetingsShown}
+            accounts={calAccounts}
+            account={account}
+            onAccount={pickAccount}
             clients={wsClients}
             tasks={wsTasks}
             users={members}
             me={user.id}
             myRole={myRole}
-            events={myNear}
+            events={nearShown}
             settings={meetSettings}
             overrides={joinOverrides}
             sentEvents={sentFor}
@@ -4769,6 +4800,14 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
             }
             onDelete={deleteMeeting}
             onFolder={setMeetingFolder}
+            onCreateFolder={
+              canCreateProjects
+                ? (name, ids) => {
+                    const c = createProject(name);
+                    for (const id of ids) patchMeeting(id, { clientId: c.id, filedBy: 'user' });
+                  }
+                : undefined
+            }
             onPatch={patchMeeting}
             onShare={setShareFor}
             onToggleTask={toggleTodo}
@@ -5031,7 +5070,10 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
           ) : appMode === 'meet' ? (
           <MeetSidebar
             page={meetPage}
-            meetings={wsMeetings}
+            meetings={meetingsShown}
+            accounts={calAccounts}
+            account={account}
+            onAccount={pickAccount}
             clients={wsClients}
             canSend={meetSettings.whoCanRecord === 'everyone' || myRole !== 'member'}
             onPage={(pg) => (setMeetPage(pg), setSidebarOpen(false))}

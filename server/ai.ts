@@ -378,6 +378,54 @@ Open tasks: ${JSON.stringify(input.openTasks)}`,
   );
 }
 
+/** Unfiled meetings grouped into folders that don't exist yet: the client, project or ongoing topic each group is about. */
+export async function suggestFolders(input: { existing: string[]; meetings: { id: string; title: string; summary: string; people: string[] }[] }) {
+  const meetings = (Array.isArray(input.meetings) ? input.meetings : []).slice(0, 80).map((m) => ({ id: String(m.id), title: String(m.title ?? '').slice(0, 120), summary: String(m.summary ?? '').slice(0, 300), people: (Array.isArray(m.people) ? m.people : []).slice(0, 8).map(String) }));
+  const existing = (Array.isArray(input.existing) ? input.existing : []).map(String);
+  if (meetings.length < 2) return { groups: [] };
+  const out = JSON.parse(
+    await ask(
+      `These meetings aren't in a folder yet. Group the ones about the same client, project or ongoing topic, and name each group the way the team would name its folder: the client or project name ("ZenAdmin", "Wood Origins"), not a description ("ZenAdmin meetings").
+
+Rules:
+- Only groups of 2 or more meetings that are clearly about the same thing. Leave one-off and general internal meetings out.
+- A meeting goes in one group at most. Use the meeting ids exactly as given.
+- Never suggest a name that is already a folder: ${existing.join(', ') || 'none'}.
+- name: 1 to 3 words. why: one short plain sentence on what the meetings have in common. No em dashes.
+
+Meetings: ${JSON.stringify(meetings)}`,
+      {
+        effort: 'low',
+        schema: {
+          type: 'object',
+          properties: {
+            groups: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: { name: { type: 'string' }, why: { type: 'string' }, meetingIds: { type: 'array', items: { type: 'string' } } },
+                required: ['name', 'why', 'meetingIds'],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ['groups'],
+          additionalProperties: false,
+        },
+      },
+    ),
+  );
+  const ids = new Set(meetings.map((m) => m.id));
+  const taken = new Set<string>();
+  const known = new Set(existing.map((n) => n.toLowerCase()));
+  const groups = (Array.isArray(out.groups) ? out.groups : []).map((g: { name?: unknown; why?: unknown; meetingIds?: unknown }) => {
+    const mine = (Array.isArray(g.meetingIds) ? g.meetingIds : []).map(String).filter((id: string) => ids.has(id) && !taken.has(id));
+    mine.forEach((id: string) => taken.add(id));
+    return { name: String(g.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), why: String(g.why ?? '').trim().slice(0, 200), meetingIds: mine };
+  });
+  return { groups: groups.filter((g: { name: string; meetingIds: string[] }) => g.name && g.meetingIds.length >= 2 && !known.has(g.name.toLowerCase())) };
+}
+
 /** The assistant: answers across meetings, emails, chat and tasks, citing each source as [M:id], [M:id@ms], [E:id], [C:id] or [T:id]. */
 export async function askMeetings(input: { question: string; sources: { kind?: string; id: string; title: string; summary: string; transcript: Line[]; actions: { title: string; owner?: string; done: boolean }[] }[] }) {
   const src = input.sources

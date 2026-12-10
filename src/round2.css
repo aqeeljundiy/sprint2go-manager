@@ -3261,7 +3261,7 @@ button.chat-members:hover {
 }
 .m-top {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr);
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
   gap: 14px;
   align-items: start;
 }
@@ -3477,6 +3477,10 @@ button.tl:hover,
 .access-pop {
   display: grid;
   gap: 8px;
+  padding: 12px 16px 16px;
+}
+.access-pop > label:not(.check-row):not(:first-child) {
+  margin-top: 8px;
 }
 .access-pop > label:not(.check-row) {
   font-size: 12px;
@@ -3858,6 +3862,56 @@ button.tl:hover,
     width: 172px;
   }
 }
+/* Unfiled: folders to make from meetings that belong together. */
+.m-suggest {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.m-suggest-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 12px;
+}
+.m-suggest-wait .m-spin {
+  position: static;
+  width: 14px;
+  height: 14px;
+}
+.m-suggest .m-rows {
+  animation: fade-in 0.2s ease-out backwards;
+}
+.m-suggest-row {
+  cursor: default;
+}
+.m-suggest-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.m-suggest-row .m-main {
+  min-width: 0;
+}
+.m-suggest-row .m-main small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-suggest-row > button {
+  flex: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-suggest .m-rows {
+    animation: none;
+  }
+}
 .m-glance {
   overflow: hidden;
   min-width: 0;
@@ -3869,11 +3923,44 @@ button.tl:hover,
   margin: 0 !important;
 }
 .m-glance dl {
-  grid-template-columns: 80px minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 16px;
 }
 .m-glance dd .bar.wide {
   flex: 1;
   min-width: 40px;
+}
+/* Folder: the picker shortens with an ellipsis rather than wrapping under its label. */
+.m-glance .m-folder {
+  flex-wrap: nowrap;
+}
+.m-glance .m-folder > .sel {
+  min-width: 0;
+  max-width: 100%;
+}
+/* Who can see: reads like the Folder and Type pickers next to it, and opens the full settings. */
+.m-access-btn {
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--text);
+}
+.m-access-btn > svg {
+  flex: none;
+  color: var(--text-3);
+}
+.m-access-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-glance .m-people,
+.m-glance .m-topics {
+  gap: 4px;
+}
+.m-topics .m-tag {
+  line-height: 22px;
 }
 .m-tasks,
 .m-tasks .todo-group {
@@ -4650,4 +4737,34 @@ button.tl:hover,
   .client-app .home-grid.cards > .home-card.wide {
     grid-column: 1 / -1;
   }
+}
+
+/* Which connected account Calendar and Meetings show (AccountPicker). */
+.acct-pick {
+  margin: 0 8px 8px;
+}
+.acct-pick .sel {
+  width: 100%;
+  min-width: 0;
+}
+/* Calendars outside the picked account: still there, not shown on the calendar. */
+.cal-list.acct-off {
+  opacity: 0.45;
+  transition: opacity 0.2s ease-out;
+}
+/* Suggested folders on a phone's Unfiled list: the list's own gutter. */
+.meet-home .m-suggest {
+  padding: 0 16px;
+  margin: 8px 0 8px;
+}
+.meet-home .m-suggest .d-heading {
+  font-size: 15px;
+  font-weight: 600;
+}
+.meet-home .m-suggest-row {
+  padding-left: 0;
+  padding-right: 0;
+}
+.meet-home .acct-pick {
+  margin: 8px 16px;
 }

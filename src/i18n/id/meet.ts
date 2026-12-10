@@ -413,6 +413,15 @@ const id: Record<string, string> = {
   'The name, summary and tasks appear here when this is done.': 'Nama, ringkasan, dan tugas muncul di sini setelah selesai.',
   'Mute': 'Bisukan',
   'Unmute': 'Bunyikan',
+  'Admins only': 'Hanya admin',
+  'Create folder': 'Buat folder',
+  'Filed automatically from what was said': 'Diarsipkan otomatis dari isi pembicaraan',
+  'Filed by a rule': 'Diarsipkan oleh aturan',
+  'Looking for meetings that belong together…': 'Mencari rapat yang saling terkait…',
+  'People in the meeting': 'Peserta rapat',
+  'Suggested folders': 'Saran folder',
+  'Who can see': 'Siapa yang bisa melihat',
+  '{who}, and {name}': '{who}, dan {name}',
 };
 
 export default id;

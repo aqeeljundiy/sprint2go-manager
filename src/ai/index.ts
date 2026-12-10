@@ -93,6 +93,8 @@ export const ai = {
     run('meetingnotes', { title, transcript, clientNames, members }, () => demo.meetingNotes(title, transcript, clientNames, members)),
   folderOverview: (client: string, meetings: { title: string; summary: string; decisions: string[]; openQuestions: string[] }[], openTasks: string[], doneTasks: number): Promise<demo.FolderOverview> =>
     run('folderoverview', { client, meetings, openTasks, doneTasks }, () => demo.folderOverview(client, meetings, openTasks, doneTasks)),
+  suggestFolders: (existing: string[], meetings: { id: string; title: string; summary: string; people: string[] }[]): Promise<{ groups: demo.FolderSuggestion[] }> =>
+    run('suggestfolders', { existing, meetings }, () => demo.suggestFolders(existing, meetings)),
   askMeetings: (question: string, sources: demo.MeetSource[]): Promise<string> => run('askmeetings', { question, sources }, () => demo.askMeetings(question, sources)),
   catchUp: (channel: string, messages: demo.CatchUpMessage[], me: string): Promise<string> => run('catchup', { channel, messages, me }, () => demo.catchUp(channel, messages, me)),
   brief: (channel: string, messages: demo.CatchUpMessage[], previous?: demo.ChannelBrief): Promise<demo.ChannelBrief> => run('brief', { channel, messages, previous }, () => demo.channelBrief(channel, messages)),
