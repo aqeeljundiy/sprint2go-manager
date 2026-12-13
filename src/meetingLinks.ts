@@ -62,13 +62,16 @@ export const JOIN_MODES: { value: JoinMode; label: string; hint: string }[] = [
   { value: 'off', label: mark('Off: people pick each one'), hint: mark('Switch it on per meeting in Meet, Upcoming') },
 ];
 
+/** "[Reminder] Friday Backlog": a nudge on the calendar, not a call, though Google gives it a Meet link. */
+const isReminder = (title?: string) => /^\s*\[reminder\]/i.test(title ?? '');
+
 /**
  * Whether the notetaker joins an event by the company's rule, before the owner's own switch for that event.
  * `mine`: the owner's addresses (their email and mailboxes), to tell invites they sent from ones they got.
  */
-export function joinsByRule(e: Pick<CalEvent, 'organizer' | 'inviteUid' | 'feed' | 'rsvp'>, mode: JoinMode | undefined, mine: (email: string) => boolean): boolean {
+export function joinsByRule(e: Pick<CalEvent, 'title' | 'organizer' | 'inviteUid' | 'feed' | 'rsvp'>, mode: JoinMode | undefined, mine: (email: string) => boolean): boolean {
   const m = mode ?? 'accepted';
-  if (m === 'off') return false;
+  if (m === 'off' || isReminder(e.title)) return false;
   if (m === 'all') return true;
   const org = e.organizer?.email?.toLowerCase();
   // Made here by hand (no invite behind it) or an invite they sent. A linked calendar doesn't say who organised it.
