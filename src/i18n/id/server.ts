@@ -383,6 +383,8 @@ const id: Record<string, string> = {
   "The meeting recorder does not answer.": "Perekam rapat tidak menjawab.",
   "The new company starts on Free. {why}": "Perusahaan baru dimulai dengan paket Gratis. {why}",
   "The notetaker couldn’t join “{title}”: {error}": "Notulis tidak bisa bergabung ke “{title}”: {error}",
+  "Your notetaker is waiting to join “{title}”. Let it in from the meeting.": "Notulis Anda menunggu untuk masuk ke “{title}”. Izinkan masuk dari rapat.",
+  "Your notetaker is waiting to join. Let it in from the meeting.": "Notulis Anda menunggu untuk masuk. Izinkan masuk dari rapat.",
   "The notetaker didn’t join “{title}”: this month’s {hours} meeting-bot hours are used up. An admin can add more in Settings, Plan & billing.": "Notulis tidak bergabung ke “{title}”: {hours} jam bot rapat bulan ini sudah habis. Admin bisa menambahkannya di Pengaturan, Paket & tagihan.",
   "The notetaker’s {n} hours for this month are used up. Add 10 more hours in Settings, Plan & billing, Add-ons, or it starts again on the 1st.": "{n} jam notulis untuk bulan ini sudah habis. Tambah 10 jam lagi di Pengaturan, Paket & tagihan, Add-on, atau jatahnya dimulai lagi tanggal 1.",
   "The notetaker’s {n} hours for this month are used up. An owner can add 10 more hours in Settings, Plan & billing, or it starts again on the 1st.": "{n} jam notulis untuk bulan ini sudah habis. Pemilik bisa menambah 10 jam lagi di Pengaturan, Paket & tagihan, atau jatahnya dimulai lagi tanggal 1.",

@@ -2277,6 +2277,11 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       } else if (b.status === 'again-failed') next.status = 'done';
       else if (typeof b.status === 'string' && (BOT_LIVE.has(b.status) || ['failed', 'stopped'].includes(b.status))) next.status = b.status;
       saveMeeting(next);
+      // Waiting to be let in: whoever the notetaker came for hears it once, while they can still let it in.
+      if (next.status === 'waiting_room' && m.status !== 'waiting_room' && m.createdBy) {
+        const title = String(next.title ?? '').trim();
+        tell([m.createdBy], String(m.workspaceId), 'meeting', title ? msg('Your notetaker is waiting to join “{title}”. Let it in from the meeting.', { title }) : msg('Your notetaker is waiting to join. Let it in from the meeting.'), { app: 'meet', id: m.id });
+      }
       if (b.status === 'recorded') void writeMeetingNotes(m.id, !!b.again);
       return json(res, 200, {});
     }
@@ -3484,7 +3489,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
         return json(res, 409, { error: isAdminOf(me, ws.id) ? msg('The notetaker’s {n} hours for this month are used up. Add 10 more hours in Settings, Plan & billing, Add-ons, or it starts again on the 1st.', { n: hours.hours }) : msg('The notetaker’s {n} hours for this month are used up. An owner can add 10 more hours in Settings, Plan & billing, or it starts again on the 1st.', { n: hours.hours }), reason: 'hours' });
       // Bots are shared by every company here: one company has at most BOTS_PER_COMPANY in meetings at once, so it
       // can't hold them all (four bogus links used to keep every other company waiting).
-      const busy = (db.allDocs('meetings') as any[]).filter((x) => x.workspaceId === ws.id && x.bot && x.id !== meeting.id && BOT_LIVE.has(x.status) && x.status !== 'processing' && !(x.at && Date.now() - Date.parse(x.at) > 6 * 3600_000)).length; // one stuck for 6 hours doesn't count
+      const busy = (db.allDocs('meetings') as any[]).filter((x) => x.workspaceId === ws.id && x.bot && x.id !== meeting.id && BOT_LIVE.has(x.status) && x.status !== 'processing' && !(x.status === 'waiting_room' && Date.now() - Date.parse(x.sentAt) > 10 * 60_000) /* gives its place up */ && !(x.at && Date.now() - Date.parse(x.at) > 6 * 3600_000)).length; // one stuck for 6 hours doesn't count
       if (busy >= BOTS_PER_COMPANY) return json(res, 409, { error: msg('{n} notetakers are already in meetings for this company. Send this one when one of them has finished.', { n: BOTS_PER_COMPANY }) });
       const doc = { ...meeting, bot: true, status: 'queued', createdBy: me, transcript: [], log: [...(meeting.log ?? []).slice(0, 5)] };
       const sent = await dispatchBot(ws, doc);

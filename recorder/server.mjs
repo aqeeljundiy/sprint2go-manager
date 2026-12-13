@@ -29,6 +29,19 @@ if (!SECRET) { console.error('Set RECORDER_SECRET'); process.exit(1); }
 mkdirSync(REC_DIR, { recursive: true });
 
 const bots = new Map();   // id -> child process
+// A bot waits up to 30 minutes to be let in, but past this it gives its place up to a meeting that needs one.
+const KEEP_PLACE_MS = Number(process.env.KEEP_PLACE_MIN || 10) * 60_000;
+const giveUp = (child) => { child.leaving = true; child.send({ makeRoom: true }); };
+/** Frees what the new meeting needs: an older bot still waiting at the same link, then the one waiting longest. */
+function roomFor(url) {
+  const waiting = () => [...bots.values()].filter((c) => c.waitingSince && !c.leaving).sort((a, b) => a.waitingSince - b.waitingSince);
+  const call = (u) => u.split('?')[0];
+  for (const c of waiting()) if (call(c.url) === call(url)) giveUp(c);
+  const staying = () => [...bots.values()].filter((c) => !c.leaving).length;
+  const longest = waiting()[0];
+  if (staying() >= MAX_BOTS && longest && Date.now() - longest.waitingSince >= KEEP_PLACE_MS) giveUp(longest);
+  return staying() < MAX_BOTS;
+}
 const QUALITIES = [720, 480, 360];   // the video sizes a recording is compressed to after the meeting (bot.mjs)
 const safeId = (s) => /^[\w-]{4,80}$/.test(s || '');
 
@@ -50,6 +63,11 @@ function startBot(job) {
   const file = join(tmpdir(), `s2g-job-${job.id}.json`);
   writeFileSync(file, JSON.stringify({ ...job, secret: SECRET, recDir: REC_DIR }), { mode: 0o600 });
   const child = fork(fileURLToPath(new URL('./bot.mjs', import.meta.url)), [file], { stdio: 'inherit' });
+  child.url = job.url;
+  child.on('message', (m) => {
+    if (m?.waiting === true) child.waitingSince ??= Date.now();
+    if (m?.waiting === false) child.waitingSince = child.leaving = undefined; // let in after all: it stays
+  });
   bots.set(job.id, child);
   child.on('exit', () => bots.delete(job.id));
 }
@@ -67,7 +85,7 @@ createServer(async (req, res) => {
       const b = await readBody(req);
       if (!safeId(b.id) || !/^https:\/\/(meet\.google\.com|([\w-]+\.)?zoom\.us)\//.test(b.url || '') || !/^https?:\/\//.test(b.callback || '')) return json(res, 400, { error: 'Needs an id, a Google Meet or Zoom link, and a callback' });
       if (bots.has(b.id)) return json(res, 409, { error: 'That bot is already running' });
-      if (bots.size >= MAX_BOTS) return json(res, 503, { error: `All ${MAX_BOTS} bots are busy` });
+      if (!roomFor(b.url)) return json(res, 503, { error: `All ${MAX_BOTS} bots are busy` });
       startBot({ id: b.id, url: b.url, botName: String(b.botName || 'Notetaker').slice(0, 60), callback: b.callback, stt: b.stt ?? null, names: b.names ?? [], announce: b.announce !== false, video: b.video === true, maxMinutes: Number(b.maxMinutes) > 0 ? Math.floor(Number(b.maxMinutes)) : undefined });
       return json(res, 202, { ok: true });
     }

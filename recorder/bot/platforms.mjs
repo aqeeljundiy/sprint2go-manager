@@ -205,6 +205,8 @@ export const meet = {
         && (has('[aria-label*="Chat with everyone" i]') || has('[aria-label^="Send a reaction" i]') || has('[aria-label*="captions" i]'));
     }).catch(() => false);
     if (inCall) return 'in_call';
+    // Google drops a request nobody answers after about 10 minutes: the bot asks again (bot.mjs).
+    if (/No one responded to your request/i.test(t)) return 'expired';
     if (/denied your request|can't join this call|You can.t join this video call|meeting code has expired|Check your meeting code|must sign in to a Google Account/i.test(t)) return 'denied';
     if (/You left the meeting|been removed from the meeting|call has ended|The meeting has ended|Return to home screen/i.test(t)) return 'ended';
     if (/Asking to be let in|Please wait until a meeting host|someone in the meeting lets you in|You.ll join the call when/i.test(t)) return 'waiting';

@@ -102,7 +102,9 @@ function notices(docs: any[]) {
     const kind = kindOf(n);
     // In the recipient's language: a notice saved with msg() is written out again in theirs (src/i18n, textOf).
     const body = inLang(langOf(n.userId, n.workspaceId), () => textOf({ text: String(n.text ?? ''), tr: n.tr }));
-    const send = () => alert(n.userId, kind, { title: wsName(n.workspaceId), body, url, tag, notice: n.id, urgent: kind === 'messages' || kind === 'guests' || l.app === 'calendar', ttl: l.app === 'calendar' ? 15 * 60 : undefined });
+    // The notetaker waiting to be let in: worth nothing once the meeting has started without it.
+    const now = l.app === 'calendar' || (l.app === 'meet' && (db.getDoc('meetings', String(l.id)) as any)?.status === 'waiting_room');
+    const send = () => alert(n.userId, kind, { title: wsName(n.workspaceId), body, url, tag, notice: n.id, urgent: kind === 'messages' || kind === 'guests' || now, ttl: now ? 15 * 60 : undefined });
     // About an email (given to you, a mention in its comments): held, and dropped once the notice was read elsewhere.
     if (l.app === 'mail') hold(() => (db.getDoc('notices', n.id) as any)?.read === false && send());
     else send();

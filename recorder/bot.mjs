@@ -17,7 +17,9 @@ rmSync(jobFile, { force: true });
 const { id, callback, secret, recDir } = job;
 const platform = platforms[/zoom\./i.test(job.url) ? 'zoom' : 'meet'];
 
-const ADMIT_TIMEOUT_MS = Number(process.env.ADMIT_TIMEOUT_MIN || 10) * 60_000;
+const ADMIT_TIMEOUT_MS = Number(process.env.ADMIT_TIMEOUT_MIN || 30) * 60_000;
+// Google Meet drops a request nobody answers after about 10 minutes, so the bot asks again just before that.
+const ASK_AGAIN_MS = Number(process.env.ASK_AGAIN_MIN || 9.5) * 60_000;
 const MAX_MEETING_MS = Number(process.env.MAX_MEETING_MIN || 180) * 60_000;
 // The company's meeting-bot hours left this month (sprint2go sends it): the bot leaves when they run out.
 const PLAN_MS = Number(job.maxMinutes) > 0 ? Number(job.maxMinutes) * 60_000 : Infinity;
@@ -66,7 +68,9 @@ const setStatus = (status, error) => {
 };
 
 let stopAsked = false;
-process.on('message', (m) => { if (m?.stop) stopAsked = true; });
+// Another meeting needs this bot's place (server.mjs): only a bot still waiting to be let in gives it up.
+let makeRoom = false;
+process.on('message', (m) => { if (m?.stop) stopAsked = true; if (m?.makeRoom) makeRoom = true; });
 
 /* ---------- the sound system: one output per bot ---------- */
 // Chrome plays the meeting into this bot's own PulseAudio sink (PULSE_SINK), and ffmpeg records that sink next
@@ -382,6 +386,8 @@ async function main() {
 
   // One try: a fresh Chrome, the join screen, the knock, then waiting to be let in. Returns the page once
   // the bot is in the call, or null when it was asked to stop first. A refusal throws with `refused` set.
+  const admitDeadline = Date.now() + ADMIT_TIMEOUT_MS;   // over every try together
+  let waitingSaid = false;
   const tryJoin = async (viaProxy) => {
     // Anonymous guest in a real Chrome attached over CDP: Google Meet turns away browsers that look automated.
     const context = await launchBrowser({ viaProxy });
@@ -393,18 +399,24 @@ async function main() {
     if (!onMeetingHost(page)) throw Object.assign(new Error('That link doesn’t open a Google Meet or Zoom meeting.'), { refused: true });
     await platform.prejoin(page, job.botName, log);
 
-    const admitDeadline = Date.now() + ADMIT_TIMEOUT_MS;
-    let waitingSaid = false;
+    let askedAt = Date.now();
     for (;;) {
       if (stopAsked) { await finish(page, 'stopped'); return null; }
       const state = await platform.state(page);
-      if (state === 'in_call') return page;
+      if (state === 'in_call') { process.send?.({ waiting: false }); return page; }
       if (state === 'bot_blocked') throw refused('Zoom turned the bot away as an automated guest (the host was never asked)');
       // Once the host has seen the request, a "no" is the host's answer: don't knock again.
       if (state === 'denied') throw waitingSaid ? new Error('The host didn’t let the bot in') : refused(platform === platforms.meet ? 'Google Meet refused the bot’s request to join (the host was never asked)' : 'The meeting refused to let the bot in');
       if (state === 'ended') throw new Error('The meeting ended before the bot was let in');
-      if (state === 'waiting' && !waitingSaid) { waitingSaid = true; await setStatus('waiting_room'); }
+      if (state === 'waiting' && !waitingSaid) { waitingSaid = true; process.send?.({ waiting: true }); await setStatus('waiting_room'); }
+      if (makeRoom) { log('Gave its place to another meeting'); throw new Error('Nobody let the bot in'); }
       if (Date.now() > admitDeadline) throw new Error('Nobody let the bot in');
+      if (state === 'expired' || (platform === platforms.meet && state === 'waiting' && Date.now() - askedAt > ASK_AGAIN_MS)) {
+        log('Nobody answered yet. Asking again');
+        await page.goto(platform.joinUrl(job.url), { waitUntil: 'domcontentloaded', timeout: 60000 });
+        await platform.prejoin(page, job.botName, log);
+        askedAt = Date.now();
+      }
       await platform.dismissDialogs?.(page, log);
       await sleep(2000);
     }

@@ -28,7 +28,9 @@ PUBLIC_URL=https://your-sprint2go-address   # where the recorder can reach sprin
 | `PORT` | 4360 | Port to listen on |
 | `REC_DIR` | `./data/recordings` | Where the audio is kept |
 | `MAX_BOTS` | 4 | Meetings at the same time |
-| `ADMIT_TIMEOUT_MIN` | 10 | Give up if nobody lets the bot in |
+| `ADMIT_TIMEOUT_MIN` | 30 | Give up if nobody lets the bot in |
+| `ASK_AGAIN_MIN` | 9.5 | Ask Google Meet again when nobody has answered (Meet drops a request after about 10 minutes) |
+| `KEEP_PLACE_MIN` | 10 | After this long waiting, a bot gives its place to a meeting that needs one |
 | `ALONE_TIMEOUT_MIN` | 1 | Leave this long after everyone else has gone |
 | `MAX_MEETING_MIN` | 180 | Longest meeting it records |
 | `BOT_TZ` | `Europe/Berlin` | The bot browser's timezone (servers only). Meet refuses a guest whose clock is in UTC |
