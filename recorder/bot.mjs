@@ -8,8 +8,9 @@ import { spawn } from 'node:child_process';
 import { setPriority, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { platforms } from './bot/platforms.mjs';
-import { stopRecorder, startCompositeRecorder, startTrackRecorders, stopTrackRecorders, grabTabAudio, audioLevel, hookAudioTracks, captionSnapshot, CaptionAssembler } from './bot/page.mjs';
+import { stopRecorder, startCompositeRecorder, startTrackRecorders, stopTrackRecorders, grabTabAudio, audioLevel, hookAudioTracks, flushPackets, captionSnapshot, CaptionAssembler } from './bot/page.mjs';
 import { fixRecording, durationSec, mixTracks, peakDb, cutsPerMinute, swapVideoAudio, videoSmoothness, extractAudio, compressVideo, transcribeRecording, FFMPEG_BIN, LANGUAGES, TRANSCRIBERS } from './transcribe.mjs';
+import { rebuildSound, replaceSound } from './packets.mjs';
 
 const jobFile = process.argv[2];
 const job = JSON.parse(readFileSync(jobFile, 'utf8'));
@@ -137,7 +138,15 @@ let xvfbProc = null;
 let captureProc = null;
 let captureUsed = false;
 // When each recording started (ms): the recording's start time, and lining up a fallback's sound.
-const startedAt = { capture: 0, page: 0, pulse: 0 };
+const startedAt = { capture: 0, first: 0, page: 0, pulse: 0 };
+// The call's sound packets as they arrive (packets.mjs). KEEP_PACKETS=1 keeps the file, to look into a bad one.
+const packetFile = join(recDir, `${id}.packets`);
+const MAX_PACKET_BYTES = 1_000_000_000;
+// The picture is on screen this long after Chrome is done holding it back (decoding, drawing, the screen grab).
+// Measured with flashes and beeps on the server, 14 Dec 2026: 280 to 380 ms, whether or not Chrome syncs the two.
+const DRAW_MS = 350;
+let packetOut = null;
+let packetBytes = 0;
 async function makeScreen() {
   if (process.platform !== 'linux' || HEADLESS || display) return;
   for (let n = 100 + Math.floor(Math.random() * 50), tries = 0; tries < 20; n++, tries++) {
@@ -160,7 +169,7 @@ function dropScreen() {
 // video its screen too.
 async function startCapture() {
   if (!sinkModule || (wantVideo && !display)) return false;
-  const args = ['-hide_banner', '-v', 'error', '-y'];
+  const args = ['-hide_banner', '-nostats', '-v', 'info', '-y'];
   if (wantVideo) args.push('-thread_queue_size', '512', '-f', 'x11grab', '-draw_mouse', '0', '-framerate', String(SCREEN_FPS), '-video_size', `${SCREEN_W}x${SCREEN_H}`, '-i', screenH() > SCREEN_H ? `${display}+0,${CAPTURE_TOP}` : display);
   args.push('-thread_queue_size', '4096', '-f', 'pulse', '-fragment_size', '9600', '-i', `${SINK}.monitor`);
   if (wantVideo) args.push('-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '27', '-g', String(SCREEN_FPS * 4), '-pix_fmt', 'yuv420p', '-threads', '2');
@@ -168,10 +177,17 @@ async function startCapture() {
   startedAt.capture = Date.now();
   const p = spawn(FFMPEG_BIN, args, { stdio: ['pipe', 'ignore', 'pipe'] });
   let err = '';
-  p.stderr.on('data', (d) => { if (err.length < 400) err += d; });
+  // ffmpeg says when its first picture (audio only: first sound) was taken. On a busy server that's up to a second
+  // after it was asked to start, and the call's packets are lined up with it (packets.mjs).
+  p.stderr.on('data', (d) => {
+    if (err.length > 20_000) return;
+    err += d;
+    const first = Number(/start: (\d{10}\.\d+)/.exec(err)?.[1]) * 1000;
+    if (first && Math.abs(first - Date.now()) < 60_000 && !startedAt.first) startedAt.first = first;
+  });
   p.on('error', () => {});
   await sleep(1200);
-  if (p.exitCode !== null) { log(`Could not start the recording (${err.trim().slice(0, 160) || 'ffmpeg stopped'}); recording inside the page instead`); startedAt.capture = 0; return false; }
+  if (p.exitCode !== null) { log(`Could not start the recording (${err.trim().split('\n').pop().slice(0, 160) || 'ffmpeg stopped'}); recording inside the page instead`); startedAt.capture = 0; return false; }
   captureProc = p;
   return true;
 }
@@ -381,6 +397,14 @@ async function main() {
       trackPart(i).out.write(buf);
     });
     await page.exposeFunction('__mbTrackInfo', (i, offsetMs) => { if (okPart(i) && Number.isFinite(offsetMs)) trackPart(i).offsetMs = offsetMs; });
+    await page.exposeFunction('__mbPackets', (b64) => {
+      if (typeof b64 !== 'string' || !onMeetingHost(page)) return;
+      const buf = Buffer.from(b64, 'base64');
+      if (packetBytes + buf.length > MAX_PACKET_BYTES) return;
+      packetBytes += buf.length;
+      if (!packetOut) { packetOut = createWriteStream(packetFile); packetOut.on('error', () => {}); }
+      packetOut.write(buf);
+    });
     await page.addInitScript(hookAudioTracks);
   };
 
@@ -628,7 +652,9 @@ async function finish(page, finalStatus) {
     await Promise.race([Promise.all([recDone, videoDone]), sleep(15000)]);
     await Promise.all([...trackParts.values()].map((p) => new Promise((done) => p.out.end(done))));
   }
+  const packetInfo = captureUsed ? await Promise.race([flushPackets(page), sleep(10000)]) : null;
   await Promise.all([stopPulseRecording(), stopCapture()]);
+  if (packetOut) await new Promise((done) => { packetOut.on('error', done); packetOut.end(done); });
   await platform.leave(page).catch(() => {});
   log('Left the meeting');
   await browser.close().catch(() => {});
@@ -644,7 +670,8 @@ async function finish(page, finalStatus) {
     if (existsSync(captureFile) && statSync(captureFile).size > 1000) {
       await extractAudio(captureFile, recFile).catch((e) => log(`Could not take the sound out of the recording: ${e.message.slice(0, 120)}`));
       const cuts = await cutsPerMinute(recFile).catch(() => null);
-      if (cuts != null) log(`Sound: ${cuts} cuts per minute of speech`);
+      if (cuts != null) log(`Live sound: ${cuts} cuts per minute of speech`);
+      await usePacketSound(packetInfo);
       if (wantVideo) {
         const s = await videoSmoothness(captureFile).catch(() => null);
         if (s) log(`Video: ${s.fps} frames a second, ${s.freezes} freeze${s.freezes === 1 ? '' : 's'} over half a second (longest ${s.longest} s)`);
@@ -704,6 +731,28 @@ async function finish(page, finalStatus) {
       await flush();
       await post({ status: 'video-sizes', qualities: all, videoMb: videoMbOf(all) });
     }
+  }
+}
+
+// The sound put together from the call's packets, in place of the live one when it has everything the live one has.
+async function usePacketSound(info) {
+  const out = join(recDir, `${id}.rebuilt.webm`);
+  const how = info ? `${info.tapped} of ${info.tracks} streams, ${info.way}${Object.keys(info.kinds ?? {}).length ? `, ${Object.keys(info.kinds).join(' ')}` : ''}${info.error ? `, ${info.error}` : ''}` : 'the page gave no answer';
+  const delay = (info?.pictureMs ?? info?.delayMs ?? 300) + DRAW_MS;
+  try {
+    if (!packetBytes) return log(`Kept the live sound: no sound packets came through (${how})`);
+    const r = await rebuildSound(packetFile, captureFile, out, startedAt.first || startedAt.capture, delay);
+    const facts = r.streams ? `${r.streams} stream${r.streams === 1 ? '' : 's'}, ${r.packets} packets, ${r.missing} never arrived, ${r.newSec} s of speech against ${r.liveSec} s live, moved ${delay} ms to match the picture` : how;
+    if (!r.ok) return log(`Kept the live sound: ${r.why} (${facts}; ${how})`);
+    const cuts = await cutsPerMinute(out).catch(() => null);
+    if (wantVideo) await replaceSound(captureFile, out);
+    renameSync(out, recFile);
+    log(`Sound put together from the call's own packets: ${cuts ?? 'unknown'} cuts per minute of speech (${facts}; ${how})`);
+  } catch (e) {
+    log(`Kept the live sound: could not put the packets together (${e.message.slice(0, 160)}; ${how})`);
+  } finally {
+    rmSync(out, { force: true });
+    if (process.env.KEEP_PACKETS !== '1') rmSync(packetFile, { force: true });
   }
 }
 
@@ -791,6 +840,7 @@ main()
     dropScreen();
     rmSync(captureFile, { force: true });
     rmSync(pulseFile, { force: true });
+    if (process.env.KEEP_PACKETS !== '1') rmSync(packetFile, { force: true });
     await dropSink();
     process.exit(0);
   });

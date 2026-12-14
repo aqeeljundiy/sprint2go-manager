@@ -152,18 +152,135 @@ export class CaptionAssembler {
   }
 }
 
-// ---------- audio-only fallback ----------
-// Runs before the meeting page loads: remember every incoming audio track from
-// WebRTC. Needs no focus and no permission, and is much lighter than video.
+// ---------- the call's incoming sound ----------
+// Runs before the meeting page loads: remembers every incoming audio track from WebRTC, and hands each sound packet
+// to Node as it arrives (packets.mjs puts them back together after the meeting). Packets wait in line while the server
+// is busy; sound recorded as it plays has holes instead. The packets go on to the call unchanged.
 export function hookAudioTracks() {
   const Orig = window.RTCPeerConnection;
   if (!Orig || Orig.__mb) return;
   window.__mbTracks = [];
+  const note = (window.__mbPacketInfo = { way: 'none', tracks: 0, tapped: 0, kinds: {} });
+
+  // Saves the packets of one stream. In a worker normally, so a busy page doesn't hold it up.
+  const saver = (send) => {
+    let parts = [], bytes = 0;
+    const flush = () => { if (bytes) send(new Blob(parts)); parts = []; bytes = 0; };
+    setInterval(flush, 1000);
+    const save = (frame) => {
+      const m = frame.getMetadata(), d = new Uint8Array(frame.data);
+      const kind = String(m.mimeType || 'audio/opus').toLowerCase();
+      const buf = new Uint8Array(21 + d.length), v = new DataView(buf.buffer);
+      v.setUint32(0, m.synchronizationSource >>> 0, true);
+      v.setUint32(4, (m.rtpTimestamp ?? frame.timestamp) >>> 0, true);
+      v.setUint16(8, m.sequenceNumber ?? 0, true);
+      v.setFloat64(10, performance.timeOrigin + performance.now(), true);
+      v.setUint8(18, kind === 'audio/opus' ? 1 : kind === 'audio/red' ? 2 : 0);
+      v.setUint16(19, d.length, true);
+      buf.set(d, 21);
+      parts.push(buf); bytes += buf.length;
+      return kind;
+    };
+    return { save, flush };
+  };
+
+  const pcs = [];
+  let queue = Promise.resolve();
+  const toNode = (blob) => {
+    queue = queue.then(async () => {
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      await window.__mbPackets?.(btoa(bin));
+    }).catch(() => {});
+  };
+
+  let worker = null, flushed = null, pageSaver = null, asked = false;
+  // Not right away: this script runs before the page has its own address, and Chrome refuses the worker then.
+  const waiting = [];
+  const read = (receiver) => {
+    if (!worker) return void waiting.push(receiver);
+    if (receiver.transform || !window.RTCRtpScriptTransform) return;
+    try { receiver.transform = new RTCRtpScriptTransform(worker, {}); note.way = 'worker'; note.tapped++; } catch (err) { note.error = String(err?.message || err).slice(0, 160); }
+  };
+  const startWorker = () => {
+    if (asked) return;
+    asked = true;
+    try {
+      const code = `const saver = ${saver};
+        const s = saver((b) => postMessage({ b }));
+        const kinds = {};
+        onrtctransform = async ({ transformer: t }) => {
+          const r = t.readable.getReader(), w = t.writable.getWriter();
+          for (;;) {
+            const { value, done } = await r.read();
+            if (done) return;
+            try { const k = s.save(value); if (!kinds[k]) { kinds[k] = 1; postMessage({ kind: k }); } } catch {}
+            w.write(value).catch(() => {});
+          }
+        };
+        onmessage = () => { s.flush(); postMessage({ flushed: 1 }); };
+        postMessage({ ready: 1 });`;
+      let url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      if (window.trustedTypes) url = window.trustedTypes.createPolicy('mb-sound', { createScriptURL: (u) => u }).createScriptURL(url);
+      const w = new Worker(url);
+      // Only used once it has answered: a stream handed to a worker that never starts would go silent.
+      w.onmessage = ({ data }) => {
+        if (data.ready) { worker = w; waiting.splice(0).forEach(read); }
+        if (data.b) toNode(data.b);
+        if (data.kind) note.kinds[data.kind] = 1;
+        if (data.flushed) flushed?.();
+      };
+      w.onerror = () => { note.error = 'the worker did not start'; };
+    } catch (e) { note.error = String(e?.message || e).slice(0, 160); }
+  };
+  if (window === window.top) document.addEventListener('DOMContentLoaded', startWorker, { once: true });
+
+  window.__mbFlushPackets = async () => {
+    pageSaver?.flush();
+    note.worker = Boolean(worker);
+    if (worker) await new Promise((r) => { flushed = r; worker.postMessage(1); setTimeout(r, 4000); });
+    await queue;
+    // How long Chrome held the sound back before playing it (that's also how it keeps it with the picture).
+    let held = 0, played = 0;
+    for (const pc of pcs) {
+      const stats = pc.connectionState === 'closed' ? null : await pc.getStats().catch(() => null);
+      for (const s of stats?.values() ?? []) {
+        if (s.type === 'inbound-rtp' && s.kind === 'audio' && s.jitterBufferEmittedCount) { held += s.jitterBufferDelay; played += s.jitterBufferEmittedCount; }
+        if (s.type === 'inbound-rtp' && s.kind === 'video' && s.jitterBufferEmittedCount) note.pictureMs = Math.round((1000 * s.jitterBufferDelay) / s.jitterBufferEmittedCount);
+      }
+    }
+    if (played) note.delayMs = Math.round((1000 * held) / played);
+    return note;
+  };
+
+  // When the page reads the packets itself, a second reader isn't allowed: listen in on its own.
+  const proto = window.RTCRtpReceiver?.prototype;
+  const origStreams = proto?.createEncodedStreams;
+  if (origStreams) {
+    proto.createEncodedStreams = function (...args) {
+      const s = origStreams.apply(this, args);
+      if (this.track?.kind !== 'audio') return s;
+      try {
+        pageSaver ??= saver(toNode);
+        note.way = 'page'; note.tapped++;
+        const tap = new TransformStream({ transform(f, c) { try { note.kinds[pageSaver.save(f)] = 1; } catch {} c.enqueue(f); } });
+        return { readable: s.readable.pipeThrough(tap), writable: s.writable };
+      } catch { return s; }
+    };
+    proto.createEncodedStreams.toString = () => origStreams.toString();
+  }
+
   const Patched = function (...args) {
+    startWorker();
     const pc = new Orig(...args);
+    pcs.push(pc);
+    const pageReads = Boolean(args[0]?.encodedInsertableStreams);
     pc.addEventListener('track', (e) => {
       if (e.track.kind !== 'audio') return;
       window.__mbTracks.push(e.track);
+      note.tracks++;
+      if (!pageReads) read(e.receiver);
       window.__mbOnTrack?.(e.track);
     });
     return pc;
@@ -173,6 +290,11 @@ export function hookAudioTracks() {
   Patched.toString = () => Orig.toString();
   Patched.__mb = true;
   window.RTCPeerConnection = Patched;
+}
+
+// The last packets out to Node, before the bot leaves. Says how the packets were read, for the log.
+export async function flushPackets(page) {
+  return page.evaluate(() => window.__mbFlushPackets?.()).catch(() => null);
 }
 
 // Mix all meeting audio tracks (including ones that arrive later) into one recording.
