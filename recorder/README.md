@@ -40,6 +40,8 @@ PUBLIC_URL=https://your-sprint2go-address   # where the recorder can reach sprin
 
 Asking to join: Google Meet scores a guest's browser and answers a low score with "You can't join this video call" (the host never sees a request). On a server the bot therefore starts Chrome with a fake camera (kept off), a silent fake microphone and a real timezone. Without them every knock was refused; with them every knock reached the waiting room (same server, same meeting, runs interleaved).
 
+Video is recorded at 854x480 and a steady 12 frames a second: when the server stalls, the frame before is shown again rather than the video skipping, and the log says how many frames that was. The 480p file is ready seconds after the meeting (the picture is only copied), 360p follows. Meet keeps its own layout (everyone side by side, a screen share large), takes in everyone's video at 360p, and the bot's menus and Meet's pop-ups are see-through so they stay out of the picture. The bot counts who is left from the people tiles and leaves a minute after the last one goes.
+
 The kept sound is put together after the meeting from the call's own sound packets (`packets.mjs`), so a busy server leaves no holes in it. The live recording stays as the check and the backup: the log says which one was kept and why. `KEEP_PACKETS=1` keeps the packets file to look into a bad one. Tests: `node --test recorder/packets.test.mjs`.
 
 On a server the container needs realtime priority for clean sound: ulimits `rtprio=99` and `nice=40` (Dokploy: the application's swarm ulimits). Chrome then runs its audio thread at realtime priority by itself.

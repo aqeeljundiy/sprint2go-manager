@@ -227,29 +227,6 @@ export const meet = {
 
   dismissDialogs: (page, log) => dismissMeetDialogs(page, log),
 
-  // Spotlight layout: Meet then sends only the main speaker / screen share in high quality
-  // instead of every tile, so there is far less video to decode (less CPU, sharper result).
-  async spotlight(page, log) {
-    try {
-      if (!(await openMoreOptions(page))) throw new Error('no menu');
-      // "Change layout" was renamed "Adjust view" (it failed on 7 Dec 2026 and Chrome drew all six videos).
-      const item = page.getByRole('menuitem', { name: /Change layout|Adjust view/i }).first();
-      await item.waitFor({ timeout: 3000 });
-      await item.click();
-      const spot = page.getByRole('radio', { name: /Spotlight/i }).first();
-      await spot.waitFor({ timeout: 3000 });
-      await spot.check({ force: true }).catch(() => spot.click());
-      log?.('Layout set to Spotlight');
-      await page.keyboard.press('Escape');
-      await clickButton(page, [/^Close$/i]);
-      return true;
-    } catch {
-      await page.keyboard.press('Escape').catch(() => {});
-      log?.('Could not switch to Spotlight layout (kept the default)');
-      return false;
-    }
-  },
-
   // The recording shows the people only: Meet's own top bar and controls are made see-through and its captions are
   // taken out of the picture (still in the page, so they're read for speaker names). Run again every few seconds,
   // because Meet redraws them. The buttons still work for the bot (Playwright clicks see-through ones).
@@ -285,6 +262,14 @@ export const meet = {
       const selfMarks = [...document.querySelectorAll('[data-self-name]')];
       if (botName) for (const e of document.querySelectorAll('[data-participant-id] *')) if (e.childElementCount === 0 && e.textContent.trim() === botName) selfMarks.push(e);
       for (const mark of selfMarks) hide(mark.closest('[data-participant-id]') || mark.closest('[data-requested-participant-id]'));
+      // The bot's own menus and Meet's pop-ups (settings, "Are you still there?") stay out of the picture. See-through
+      // only: they're still there to click. They showed in the Sync recording of 16 Dec 2026.
+      if (!document.getElementById('s2g-quiet')) {
+        const st = document.createElement('style');
+        st.id = 's2g-quiet';
+        st.textContent = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[role="tooltip"]{opacity:0!important}';
+        document.head.appendChild(st);
+      }
       const cap = document.querySelector('[role="region"][aria-label*="aption" i]') || document.querySelector('[jsname="dsyhDe"]');
       if (cap && !cap.dataset.s2gHidden) {
         cap.dataset.s2gHidden = '1';
@@ -311,10 +296,12 @@ export const meet = {
   },
 
   // How much video Meet sends the bot. Decoding everyone's video is most of the bot's work (about 1.5 to 2 cores with
-  // six cameras on 7 Dec 2026), so: none at all when only sound is kept, one low-resolution video when video is kept.
+  // six cameras at full size on 7 Dec 2026), so: none at all when only sound is kept, and everyone at 360p when video
+  // is kept (the recording is 480p, so nothing sharper is needed). "One video at a time" only if that's all there is:
+  // with it Meet sends a single camera and the others are drawn as their initial.
   // Meet: More options, Settings, Video, "Receive resolution".
   async receive(page, mode, log) {
-    const wanted = mode === 'audio' ? [/^Audio only/i] : [/360p\)?,? one video at a time/i, /one video at a time/i, /Standard definition/i, /360p/i];
+    const wanted = mode === 'audio' ? [/^Audio only/i] : [/^Standard definition \(360p\)\s*$/i, /^Standard definition\s*$/i, /^(?![\s\S]*one video)[\s\S]*360p/i, /one video at a time/i];
     try {
       if (!(await openMoreOptions(page))) throw new Error('no menu');
       const item = page.getByRole('menuitem', { name: /Settings$/i }).first();
@@ -352,8 +339,8 @@ export const meet = {
     await this.ensureMuted(page, log);
     await dismissMeetDialogs(page, log);
     if (!(await this.receive(page, video ? 'low' : 'audio', log))) failed.push('receive');
-    // Only sound: nothing on screen is recorded, so the layout and the tiles don't matter.
-    if (video && !(await this.spotlight(page, log))) failed.push('spotlight');
+    // The layout stays Meet's own (Auto): everyone with a camera side by side, a screen share large. Spotlight showed
+    // one person for a whole meeting while two others spoke (Sync, 16 Dec 2026), so the bot no longer switches to it.
     // Captions on: the toolbar button, else the "c" keyboard shortcut.
     const on = await clickButton(page, [/Turn on captions/i], { timeout: 8000 });
     if (!on) await page.keyboard.press('c');
@@ -377,10 +364,8 @@ export const meet = {
     for (const step of failed) {
       await dismissMeetDialogs(page);
       const ok = step === 'receive' ? await this.receive(page, video ? 'low' : 'audio', (m) => m.startsWith('Takes in less') && log(`${m} (on a later try)`))
-        : step === 'spotlight' ? await this.spotlight(page, quiet)
         : step === 'captionLanguage' && captionLanguage ? await this.captionLanguage(page, captionLanguage, quiet)
         : true;
-      if (ok && step === 'spotlight') log('Layout set to Spotlight (on a later try)');
       if (ok && step === 'captionLanguage') log(`Captions set to ${captionLanguage.name} (on a later try)`);
       if (!ok) still.push(step);
     }
@@ -431,23 +416,25 @@ export const meet = {
     }
   },
 
-  // People in the call, including the bot. Several signals, because Meet's markup shifts:
-  // distinct participant tiles, the number on the people button, and the "only one here" notice.
+  // People in the call, including the bot. The tiles first: in Meet's own layout every person has one (the bot's is
+  // there too, see-through). The number on the People button only when there are no tiles. The count used to come
+  // first, read from any element that mentioned "everyone" or "participant" (text and all), and on 16 Dec 2026 the bot
+  // stayed 10 minutes after everyone had left, until Meet asked "Are you still there?".
   async participants(page) {
     return page.evaluate(() => {
       const text = document.body?.innerText || '';
       if (/You.re the only one here|No one else is here/i.test(text)) return 1;
       const ids = new Set([...document.querySelectorAll('[data-participant-id]')].map((e) => e.getAttribute('data-participant-id')).filter(Boolean));
+      if (ids.size) return ids.size;
       let counter = 0;
-      for (const el of document.querySelectorAll('[aria-label*="everyone" i], [aria-label*="participant" i], [aria-label^="People" i]')) {
-        const n = Number(((el.getAttribute('aria-label') || '') + ' ' + (el.textContent || '')).match(/\b(\d{1,3})\b/)?.[1]);
+      for (const el of document.querySelectorAll('button[aria-label]')) {
+        const label = el.getAttribute('aria-label') || '';
+        if (!/^(People|Show everyone|Participants)\b/i.test(label)) continue;
+        const own = (el.textContent || '').trim();
+        const n = Number((label.match(/\b(\d{1,3})\b/) || (own.length <= 30 && own.match(/\b(\d{1,3})\b/)) || [])[1]);
         if (n > counter) counter = n;
       }
-      // Tiles only prove others are present: in Spotlight layout Meet draws a single tile even in a
-      // full meeting, so a low tile count must never be read as "alone". Unknown = stay.
-      if (counter > 0) return counter;
-      if (ids.size > 1) return ids.size;
-      return null;
+      return counter || null;
     }).catch(() => null);
   },
 

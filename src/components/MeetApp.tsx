@@ -649,8 +649,8 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
   const real = (keep === 'audio' || keep === 'video') && !!m.recording?.url;
   const isVideo = keep === 'video' && !!m.recording?.videoUrl;
   const duration = real && m.recording?.seconds ? m.recording.seconds * 1000 : (m.minutes || 1) * 60_000;
-  // Video comes in sizes (720p, 480p, 360p, largest first). The size picked is remembered per browser; the default
-  // is 720p, or 480p on a phone.
+  // Video comes in sizes (480p and 360p since 17 Dec 2026; older meetings also 720p; largest first). The size picked is
+  // remembered per browser; the default is the largest up to 720p, or 480p on a phone.
   const qualities = isVideo ? m.recording?.qualities ?? [] : [];
   const qKey = qualities.join();
   const startQ = () => {
@@ -729,6 +729,43 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
   useEffect(() => {
     if (tab === 'transcript' && live) tEnd.current?.scrollIntoView({ block: 'end' });
   }, [m.transcript?.length, tab, live]);
+
+  // The bar: press anywhere to jump there, or hold and drag; the place is shown while dragging and played on release.
+  const [dragAt, setDragAt] = useState<number | null>(null);
+  const barMs = (e: React.PointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1))) * duration;
+  };
+  const bar = {
+    role: 'slider',
+    tabIndex: 0,
+    'aria-label': t('Position'),
+    'aria-valuemin': 0,
+    'aria-valuemax': Math.round(duration / 1000),
+    'aria-valuenow': Math.round((dragAt ?? time) / 1000),
+    'aria-valuetext': mmss(dragAt ?? time),
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      setDragAt(barMs(e));
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => dragAt !== null && setDragAt(barMs(e)),
+    onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (dragAt === null) return;
+      setDragAt(null);
+      seek(barMs(e));
+    },
+    onPointerCancel: () => setDragAt(null),
+    onClick: (e: React.MouseEvent) => e.stopPropagation(),
+    onKeyDown: (e: React.KeyboardEvent) => {
+      const step = e.key === 'ArrowRight' ? 5000 : e.key === 'ArrowLeft' ? -5000 : e.key === 'Home' ? -time : e.key === 'End' ? duration - time : null;
+      if (step === null) return;
+      e.preventDefault();
+      skip(step);
+    },
+  };
 
   const seek = (ms: number) => {
     setTime(ms);
@@ -1165,11 +1202,11 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
                   <button type="button" className="m-ctl m-skip" onClick={() => skip(10_000)} aria-label={t('Forward 10 seconds')} title={t('Forward 10 seconds')}>
                     <RotateCw size={16} />
                   </button>
-                  <div className="m-bar" onClick={(e) => seek(((e.clientX - e.currentTarget.getBoundingClientRect().left) / e.currentTarget.clientWidth) * duration)}>
-                    <span style={{ width: `${Math.min(100, (time / duration) * 100)}%` }} />
+                  <div className={`m-bar${dragAt !== null ? ' is-dragging' : ''}`} {...bar}>
+                    <span style={{ width: `${Math.min(100, ((dragAt ?? time) / duration) * 100)}%` }} />
                   </div>
                   <span className="m-time">
-                    {mmss(time)} / {mmss(duration)}
+                    {mmss(dragAt ?? time)} / {mmss(duration)}
                   </span>
                   {real && (
                     <button ref={rateBtn} type="button" className={`m-ctl m-ctl-text${menu === 'rate' ? ' on' : ''}`} onClick={() => setMenu(menu === 'rate' ? null : 'rate')} aria-label={t('Playback speed')} title={t('Playback speed')}>

@@ -9,7 +9,7 @@ import { setPriority, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { platforms } from './bot/platforms.mjs';
 import { stopRecorder, startCompositeRecorder, startTrackRecorders, stopTrackRecorders, grabTabAudio, audioLevel, hookAudioTracks, flushPackets, captionSnapshot, CaptionAssembler } from './bot/page.mjs';
-import { fixRecording, durationSec, mixTracks, peakDb, cutsPerMinute, swapVideoAudio, videoSmoothness, extractAudio, compressVideo, transcribeRecording, FFMPEG_BIN, LANGUAGES, TRANSCRIBERS } from './transcribe.mjs';
+import { fixRecording, durationSec, mixTracks, peakDb, cutsPerMinute, swapVideoAudio, extractAudio, compressVideo, transcribeRecording, FFMPEG_BIN, LANGUAGES, TRANSCRIBERS } from './transcribe.mjs';
 import { rebuildSound, replaceSound } from './packets.mjs';
 
 const jobFile = process.argv[2];
@@ -123,20 +123,27 @@ async function stopPulseRecording() {
 // compressed into MP4s the app can stream (QUALITIES). Recording in the page stays only as a fallback.
 const SCREEN_W = 1280;
 const SCREEN_H = 720;
-const SCREEN_FPS = 15;
+// The video is made 854x480 at a steady 12 frames a second (16 Dec 2026: 1280x720 at 15 came out at 13.2 a second with
+// 202 freezes, an 8 Mbit/s file too heavy to stream, and the smaller sizes ready 67 minutes after the meeting). The
+// screen stays 1280 wide so Meet lays out the same; ffmpeg shrinks it. When the server stalls and a frame is missed,
+// the one before is shown again, so the video keeps an even pace instead of stuttering.
+const SCREEN_FPS = 12;
+const VIDEO_W = 854;
+const VIDEO_H = 480;
 // Meet keeps about 305 px at the bottom for its captions and controls (hidden, but still taking the room) and
 // 56 px at the top for its bar, so at 1280x720 the people filled only the top 60% of the video (9 and 10 Dec
 // 2026). Video bots get a taller window and record only the 1280x720 band below the top bar, where the people are.
 const WINDOW_H_VIDEO = 1080;
 const CAPTURE_TOP = 56;
 const screenH = () => (wantVideo && process.platform === 'linux' ? WINDOW_H_VIDEO : SCREEN_H);
-const QUALITIES = [720, 480, 360];
+const QUALITIES = [VIDEO_H, 360];
 const captureFile = join(recDir, `${id}.capture.mkv`);
 const qualityFile = (h) => join(recDir, `${id}.v${h}.mp4`);
 let display = null;
 let xvfbProc = null;
 let captureProc = null;
 let captureUsed = false;
+const captureFrames = { frame: 0, dup_frames: 0, drop_frames: 0 };
 // When each recording started (ms): the recording's start time, and lining up a fallback's sound.
 const startedAt = { capture: 0, first: 0, page: 0, pulse: 0 };
 // The call's sound packets as they arrive (packets.mjs). KEEP_PACKETS=1 keeps the file, to look into a bad one.
@@ -172,10 +179,16 @@ async function startCapture() {
   const args = ['-hide_banner', '-nostats', '-v', 'info', '-y'];
   if (wantVideo) args.push('-thread_queue_size', '512', '-f', 'x11grab', '-draw_mouse', '0', '-framerate', String(SCREEN_FPS), '-video_size', `${SCREEN_W}x${SCREEN_H}`, '-i', screenH() > SCREEN_H ? `${display}+0,${CAPTURE_TOP}` : display);
   args.push('-thread_queue_size', '4096', '-f', 'pulse', '-fragment_size', '9600', '-i', `${SINK}.monitor`);
-  if (wantVideo) args.push('-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '27', '-g', String(SCREEN_FPS * 4), '-pix_fmt', 'yuv420p', '-threads', '2');
+  // Already the size people watch, with a seek point every 2 s: after the meeting the picture is only copied.
+  if (wantVideo) args.push('-map', '0:v', '-map', '1:a', '-vf', `scale=${VIDEO_W}:${VIDEO_H}:flags=bilinear`, '-fps_mode', 'cfr', '-r', String(SCREEN_FPS), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-g', String(SCREEN_FPS * 2), '-pix_fmt', 'yuv420p', '-threads', '2');
+  // How many frames ffmpeg had to repeat because the screen fell behind (read at the end: videoGaps).
+  args.push('-progress', 'pipe:1', '-stats_period', '5');
   args.push('-c:a', 'libopus', '-b:a', '64k', '-ac', '1', captureFile);
   startedAt.capture = Date.now();
-  const p = spawn(FFMPEG_BIN, args, { stdio: ['pipe', 'ignore', 'pipe'] });
+  const p = spawn(FFMPEG_BIN, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+  p.stdout.on('data', (d) => {
+    for (const [, k, v] of String(d).matchAll(/^(frame|dup_frames|drop_frames)=(\d+)/gm)) captureFrames[k] = Number(v);
+  });
   let err = '';
   // ffmpeg says when its first picture (audio only: first sound) was taken. On a busy server that's up to a second
   // after it was asked to start, and the call's packets are lined up with it (packets.mjs).
@@ -472,7 +485,7 @@ async function main() {
     captureUsed = true;
     audioOut.end(resolveRec);
     videoOut?.end(resolveVideo);
-    log(`Recording ${wantVideo ? `video (${SCREEN_W}x${SCREEN_H}, ${SCREEN_FPS} frames a second) and sound` : 'sound'} from the bot's ${wantVideo ? 'screen and ' : ''}sound system`);
+    log(`Recording ${wantVideo ? `video (${VIDEO_W}x${VIDEO_H}, ${SCREEN_FPS} frames a second) and sound` : 'sound'} from the bot's ${wantVideo ? 'screen and ' : ''}sound system`);
   } else {
     // Fallback (no sound system or screen of its own): record inside the page, as before.
     startPulseRecording();
@@ -673,8 +686,8 @@ async function finish(page, finalStatus) {
       if (cuts != null) log(`Live sound: ${cuts} cuts per minute of speech`);
       await usePacketSound(packetInfo);
       if (wantVideo) {
-        const s = await videoSmoothness(captureFile).catch(() => null);
-        if (s) log(`Video: ${s.fps} frames a second, ${s.freezes} freeze${s.freezes === 1 ? '' : 's'} over half a second (longest ${s.longest} s)`);
+        const { frame, dup_frames: dup } = captureFrames;
+        if (frame) log(`Video: ${SCREEN_FPS} frames a second; ${dup} of ${frame} frames (${Math.round((dup / frame) * 1000) / 10}%) repeat the one before because the server fell behind`);
         compressing = compressAll();
       } else rmSync(captureFile, { force: true });
     } else log('The recording came out empty');
@@ -756,7 +769,7 @@ async function usePacketSound(info) {
   }
 }
 
-// The full-size video, ready to stream at once (MP4, index at the front, a seek point every 4 s): the recording's
+// The full-size video, ready to stream at once (MP4, index at the front, a seek point every 2 s): the recording's
 // own picture, copied, with the sound made playable everywhere. The smaller sizes are made after the recording
 // is already in the app (finish). Returns the sizes that worked.
 async function compressAll() {

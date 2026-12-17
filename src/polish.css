@@ -3026,10 +3026,53 @@ kbd {
   margin: 0 8px;
 }
 .m-controls .m-bar::before {
-  /* a taller target than the 5 px line */
+  /* a taller target than the 5 px line: press anywhere near it, or hold and drag */
   content: '';
   position: absolute;
-  inset: -10px 0;
+  inset: -14px 0;
+}
+.m-bar {
+  touch-action: none;
+}
+.m-bar:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+.m-bar span {
+  position: relative;
+}
+/* The handle: where you are, shown when the pointer is on the bar or dragging it. */
+.m-bar span::after {
+  content: '';
+  position: absolute;
+  right: -7px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: inherit;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transform: scale(0);
+  transition: transform 0.15s ease-out;
+}
+.m-bar:hover span::after,
+.m-bar:focus-visible span::after,
+.m-bar.is-dragging span::after {
+  transform: scale(1);
+}
+@media (max-width: 767px) {
+  .m-controls .m-bar::before {
+    inset: -20px 0;
+  }
+  .m-bar span::after {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-bar span::after {
+    transition: none;
+  }
 }
 .m-controls .m-time {
   position: static;

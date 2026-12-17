@@ -403,6 +403,7 @@ const id: Record<string, string> = {
   'Back 10 seconds': 'Mundur 10 detik',
   'Forward 10 seconds': 'Maju 10 detik',
   'Playback speed': 'Kecepatan putar',
+  'Position': 'Posisi',
   'Video quality': 'Kualitas video',
   'Normal': 'Normal',
   'Exit full screen': 'Keluar dari layar penuh',

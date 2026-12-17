@@ -201,14 +201,14 @@ export async function extractAudio(file, out) {
 }
 
 // One streamable size of a recording: H.264 + AAC in MP4, index at the front so it starts at once,
-// a seek point every 4 s. Runs at low priority so meetings being recorded aren't slowed.
+// a seek point every 2 s. Runs at low priority so meetings being recorded aren't slowed.
 // keepVideo: the recording is already this size, so its picture is copied as it is (seconds, not minutes).
 export async function compressVideo(file, out, height, { keepVideo = false } = {}) {
   const tmp = `${out}.part.mp4`;
   const nice = process.platform === 'linux' ? ['nice', ['-n', '10', FFMPEG]] : [FFMPEG, []];
   try {
     await run(nice[0], [...nice[1], '-hide_banner', '-v', 'error', '-y', '-i', file,
-      ...(keepVideo ? ['-c:v', 'copy'] : ['-vf', `scale=-2:${height}`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', height >= 480 ? '28' : '29', '-g', '40', '-pix_fmt', 'yuv420p', '-threads', '2']),
+      ...(keepVideo ? ['-c:v', 'copy'] : ['-vf', `scale=-2:${height}`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', height >= 480 ? '28' : '29', '-g', '24', '-pix_fmt', 'yuv420p', '-threads', '2']),
       '-c:a', 'aac', '-b:a', height >= 480 ? '96k' : '64k', '-movflags', '+faststart', tmp]);
     if (!(await stat(tmp).catch(() => null))?.size) throw new Error('empty file');
     await rename(tmp, out);
