@@ -28,6 +28,7 @@ import * as mailFilters from './mailFilters.ts';
 import { checkOutgoing, inlineForSend, storeIncoming } from './mailFiles.ts';
 import * as confidential from './mailConfidential.ts';
 import * as smart from './mailSmart.ts';
+import * as handoff from './mailHandoff.ts';
 // Groups, forwarding and data loss rules (Mail for teams: server/mailGroups.ts, mailForwarding.ts, mailCompliance.ts).
 import * as groups from './mailGroups.ts';
 import * as compliance from './mailCompliance.ts';
@@ -387,6 +388,7 @@ export function startMailer(d: MailerDeps) {
   setInterval(() => void releaseHeld(), 5_000).unref?.();
   void releaseHeld();
   if (process.env.MAIL_ENABLED === '0') return;
+  handoff.start(deps.log);
   const loaded = loadTls(MAIL_HOST);
   const tls = loaded ? { key: loaded.key, cert: loaded.cert } : null;
   const server = new SMTPServer({
@@ -406,6 +408,8 @@ export function startMailer(d: MailerDeps) {
       // A company whose storage is full takes no more mail until it makes room: 452 asks the sender to try again later.
       if (hit && storageFull(hit.ws.id)) return cb(Object.assign(new Error('Mailbox full, try again later'), { responseCode: 452 }));
       if (hit || supportAddresses().includes(lower(address.address)) || probeHook?.accepts(lower(address.address))) return cb();
+      // No mailbox here, but another site's short-lived public inbox (server/mailHandoff.ts): taken and passed on.
+      if (handoff.accepts(lower(address.address))) return cb();
       cb(Object.assign(new Error('No such mailbox here'), { responseCode: 550 }));
     },
     onData(stream, session, cb) {
@@ -536,6 +540,12 @@ async function receive(raw: Buffer, session: SMTPServerSession) {
       continue;
     }
     const hit = found;
+    if (!hit && handoff.accepts(lower(rcpt.address))) {
+      // Spam isn't passed on; a refusal there makes the sender try again later (the 451 in onData).
+      if (!spam) await handoff.deliver(lower(rcpt.address), parsed);
+      db.db.prepare('INSERT INTO mail_log (workspace_id, direction, route, addr, bytes, state, error, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run('platform', 'in', spam ? 'spam' : 'handoff', lower(rcpt.address), raw.length, spam ? 'dropped' : 'passed on', authSummary || null, now());
+      continue;
+    }
     if (!hit) continue;
     const { ws, account } = hit;
     // A calendar invite: read it, and list its .ics once (calendars attach it twice).
