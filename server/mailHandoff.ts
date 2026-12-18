@@ -1,14 +1,28 @@
 // Hand-off: mail for an address that has no mailbox here, but that another site lists as one of its public
-// short-lived inboxes (elkiya.com/emails: addresses freelancers use for a day, read with a team PIN), goes to that
+// short-lived inboxes (elkiya.com/emails: addresses freelancers use for a day, as on buslink), goes to that
 // site instead of being refused. No account is made, nothing is stored here.
 //
-// Env: MAIL_HANDOFF_URL (e.g. https://elkiya.com/api/emails) and MAIL_HANDOFF_KEY (a shared secret). The list of
-// addresses comes from `${URL}/addresses` and is refreshed every minute; each email is POSTed to `${URL}/inbound`.
+// Settings: MAIL_HANDOFF_URL (e.g. https://elkiya.com/api/emails) and MAIL_HANDOFF_KEY (a shared secret), or the same
+// as {"url", "key"} in mail-handoff.json in the data folder (read every minute, so no restart is needed). The list of
+// addresses comes from `${url}/addresses` and is refreshed every minute; each email is POSTed to `${url}/inbound`.
 // Without both settings nothing changes.
 import type { ParsedMail } from 'mailparser';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-const URL_ = (process.env.MAIL_HANDOFF_URL ?? '').replace(/\/+$/, '');
-const KEY = process.env.MAIL_HANDOFF_KEY ?? '';
+const FILE = join(process.env.S2G_DATA ?? join(process.cwd(), 'data'), 'mail-handoff.json');
+let URL_ = '';
+let KEY = '';
+function loadSettings() {
+  let f: { url?: unknown; key?: unknown } = {};
+  try {
+    f = JSON.parse(readFileSync(FILE, 'utf8'));
+  } catch {
+    /* no file */
+  }
+  URL_ = String(process.env.MAIL_HANDOFF_URL || f.url || '').replace(/\/+$/, '');
+  KEY = String(process.env.MAIL_HANDOFF_KEY || f.key || '');
+}
 const on = () => !!URL_ && !!KEY;
 /** Files ride along up to this much in total; bigger ones are listed by name only. */
 const MAX_FILES = 10 * 1024 * 1024;
@@ -16,7 +30,8 @@ const MAX_FILES = 10 * 1024 * 1024;
 let addresses = new Set<string>();
 
 async function refresh() {
-  if (!on()) return;
+  loadSettings();
+  if (!on()) return void (addresses = new Set());
   try {
     const r = await fetch(`${URL_}/addresses`, { headers: { authorization: `Bearer ${KEY}` }, signal: AbortSignal.timeout(5_000) });
     if (!r.ok) return;
@@ -27,10 +42,9 @@ async function refresh() {
   }
 }
 
-/** Starts the minute-by-minute refresh of the list (a no-op without the settings). */
+/** Starts the minute-by-minute refresh of the settings and the list. */
 export function start(log: (line: string) => void) {
-  if (!on()) return;
-  void refresh().then(() => log(`[mail] hand-off to ${URL_}: ${addresses.size} address(es)`));
+  void refresh().then(() => on() && log(`[mail] hand-off to ${URL_}: ${addresses.size} address(es)`));
   setInterval(() => void refresh(), 60_000).unref();
 }
 
