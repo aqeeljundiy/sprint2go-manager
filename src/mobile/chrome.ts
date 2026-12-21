@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppId } from '../types';
 import type { Option } from '../components/ui/Select';
@@ -183,15 +183,126 @@ export function useFocusedScreen(open = true, back?: () => void) {
 
 /**
  * The app's own Sidebar (the desktop one, from App.tsx) opens on phones as a modal drawer from the left while `on`
- * (Gmail's folders). Without it the sidebar stays hidden on phones. Open and close it with App's `sidebarOpen`.
+ * (Gmail's folders). Without it the sidebar stays hidden on phones. Open and close it with App's `sidebarOpen`; pass
+ * `drawer` and, while it's open, it's a modal dialog named after the app (useDrawerModal: focus moves in, Tab stays
+ * inside, Escape closes it, focus goes back to the title that opened it). Desktop sidebars never get any of this.
  */
-export function useSidebarDrawer(on = true) {
+export function useSidebarDrawer(on = true, drawer?: { open: boolean; onClose: () => void; label: string }) {
   useEffect(() => {
     if (!on) return;
     const root = document.documentElement;
     root.classList.add('phone-sidebar');
     return () => root.classList.remove('phone-sidebar');
   }, [on]);
+  const open = on && !!drawer?.open;
+  const label = drawer?.label ?? '';
+  const panel = useCallback(() => document.querySelector<HTMLElement>('aside.sidebar:not(.client-sidebar)'), []);
+  // The aside is the desktop Sidebar's own element, always mounted: it's a dialog only while it's open as a drawer.
+  useEffect(() => {
+    const el = panel();
+    if (!open || !el) return;
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', label);
+    return () => {
+      el.removeAttribute('role');
+      el.removeAttribute('aria-modal');
+      el.removeAttribute('aria-label');
+    };
+  }, [open, label, panel]);
+  useDrawerModal(panel, open, drawer?.onClose ?? noop);
+}
+const noop = () => {};
+
+/* ---------- Phone drawers as modal dialogs (the app's sidebar, SideDrawer) ---------- */
+
+// The button that opened the app's menu (the top bar's title), for focus to go back to. A tap on a phone doesn't focus
+// a button, so the title says so itself when it's pressed; it counts only for a drawer that opens right after.
+let opener: { el: HTMLElement; at: number } | null = null;
+/** Remember the button that is opening a drawer (the title, the ☰). Takes an element or the click event. */
+export function noteMenuOpener(from?: unknown) {
+  const t = from instanceof Event || (from && typeof from === 'object' && 'currentTarget' in from) ? (from as { currentTarget: unknown }).currentTarget : from;
+  const el = t instanceof HTMLElement ? t : document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+  opener = el ? { el, at: Date.now() } : null;
+}
+function takeOpener(panel: HTMLElement | null) {
+  const o = opener && Date.now() - opener.at < 1500 ? opener.el : null;
+  opener = null;
+  if (o) return o;
+  const a = document.activeElement;
+  return a instanceof HTMLElement && a !== document.body && !panel?.contains(a) ? a : null;
+}
+const shown = (el: HTMLElement) => el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), [tabindex], [contenteditable="true"]';
+function focusables(panel: HTMLElement) {
+  return [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.tabIndex >= 0 && !el.closest('[inert], [aria-hidden="true"]') && shown(el));
+}
+/** The drawer's current row, best guess first: what says it's current, then the drawers' own "on" classes. */
+const CURRENT = ['[aria-current]:not([aria-current="false"])', '.nav-item.active, .gm-nav.active, .ad-row.on > .ad-main', '.active, [aria-selected="true"]'];
+/** A layer opened over the drawer (a popover, a sheet, a dialog) owns Escape and Tab while it's there. */
+const layerAbove = () => !!document.querySelector('.pop:not(.is-leaving), .sheet-scrim:not(.is-leaving), .modal-scrim:not(.is-leaving)');
+
+/**
+ * A drawer open over the page is a modal dialog for the keyboard: focus moves into it (the current row, or the first),
+ * Tab and Shift+Tab stay inside it, Escape closes it, and when it closes focus goes back to the button that opened it
+ * (the top bar's title). How it looks opening and closing doesn't change. Used by SideDrawer and useSidebarDrawer.
+ */
+export function useDrawerModal(panel: () => HTMLElement | null, open: boolean, onClose: () => void) {
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const el = panel();
+    if (!el) return;
+    const back = takeOpener(el);
+    const rows = focusables(el);
+    const current = CURRENT.reduce<HTMLElement | undefined>((hit, sel) => hit ?? rows.find((r) => r.matches(sel)), undefined);
+    const first = current ?? rows.find((r) => r.closest('.sb-panel, .ad-row, .gm-nav')) ?? rows[0];
+    first?.focus({ preventScroll: true });
+    if (first) reveal(first, el);
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || layerAbove()) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const list = focusables(el);
+      if (!list.length) return void e.preventDefault();
+      const at = document.activeElement as HTMLElement | null;
+      const inside = !!at && el.contains(at);
+      if (e.shiftKey && (!inside || at === list[0])) {
+        e.preventDefault();
+        list[list.length - 1].focus();
+      } else if (!e.shiftKey && (!inside || at === list[list.length - 1])) {
+        e.preventDefault();
+        list[0].focus();
+      }
+    };
+    window.addEventListener('keydown', key, true);
+    return () => {
+      window.removeEventListener('keydown', key, true);
+      // Back to the title, unless something else (a sheet or dialog the row opened) has taken focus since.
+      const a = document.activeElement;
+      if (a && a !== document.body && !el.contains(a)) return;
+      const to = back && shown(back) ? back : document.querySelector<HTMLElement>('.mobile-top button.mt-title, .mobile-top button.mt-cal-title, .mobile-top .mt-launch');
+      to?.focus({ preventScroll: true });
+    };
+  }, [open, panel]);
+}
+
+/** Scroll the drawer's list (only up and down) so the focused row shows. */
+function reveal(row: HTMLElement, panel: HTMLElement) {
+  for (let p = row.parentElement; p && panel.contains(p); p = p.parentElement) {
+    if (p.scrollHeight <= p.clientHeight || !/(auto|scroll)/.test(getComputedStyle(p).overflowY)) continue;
+    const r = row.getBoundingClientRect();
+    const b = p.getBoundingClientRect();
+    if (r.top < b.top) p.scrollTop -= b.top - r.top + 8;
+    else if (r.bottom > b.bottom) p.scrollTop += r.bottom - b.bottom + 8;
+    return;
+  }
 }
 
 /* ---------- The company sheet, opened from an app's own place (Calendar's drawer header) ---------- */
@@ -297,9 +408,12 @@ export function setAppMenu(open: (() => void) | null) {
   appMenu = open;
   if (changed) appMenuSubs.forEach((f) => f());
 }
-/** Opens the app's sidebar (what the shell's title opens), from a title an app draws itself. */
-export function openAppMenu() {
-  appMenu?.();
+/** Opens the app's sidebar (what the shell's title opens), from a title an app draws itself. Pass the click (or the
+ *  button) so focus goes back to that title when the drawer closes. */
+export function openAppMenu(from?: unknown) {
+  if (!appMenu) return;
+  noteMenuOpener(from);
+  appMenu();
 }
 /** Whether a title should open the app's sidebar right now. */
 export function useAppMenu() {

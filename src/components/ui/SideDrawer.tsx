@@ -1,9 +1,12 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useDrawerModal } from '../../mobile/chrome';
 
 /**
  * A modal drawer from the left on phones (Gmail's folders, Google Calendar's views): over a dimmed page and the bottom
- * bar, closed by a tap on the page, Escape, or a swipe to the left that follows the finger. Mount it while open, like
+ * bar, closed by a tap on the page, Escape, or a swipe to the left that follows the finger. For the keyboard it's a
+ * modal dialog (useDrawerModal in src/mobile/chrome.ts): focus moves in, Tab stays inside, and focus goes back to the
+ * opener on close. Mount it while open, like
  * Sheet; it slides out on close (`.side-drawer-scrim` is in src/exitAnimations.ts). Open it from the top bar's left
  * button (<TopBar lead=…>) and, on a list, with `useEdgeSwipe`.
  *
@@ -13,14 +16,13 @@ export function SideDrawer({ onClose, label, children, className = '' }: { onClo
   const panel = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.querySelector('.pop:not(.is-leaving), .sheet-scrim:not(.is-leaving), .modal-scrim:not(.is-leaving)')) return;
-      close.current();
-    };
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, []);
+  // A modal for the keyboard: focus moves in (the current row), Tab stays inside, Escape closes, focus goes back to
+  // the button that opened it.
+  useDrawerModal(
+    useCallback(() => panel.current, []),
+    true,
+    useCallback(() => close.current(), []),
+  );
   // Swipe left to close: the panel follows the finger; past 30% of its width or a quick flick, it goes.
   useEffect(() => {
     const el = panel.current;

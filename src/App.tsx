@@ -4628,7 +4628,8 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   // Clear glass phones: the one bar shows in every app, Settings and Vault too (not over a guest's view).
   const barShown = glass ? mobile && !launcher && !guestView : showAppBar;
   const appDrawer = showAppBar && mode !== 'home';
-  useSidebarDrawer(appDrawer);
+  // Open, the drawer is a modal dialog named after the app: focus in, Tab kept inside, Escape closes, focus back to the title.
+  useSidebarDrawer(appDrawer, { open: sidebarOpen, onClose: () => setSidebarOpen(false), label: APPS.find((a) => a.id === appMode)?.name ?? '' });
   useEffect(() => {
     const root = document.documentElement;
     const off = mobile && !barShown;
