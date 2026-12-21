@@ -2326,6 +2326,15 @@ await test('Mail at start-up: large HTML left out, given back on open, never los
   const untouched = { id: 't2', messages: [{ id: 'z', body: 'no html' }] };
   assert.equal(restoreHtml(untouched, null), untouched);
 });
+await test('Home cards: a row with room left gives it to its last card; saved widths kept for Customise', async () => {
+  const { shownWidths } = await import('../src/components/home/shownWidths.ts');
+  assert.deepEqual(shownWidths([4, 4, 4, 4], 'wide'), [4, 4, 4, 12]); // the lone Workload card
+  assert.deepEqual(shownWidths([8, 8], 'wide'), [12, 12]);
+  assert.deepEqual(shownWidths([3, 3, 6], 'wide'), [3, 3, 6]);
+  assert.deepEqual(shownWidths([4, 4, 4], 'mid'), [6, 6, 12]);
+  assert.deepEqual(shownWidths([8, 4], 'narrow'), [12, 12]);
+  assert.deepEqual(shownWidths([], 'wide'), []);
+});
 await test('fmtDay and friends show an unreadable date as written', async () => {
   const f = await import('../src/i18n/format.ts');
   assert.equal(f.fmtDay('Next week'), 'Next week');

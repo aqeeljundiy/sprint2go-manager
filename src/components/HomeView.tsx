@@ -19,7 +19,8 @@ import { kindOf } from '../stages';
 import { EmptyState } from './ui/EmptyState';
 import { useCreateAction } from '../mobile/chrome';
 import { TopBar } from '../mobile/TopBar';
-import { usePhone } from '../mobile/media';
+import { useMedia, usePhone } from '../mobile/media';
+import { shownWidths } from './home/shownWidths';
 import { needsYou, updatesOf } from '../needsYou';
 import { addDays } from '../taskDates';
 import { JoinSoon, LiveCalls, MeetingStrip, NeedsList, TodayBlock, Updates } from './home/HomeParts';
@@ -760,6 +761,10 @@ export function HomeView(p: Props) {
   };
 
   const visible = layout.cards.filter((c) => cards[c.id] && cards[c.id].show !== false);
+  const mid = useMedia('(max-width: 1180px)');
+  const narrow = useMedia('(max-width: 767px)');
+  // Outside Customise, rows end level: the last card of a row takes any room left (shownWidths).
+  const shown = editing ? null : shownWidths(visible.map(widthOf), narrow ? 'narrow' : mid ? 'mid' : 'wide');
   const missing = (Object.keys(CARD_INFO) as CardId[]).filter((id) => !layout.cards.some((c) => c.id === id) && cards[id].show !== false);
   /** Drag a card's right edge: its width follows the pointer in columns of 12 and snaps to ¼, ⅓, ½, ⅔, ¾ or full. */
   const startResize = (e: React.PointerEvent, c: HomeCard) => {
@@ -1135,7 +1140,7 @@ export function HomeView(p: Props) {
           {visible.map((c, i) => {
             const card = cards[c.id];
             const info = CARD_INFO[c.id];
-            const w = resizing?.id === c.id ? resizing.w : widthOf(c);
+            const w = resizing?.id === c.id ? resizing.w : (shown?.[i] ?? widthOf(c));
             const patch = (x: Partial<HomeCard>) => setLayout({ ...layout, cards: layout.cards.map((y) => (y.id === c.id ? { ...y, ...x } : y)) });
             return (
               <div
