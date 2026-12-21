@@ -759,9 +759,127 @@
   :root.bar-away .view-tabs {
     display: none;
   }
+
+  /* Chat drawer rows */
+  /* Chat's sidebar as the phone drawer (the title opens it): every row on the grid of the rows at the top (Activity
+     to Saved). Rows sit 8 in with 8 padding, so the icon column is 20 wide at x 16 and the label column starts at
+     x 48 (16 + 20 + 12 gap). Channels, direct messages, New channel, New section and Browse channels drew a 16 icon
+     (a 24 picture for people), so their labels started at 44 or 52. */
+  :root.s2glass.phone-sidebar .sidebar :is(.chat-pages, .chat-section, .chat-side-actions) .nav-item > :is(svg, .dm-av, .group-av):first-child {
+    flex: none;
+    width: var(--icon-m);
+    height: var(--icon-m);
+  }
+  /* Section labels (Other, Direct messages): the fold chevron in the icon column, the name in the label column. The
+     words keep the drawer's label style (12/600 in --text-3, 24 above, as Meetings' Folders and Projects' Projects). */
+  :root.s2glass.phone-sidebar .sidebar .chat-section .sec-head {
+    min-height: var(--tap);
+    gap: var(--sp-3);
+    padding: var(--sp-6) var(--sp-3) var(--sp-1) var(--gutter);
+  }
+  :root.s2glass.phone-sidebar .sidebar .chat-section .sec-head > .rot-chev {
+    flex: none;
+    width: var(--icon-m); /* the 16 chevron centred in the 20 icon column */
+    height: var(--icon-s);
+  }
+  :root.s2glass.phone-sidebar .sidebar .chat-section .sec-rename {
+    width: calc(100% - var(--sp-4));
+    min-height: var(--tap);
+    margin: var(--sp-1) var(--sp-2);
+    padding: 0 var(--sp-2);
+  }
+  :root.s2glass.phone-sidebar .sidebar .chat-section .sec-empty {
+    margin: 0;
+    padding: var(--sp-1) var(--sp-3) var(--sp-2) var(--sp-12);
+    white-space: normal;
+  }
+  /* The view picker reads as one more row: same height, columns, text, corners and hover. Its chevron and its list
+     (a sheet on phones) stay. */
+  :root.s2glass.phone-sidebar .sidebar .view-bar {
+    gap: var(--sp-1);
+    margin: 0 var(--sp-2) var(--sp-1);
+  }
+  :root.s2glass.phone-sidebar .sidebar .view-bar .sel {
+    min-height: var(--row-1);
+    gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);
+    border: 0;
+    border-radius: var(--r-tile);
+    color: var(--text-2);
+    font-size: var(--fs-body);
+    font-weight: 500; /* system: the drawer's rows are 500 (.nav-item in styles.css); the view row matches them */
+    text-align: left;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+  :root.s2glass.phone-sidebar .sidebar .view-bar .sel:is(:hover, .open) {
+    background: var(--hover);
+    color: var(--text);
+  }
+  :root.s2glass.phone-sidebar .sidebar .view-bar .sel > svg:first-child {
+    flex: none;
+    width: var(--icon-m);
+    height: var(--icon-m);
+  }
+  :root.s2glass.phone-sidebar .sidebar .view-bar .sel-text {
+    flex: 1;
+  }
+  /* Search messages, at the top: a field, 44 high, on the same columns. */
+  :root.s2glass.phone-sidebar .sidebar .chat-search-row {
+    min-height: var(--tap);
+    gap: var(--sp-3);
+    padding: 0 var(--sp-3) 0 var(--sp-2);
+    font-size: var(--fs-body);
+  }
+  :root.s2glass.phone-sidebar .sidebar .chat-search-row > svg {
+    flex: none;
+    width: var(--icon-m);
+    height: var(--icon-m);
+  }
+  /* Browse channels, opened: each channel a 48 row, # in the icon column, name and topic in the label column. */
+  :root.s2glass.phone-sidebar .sidebar .browse-row {
+    min-height: var(--row-1);
+    gap: var(--sp-3);
+    margin: 0 var(--sp-2);
+    padding: var(--sp-1) 0 var(--sp-1) var(--sp-2);
+  }
+  :root.s2glass.phone-sidebar .sidebar .browse-row > span {
+    grid-template-columns: var(--icon-m) minmax(0, 1fr);
+    column-gap: var(--sp-3);
+    align-items: center;
+    color: var(--text-2);
+    font-size: var(--fs-body);
+    font-weight: 500; /* system: the drawer's rows are 500 (.nav-item in styles.css) */
+  }
+  :root.s2glass.phone-sidebar .sidebar .browse-row > span > svg {
+    grid-row: span 2;
+    width: var(--icon-m);
+    height: var(--icon-m);
+  }
+  :root.s2glass.phone-sidebar .sidebar .browse-row small {
+    font-size: var(--fs-secondary);
+  }
+  /* New section, typed in place: the field on the rows' 8 px edge. */
+  :root.s2glass.phone-sidebar .sidebar .chat-side-actions .add-client {
+    padding: var(--sp-1) var(--sp-2) var(--sp-2);
+  }
+  :root.s2glass.phone-sidebar .sidebar .chat-side-actions .add-client input {
+    min-height: var(--tap);
+  }
+  @media (hover: none) {
+    :root.s2glass.phone-sidebar .sidebar .view-bar .sel:not(.open):hover {
+      background: none;
+      color: var(--text-2);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :root.s2glass .launcher.start .st-view {
       animation: none;
+    }
+    :root.s2glass.phone-sidebar .sidebar .view-bar .sel {
+      transition: none;
     }
   }
 }

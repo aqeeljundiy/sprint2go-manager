@@ -613,7 +613,7 @@ export function ChatSidebar(p: SidebarProps) {
         </>
       )}
       {!phone && (
-        <nav className="nav">
+        <nav className="nav chat-side-actions">
           {p.onNewChannel && (
             <button className="nav-item" onClick={p.onNewChannel} title={t('New channel')}>
               <Plus size={16} />
