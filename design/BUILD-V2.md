@@ -52,6 +52,25 @@ Each phase: build, check at 375, 768, 1024 and 1440 in light and dark against th
     also hit the Tables search and pushed Filter, Sort and the rest off screen.
   - Teams: cards in the board's order (name, state, faces, you're in it).
   - Clash scan: 13 apps, light and dark, at 1440, 1024 and 768: nothing overlaps, wraps or scrolls sideways.
+- Phase 5, first pass (phones, src/v2-phone.css plus small v2-only code changes):
+  - One round create button in every app (Mail's Compose was a wide pill).
+  - Lists sit in white cards on the grey ground: Home, Tasks, Chat, Projects and Tasks' Browse, Meetings, Notes.
+  - Home: Done, Approve and Reply are white pills inside a 44 px tap target. Tasks: "Overdue" is plain with a red count.
+  - Mail: a star shows only on starred mail. Chat: Catch up, Threads, Drafts and Saved always show as tiles.
+  - Projects: "Find a project" on phones too. Meetings: soft call marks. Notes: All, Pinned and Shared tabs, search on top.
+  - Computer, folded sidebar: every button is one 40 px square and the column has no scrollbar (owner's note, 21 Dec).
+  - Clash scan at 375 and 390, light and dark: clean.
+- Phase 5, second pass: done.
+  - Calendar: Week is its own tab (Schedule, Day, Week, Month); the now line is navy on phones too.
+  - Tables: Company and Projects tabs, each with its own empty state.
+  - Vault: All, Company and Needs attention tabs, shown only while the Vault is open (the locked screen has none).
+    Checked locked only: the demo Vault needs its owner's passphrase.
+  - People (the Teams app): Teams, People and Guests tabs; the title names the tab. Guests is new: every guest of
+    the projects you can see, under their project, with their role; one who asks to join is in red. A tap opens that
+    project's Guests page. No create button on Guests.
+  - Clash scan of every changed screen at 375 and 390, light and dark: clean.
+  - Kept as is: the tab bar shows icons only (the owner chose that on 15 Oct); the names stay as labels for screen
+    readers and tooltips.
 - Interface size: v2 defaults to 100% on a computer, like the boards (21 Dec). v1 keeps 125%. A size someone picked in Settings stays.
 
 ## Waiting on the owner

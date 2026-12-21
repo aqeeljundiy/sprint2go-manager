@@ -16,7 +16,7 @@ import { ProjectsCtx } from './components/ProjectPicker';
 import { ProjectsSidebar } from './components/ProjectsSidebar';
 import { ProjectsHome } from './components/ProjectsHome';
 import { Popover } from './components/ui/Popover';
-import { Brain, SlidersHorizontal, Briefcase, Building2, CalendarPlus, Copy, FileText, Hash, ListChecks, ListTodo, Mail, PenLine, Send, Sparkles, Timer, Trash2, Undo2, Upload, User as UserIcon, Video, Table2, MessagesSquare, AlertTriangle, Menu, Inbox, Search as Paperclip, Contact, Clock, History, MessageCircle, Bell, Sun, CalendarRange, CircleCheck, Layers, List, CalendarDays, Users, Star, Folder, UserRound, Archive, NotebookText, LayoutGrid, type LucideIcon, type LucideProps } from 'lucide-react';
+import { Brain, SlidersHorizontal, Briefcase, Building2, CalendarPlus, Copy, FileText, Hash, ListChecks, ListTodo, Mail, PenLine, Send, Sparkles, Timer, Trash2, Undo2, Upload, User as UserIcon, Video, Table2, MessagesSquare, AlertTriangle, Menu, Inbox, Search as Paperclip, Contact, Clock, History, MessageCircle, Bell, Sun, CalendarRange, CircleCheck, Layers, List, CalendarDays, Users, Star, Folder, UserRound, Archive, NotebookText, LayoutGrid, Pin, Columns3, type LucideIcon, type LucideProps } from 'lucide-react';
 import { DEFAULT_PERMISSIONS } from './types';
 import type { Quote, Team, Note, Account, AppId, Attachment, BlockRule, CalEvent, Channel, ChannelCategory, Client, ClientPerson, ChatFile, ChatMessage, CommentFile, Meeting, Message, Notice, RsvpStatus, TaskEvent, TaskStatus, Todo, DriveItem, DriveSection, Location, Person, Thread, User, View, Workspace, FolderId, Role } from './types';
 import { useMailOrganize } from './components/mail/Organize';
@@ -127,8 +127,8 @@ import { needsYou } from './needsYou';
 import { plainTiles } from './mobile/BarDefaults';
 import { companyApps as companyAppOrder, launcherApps, migrateBar, normalize as normalizeApps, type AppOrder, type LauncherId } from './mobile/launcherApps';
 import { historySteps, parseRoute, routePath, startPath, RESUME_MS, SECTIONS as SECTIONS_OF, type Route } from './route';
-import { setVaultUnlocked, vaultUnlocked } from './vaultCrypto';
-import { KeyRound } from 'lucide-react';
+import { onVaultLockChange, setVaultUnlocked, vaultUnlocked } from './vaultCrypto';
+import { KeyRound, ShieldAlert } from 'lucide-react';
 import { useEdgeSwipe } from './components/ui/SideDrawer';
 import { openCompanySheet, useAppSections, useSidebarDrawer, useChrome, useFocusedScreen, useTitleMenu, useTitleTucked, type AppSection, type AppSections } from './mobile/chrome';
 import { PHONE, TABLET, isPhone, useMedia } from './mobile/media';
@@ -626,6 +626,8 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   const [tables, setTables] = useStored('tables');
   const [tableRows, setTableRows] = useStored('rows');
   const [tableId, setTableId] = usePersisted<string | null>('s2g-table', null);
+  // v2 phones (board 07.13): Tables' bar, company tables or each project's.
+  const [tablesScope, setTablesScope] = useState<'company' | 'projects'>('company');
   const [tableRow, setTableRow] = useState<string | null>(null);
   const [newTableFor, setNewTableFor] = useState<{ clientId?: string } | null>(null);
   const [teamId, setTeamId] = usePersisted<string | null>('s2g-team', null);
@@ -633,6 +635,8 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   // Vault: only titles and who can use them are loaded; passwords come from the server one at a time.
   const [vaultItems, setVaultItems] = useState<VaultItem[]>([]);
   const [vaultFilter, setVaultFilter] = useState('');
+  // v2 phones: Vault's bar shows only while it is open (board 07.14: the locked screen has no bar).
+  const [vaultOpenNow, setVaultOpenNow] = useState(false);
   const [vaultEditing, setVaultEditing] = useState<VaultItem | 'new' | null>(null);
   const [noteId, setNoteId] = useState<string | null>(null);
   const [notesFilter, setNotesFilter] = useState<NotesFilter>('all');
@@ -4294,7 +4298,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   const [chatPart, setChatPart] = useState<'home' | 'dms' | 'activity' | 'you'>('home');
   const [calMeetings, setCalMeetings] = useState(false);
   const [meetPart, setMeetPart] = useState<'meetings' | 'notes'>('meetings');
-  const [teamsPart, setTeamsPart] = useState<'teams' | 'people'>('teams');
+  const [teamsPart, setTeamsPart] = useState<'teams' | 'people' | 'guests'>('teams');
   const sectionNow = (app: Mode): string | undefined => {
     switch (app) {
       case 'mail':
@@ -4304,9 +4308,15 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
       case 'tasks':
         return taskBrowse || !['today', 'upcoming', 'mine'].includes(taskScope.kind) ? 'browse' : taskScope.kind;
       case 'calendar':
-        return calMeetings ? 'meetings' : calView === 'month' || calView === 'schedule' ? calView : 'day'; // 3 days and Week are Day's tab
+        // v2 (board 07.6): Week is its own tab; 3 days stays Day's. v1: 3 days and Week are Day's tab.
+        return calMeetings ? 'meetings' : calView === 'month' || calView === 'schedule' || (teamV2 && calView === 'week') ? calView : 'day';
+      case 'tables':
+        return teamV2 ? tablesScope : undefined;
+      case 'vault':
+        // A project's logins (picked in the title or the drawer) light no tab.
+        return teamV2 ? (vaultFilter === '' ? 'all' : vaultFilter === 'company' || vaultFilter === 'attention' ? vaultFilter : undefined) : undefined;
       case 'notes':
-        return notesFilter === 'shared' ? 'shared' : 'notes';
+        return notesFilter === 'shared' ? 'shared' : notesFilter === 'pinned' ? 'pinned' : 'notes';
       case 'drive':
         return driveSection === 'recent' ? 'home' : driveSection === 'starred' ? 'starred' : driveSection === 'shared' ? 'shared' : driveSection === 'my' ? 'files' : undefined;
       case 'projects':
@@ -4337,10 +4347,16 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
         if (id === 'meetings') return setCalMeetings(true);
         setCalMeetings(false);
         // The bar's Schedule is the schedule: a Day opened from Month (or picked in the title) doesn't stay behind it.
-        return setCalView(id === 'month' ? 'month' : id === 'day' ? 'day' : 'schedule');
+        return setCalView(id === 'month' ? 'month' : id === 'week' ? 'week' : id === 'day' ? 'day' : 'schedule');
+      case 'vault':
+        setVaultEditing(null);
+        return setVaultFilter(id === 'company' || id === 'attention' ? id : '');
+      case 'tables':
+        setTableId(null);
+        return setTablesScope(id === 'projects' ? 'projects' : 'company');
       case 'notes':
         setNoteId(null);
-        return setNotesFilter(id === 'shared' ? 'shared' : 'all');
+        return setNotesFilter(id === 'shared' ? 'shared' : id === 'pinned' ? 'pinned' : 'all');
       case 'drive':
         setDriveFolder(null);
         return setDriveSection(id === 'home' ? 'recent' : id === 'starred' ? 'starred' : id === 'shared' ? 'shared' : 'my');
@@ -4474,6 +4490,11 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   };
   // Meet's title is a menu like every other app's: its three sections (views only, no settings).
   useTitleMenu('meet', mobile && mode === 'meet' && meetPage.kind !== 'meeting' && { label: teamV2 ? t('Meetings') : t('Meet'), value: sectionNow('meet') ?? 'meetings', options: [{ value: 'meetings', label: t('Meetings') }, { value: 'notes', label: t('Notes') }, { value: 'folders', label: t('Folders') }], onChange: (v) => setSectionFor('meet', v) });
+  useEffect(() => {
+    const on = () => setVaultOpenNow(!!vaultUnlocked(user.id));
+    on();
+    return onVaultLockChange(on);
+  }, [user.id]);
   const appBar: AppSections | null = (() => {
     const cur = sectionNow(mode) ?? '';
     const bar = (sections: AppSection[]): AppSections => ({ sections, current: cur, onChange: (id) => setSectionFor(mode, id), onReselect: (id) => setSectionFor(mode, id) });
@@ -4505,13 +4526,20 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
         return bar([
           { id: 'schedule', label: tx('calendar view', 'Schedule'), icon: List }, // the noun ("Jadwal"), not the verb
           { id: 'day', label: t('Day'), icon: CalendarRange },
+          ...(teamV2 ? [{ id: 'week', label: t('Week'), icon: Columns3 }] : []),
           { id: 'month', label: t('Month'), icon: CalendarDays },
           // Meetings live in Meet (one place for them); Calendar is Schedule and Month.
         ]);
       case 'notes':
-        // Notes: no bar (Apple Notes). Which notes is the title menu (All, Only me, Shared with me); search is the pill
-        // at the bottom of the list.
-        return null;
+        // v2 (board 07.12): Notes gets a bar like every other app (All, Pinned, Shared); search is a pill at the top.
+        // v1: no bar (Apple Notes). Which notes is the title menu (All, Only me, Shared with me); search at the bottom.
+        return teamV2
+          ? bar([
+              { id: 'notes', label: t('All'), icon: NotebookText },
+              { id: 'pinned', label: t('Pinned'), icon: Pin },
+              { id: 'shared', label: t('Shared'), icon: Users },
+            ])
+          : null;
       case 'drive':
         return bar([
           { id: 'home', label: t('Recent'), icon: Clock },
@@ -4532,11 +4560,33 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
           { id: 'notes', label: t('Past'), icon: History },
           { id: 'folders', label: t('Folders'), icon: Folder },
         ]);
+      case 'tables':
+        return teamV2
+          ? bar([
+              { id: 'company', label: t('Company'), icon: Building2 },
+              { id: 'projects', label: term.Many, icon: Briefcase },
+            ])
+          : null;
+      case 'vault':
+        return teamV2 && vaultOpenNow
+          ? bar([
+              { id: 'all', label: t('All'), icon: KeyRound },
+              { id: 'company', label: t('Company'), icon: Building2 },
+              { id: 'attention', label: t('Needs attention'), icon: ShieldAlert },
+            ])
+          : null;
       case 'teams':
-        // Teams and People: a segmented control under the title (TeamsHome), not a two-item bottom bar.
-        return null;
+        // v2 (board 07.17): People's bar, Teams, People and Guests. v1: Teams and People are a segmented control
+        // under the title (TeamsHome), not a two-item bottom bar.
+        return teamV2
+          ? bar([
+              { id: 'teams', label: t('Teams'), icon: Users },
+              { id: 'people', label: t('People'), icon: UserRound },
+              { id: 'guests', label: term.Whos, icon: Contact },
+            ])
+          : null;
       default:
-        return null; // Home, Tables, Vault, Settings: no bar
+        return null; // Home and Settings: no bar
     }
   })();
   useAppSections(mode === 'settings' ? 'home' : mode, mobile && mode !== 'settings' && appBar);
@@ -6091,6 +6141,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
             />
           ) : (
             <TablesHome
+              scope={teamV2 ? tablesScope : undefined}
               tables={wsTables}
               rows={wsTableRows}
               clients={wsClientsAll}
@@ -6137,7 +6188,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
                 }}
               />
             ) : (
-              <TeamsHome teams={wsTeams} users={members} tasks={wsTasks} me={user.id} canCreate={canCreateTeams} actions={teamActions} onOpen={setTeamId} onNew={() => setNewTeam(true)} onMenu={() => setSidebarOpen(true)} part={teamsPart} onPart={setTeamsPart} />
+              <TeamsHome teams={wsTeams} users={members} tasks={wsTasks} me={user.id} canCreate={canCreateTeams} actions={teamActions} onOpen={setTeamId} onNew={() => setNewTeam(true)} onMenu={() => setSidebarOpen(true)} part={teamsPart} onPart={setTeamsPart} barTabs={teamV2 && mobile} projects={seesAllProjects ? wsClients : wsClients.filter((c) => myClientIds.includes(c.id))} onOpenGuests={(id) => (go('projects'), setClientTab('portal'), setProjScope({ kind: 'client', id }))} />
             );
           })()}
         {newTeam && (

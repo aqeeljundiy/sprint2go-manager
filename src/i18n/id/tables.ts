@@ -187,6 +187,10 @@ const id: Record<string, string> = {
   '{n} fields': '{n} kolom',
   'Your own databases: leads, pipelines, lists of anything. Your columns, as a grid or a board.': 'Database Anda sendiri: prospek, pipeline, daftar apa saja. Kolom Anda, sebagai tabel atau papan.',
   'No tables yet': 'Belum ada tabel',
+  'No company tables yet': 'Belum ada tabel perusahaan',
+  'No {project} tables yet': 'Belum ada tabel {project}',
+  'Tables the whole company shares show up here.': 'Tabel yang dipakai bersama seluruh perusahaan muncul di sini.',
+  'A table made inside a {project} shows up here, under its {project}.': 'Tabel yang dibuat di dalam {project} muncul di sini, di bawah {project}-nya.',
   'Start from Leads, a content pipeline or a blank table. Add your own columns any time.': 'Mulai dari Prospek, alur konten, atau tabel kosong. Tambahkan kolom sendiri kapan saja.',
 
   // A button's setup (ButtonDialog.tsx)

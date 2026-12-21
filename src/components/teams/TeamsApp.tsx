@@ -127,9 +127,10 @@ function teamState(tm: Team, tasks: Todo[]) {
 
 /* ---------- all teams ---------- */
 
-export function TeamsHome({ teams, users, tasks, me, canCreate, actions, onOpen, onNew, onMenu, part = 'teams', onPart }: { teams: Team[]; users: User[]; tasks: Todo[]; me: string; canCreate: boolean; actions: TeamActions; onOpen: (id: string) => void; onNew: () => void; onMenu: () => void; part?: 'teams' | 'people'; onPart?: (p: 'teams' | 'people') => void }) {
+export function TeamsHome({ teams, users, tasks, me, canCreate, actions, onOpen, onNew, onMenu, part = 'teams', onPart, projects, onOpenGuests, barTabs }: { teams: Team[]; users: User[]; tasks: Todo[]; me: string; canCreate: boolean; actions: TeamActions; onOpen: (id: string) => void; onNew: () => void; onMenu: () => void; part?: 'teams' | 'people' | 'guests'; onPart?: (p: 'teams' | 'people') => void; projects?: Client[]; onOpenGuests?: (projectId: string) => void; barTabs?: boolean /* v2: the bottom bar picks Teams, People or Guests */ }) {
   const sorted = [...teams].sort((a, b) => Number(b.members.includes(me)) - Number(a.members.includes(me)) || a.name.localeCompare(b.name));
-  useCreateAction('teams', canCreate && { label: t('New team'), icon: Plus, run: onNew });
+  // The Guests tab has nothing to create here: a guest is invited from their project.
+  useCreateAction('teams', canCreate && !(barTabs && part === 'guests') && { label: t('New team'), icon: Plus, run: onNew });
   const phone = usePhone();
   // Right-click a team card: open it, join or leave, or (admins) delete it.
   const [hit, setHit] = useState<Team | null>(null);
@@ -147,9 +148,10 @@ export function TeamsHome({ teams, users, tasks, me, canCreate, actions, onOpen,
   if (phone)
     return (
       <section className="tasks-pane view-enter tdir-pane">
-        <TopBar app="teams" search={false} /> {/* one search: the field in the list */}
+        {/* one search: the field in the list. v2: the title names the bar's tab (Teams, People or Guests). */}
+        <TopBar app="teams" search={false} title={barTabs ? <h1 className="mt-title plain"><span className="mt-title-text">{part === 'guests' ? term.Whos : part === 'people' ? t('People') : t('Teams')}</span></h1> : undefined} />
         {/* Teams and People: one segmented control under the bar (a two-item bottom bar isn't an iPhone pattern). */}
-        {onPart && (
+        {onPart && !barTabs && (
           <div className="segmented tdir-seg" role="tablist" aria-label={t('Teams')}>
             {(['teams', 'people'] as const).map((x) => (
               <button key={x} type="button" role="tab" aria-selected={part === x} className={part === x ? 'on' : ''} onClick={() => onPart(x)}>
@@ -159,7 +161,9 @@ export function TeamsHome({ teams, users, tasks, me, canCreate, actions, onOpen,
           </div>
         )}
         <div className="tracking-scroll">
-          {teams.length === 0 && part !== 'people' ? (
+          {part === 'guests' ? (
+            <GuestsPhone projects={projects ?? []} onOpen={(id) => onOpenGuests?.(id)} />
+          ) : teams.length === 0 && part !== 'people' ? (
             <EmptyState
               icon={<Users size={22} />}
               title={t('No teams yet')}
@@ -306,6 +310,53 @@ function TeamsPhone({ teams, users, tasks, me, actions, onOpen, people: everyone
         </section>
       )}
       {query && (everyone || !shown.length) && !people.length && <p className="tdir-none">{t('Nothing matches “{q}”.', { q: q.trim() })}</p>}
+    </div>
+  );
+}
+
+/**
+ * v2 phones (board 07.17): every guest of every project, under their project. Waiting ones first with "Asks to join";
+ * a tap opens that project's Guests page, where they are approved, changed or removed.
+ */
+function GuestsPhone({ projects, onOpen }: { projects: Client[]; onOpen: (projectId: string) => void }) {
+  const [q, setQ] = useState('');
+  const query = q.trim().toLowerCase();
+  const role = (g: NonNullable<Client['people']>[number]) => (g.status === 'pending' ? t('Asks to join') : g.status === 'invited' ? t('Invited') : g.role === 'approver' ? t('Approver') : g.role === 'viewer' ? t('Viewer') : t('Collaborator'));
+  const groups = projects
+    .map((c) => ({ c, list: (c.people ?? []).filter((g) => !query || `${g.name} ${g.email} ${g.company ?? ''}`.toLowerCase().includes(query)).sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending') || a.name.localeCompare(b.name)) }))
+    .filter((g) => g.list.length);
+  const any = projects.some((c) => c.people?.length);
+  if (!any)
+    return <EmptyState icon={<UserPlus size={22} />} title={t('No guests yet')} text={t('Invite a guest from a {project}’s Guests tab. They see only what you share there.', { project: term.one })} />;
+  return (
+    <div className="tdir">
+      <label className="tdir-search">
+        <Search size={17} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search guests')} aria-label={t('Search guests')} enterKeyHint="search" />
+        {q && (
+          <button type="button" onClick={() => setQ('')} aria-label={t('Clear the search')}>
+            <X size={15} />
+          </button>
+        )}
+      </label>
+      {groups.map(({ c, list }) => (
+        <section key={c.id} className="tdir-sec">
+          <h2 className="tdir-head">{c.name}</h2>
+          <div className="tdir-list">
+            {list.map((g) => (
+              <button key={g.email} type="button" className="tdir-row" onClick={() => onOpen(c.id)}>
+                <Avatar person={{ name: g.name, email: g.email, color: c.color }} size={36} />
+                <span className="tdir-text">
+                  <strong>{g.name}</strong>
+                  <small>{g.company || g.email}</small>
+                </span>
+                <span className={`tdir-guest-role${g.status === 'pending' ? ' asks' : ''}`}>{role(g)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+      {query && !groups.length && <p className="tdir-none">{t('Nothing matches “{q}”.', { q: q.trim() })}</p>}
     </div>
   );
 }

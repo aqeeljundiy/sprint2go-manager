@@ -238,18 +238,27 @@ export function ProjectTables({ tables, rows, onOpen, onNew, onRename, onDelete,
 /* ---------- the table screen ---------- */
 
 /** Tables with none open: every table as a card (company first, then each project's), or how to start. */
-export function TablesHome({ tables, rows, clients, onOpen, onNew, onMenu, onRename, onDelete }: { tables: DataTable[]; rows: TableRow[]; clients: Client[]; onOpen: (id: string) => void; onNew: () => void; onMenu: () => void } & Omit<TableActions, 'onOpen'>) {
+export function TablesHome({ tables, rows, clients, scope, onOpen, onNew, onMenu, onRename, onDelete }: { scope?: 'company' | 'projects'; tables: DataTable[]; rows: TableRow[]; clients: Client[]; onOpen: (id: string) => void; onNew: () => void; onMenu: () => void } & Omit<TableActions, 'onOpen'>) {
   useCreateAction('tables', { label: t('New table'), icon: Plus, run: onNew });
   useTableLinkOpen(null, onOpen); // a link to a table, a view or a row
-  const groups = [{ id: '', name: t('Company'), list: tables.filter((tb) => !tb.clientId) }, ...clients.map((c) => ({ id: c.id, name: c.name, list: tables.filter((tb) => tb.clientId === c.id) }))].filter((g) => g.list.length);
+  const allGroups = [{ id: '', name: t('Company'), list: tables.filter((tb) => !tb.clientId) }, ...clients.map((c) => ({ id: c.id, name: c.name, list: tables.filter((tb) => tb.clientId === c.id) }))].filter((g) => g.list.length);
   const phone = usePhone();
+  // v2 phones: the bar's tab picks company tables or the projects' (board 07.13); otherwise all of them.
+  const scoped = phone && scope;
+  const groups = scoped ? allGroups.filter((g) => (scope === 'company' ? !g.id : !!g.id)) : allGroups;
   const rowMenu = useTableMenu({ onOpen, onRename, onDelete }); // phones: hold a row
   // Phones: Notion's home, as iOS grouped rows under who they belong to: the table's tile, its name, how many rows.
   if (phone)
     return (
       <section className="tasks-pane view-enter g-page tb-home-phone">
         <div className="tracking-scroll">
-          {!tables.length ? (
+          {scoped && tables.length > 0 && !groups.length ? (
+            <EmptyState
+              icon={<Table2 size={20} />}
+              title={scope === 'company' ? t('No company tables yet') : t('No {project} tables yet', { project: term.one })}
+              text={scope === 'company' ? t('Tables the whole company shares show up here.') : t('A table made inside a {project} shows up here, under its {project}.', { project: term.one })}
+            />
+          ) : !tables.length ? (
             <EmptyState
               icon={<Table2 size={20} />}
               title={t('No tables yet')}

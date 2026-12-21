@@ -3,6 +3,7 @@ import { useLongPress } from '../components/ui/useLongPress';
 import { ActionSheet } from '../components/ui/ActionSheet';
 import type { AppSections, CreateAction } from './chrome';
 import { tn } from '../i18n';
+import { teamV2 } from '../surface';
 
 const count = (n: number) => (n > 99 ? '99+' : String(n));
 
@@ -65,8 +66,8 @@ export function CreateFab({ create, off }: { create: CreateAction | null; off?: 
   // Scrolling down: an extended button shrinks to its icon (Gmail's Compose); a round one slides away (Material's rule),
   // so it never sits on a row's own controls while you read. Scrolling up, or reaching the top, brings it back.
   const down = useShrinkOnScroll(visible);
-  const small = down && !!create?.extended;
-  const away = down && !create?.extended;
+  const small = down && !!create?.extended && !teamV2;
+  const away = down && (!create?.extended || teamV2);
   // Toasts and docked things make room for it (src/mobile/shell.css, `.has-fab`).
   useEffect(() => {
     const root = document.documentElement;
@@ -74,12 +75,14 @@ export function CreateFab({ create, off }: { create: CreateAction | null; off?: 
   }, [visible]);
   useEffect(() => () => document.documentElement.classList.remove('has-fab'), []);
   const Icon = shown?.icon;
+  // v2 (board 04.9): one round create button in every app; the label stays as its name and tooltip.
+  const wide = !!shown?.extended && !teamV2;
   return (
     <>
       <button
         ref={btn}
         type="button"
-        className={`fab lp${visible ? ' on' : ''}${shown?.extended ? ' extended' : ''}${small ? ' small' : ''}${away ? ' scroll-away' : ''}`}
+        className={`fab lp${visible ? ' on' : ''}${wide ? ' extended' : ''}${small ? ' small' : ''}${away ? ' scroll-away' : ''}`}
         onClick={() => create?.run()}
         aria-label={shown?.label}
         title={shown?.label}
@@ -92,7 +95,7 @@ export function CreateFab({ create, off }: { create: CreateAction | null; off?: 
         }}
       >
         {Icon && <Icon size={24} />}
-        {shown?.extended && <span className="fab-label">{shown.label}</span>}
+        {wide && <span className="fab-label">{shown?.label}</span>}
       </button>
       {create?.more && <ActionSheet open={more} onClose={() => setMore(false)} title={create.label} anchor={btn} actions={[{ label: create.label, icon: create.icon, run: create.run }, ...create.more]} />}
     </>

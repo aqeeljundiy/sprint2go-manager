@@ -6,7 +6,7 @@ import { Popover } from './ui/Popover';
 import { Badge, PersonCell } from './ui/Person';
 import { HealthPill, latestUpdate, healthLabel, MyWork } from './ProjectPulse';
 import { usePersisted } from '../settings';
-import { Archive, ArrowRight, Check, ChevronRight, Menu, Pause, Play, Plus, Search } from 'lucide-react';
+import { Archive, ArrowRight, Check, ChevronRight, Menu, Pause, Play, Plus, Search, X } from 'lucide-react';
 import { projectTabIcon } from './ProjectPhone';
 import { useActionMenu } from './ui/ActionSheet';
 import type { Client, Todo, User } from '../types';
@@ -167,18 +167,36 @@ export function ProjectsHome({ projects, tasks, users, onOpen, onCreate, onMenu,
           : t('No activity yet'),
       run: () => onOpen(c.id),
     });
+    // v2 (board 07.10): the computer's "Find a project" on phones too; a search hides the Archived shortcut.
+    const q = teamV2 ? find.trim().toLowerCase() : '';
+    const hits = q ? rows.filter((r) => r.c.name.toLowerCase().includes(q)) : rows;
     const groups: BrowseGroup[] = [
-      { id: 'active', title: t('Active'), rows: rows.filter((r) => r.c.status === 'active').map(row) },
-      { id: 'lead', title: t('Leads'), rows: rows.filter((r) => r.c.status === 'lead').map(row) },
-      { id: 'paused', title: t('Paused'), rows: rows.filter((r) => r.c.status === 'paused').map(row) },
-      ...(onPast ? [{ id: 'past', title: t('Archived'), rows: [{ id: 'past', label: t('Past {projects}', { projects: term.many }), icon: <Archive size={22} />, muted: true, run: onPast }] }] : []),
+      { id: 'active', title: t('Active'), rows: hits.filter((r) => r.c.status === 'active').map(row) },
+      { id: 'lead', title: t('Leads'), rows: hits.filter((r) => r.c.status === 'lead').map(row) },
+      { id: 'paused', title: t('Paused'), rows: hits.filter((r) => r.c.status === 'paused').map(row) },
+      ...(onPast && !q ? [{ id: 'past', title: t('Archived'), rows: [{ id: 'past', label: t('Past {projects}', { projects: term.many }), icon: <Archive size={22} />, muted: true, run: onPast }] }] : []),
     ];
+    const search = teamV2 && rows.length > 0 && !mineTab && (
+      <>
+        <label className="tdir-search proj-phone-search">
+          <Search size={17} />
+          <input value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('Find a {project}', { project: term.one })} aria-label={t('Find a {project}', { project: term.one })} enterKeyHint="search" />
+          {find && (
+            <button type="button" onClick={() => setFind('')} aria-label={t('Clear the search')}>
+              <X size={15} />
+            </button>
+          )}
+        </label>
+        {q && hits.length === 0 && <p className="muted proj-phone-none">{t('No {projects} match “{q}”.', { projects: term.many, q: find.trim() })}</p>}
+      </>
+    );
     return (
       <TasksBrowse
         groups={groups}
         top={
           <>
             {newForm}
+            {search}
             {mineTab && myWork}
             {rows.length === 0 && (
               <EmptyState

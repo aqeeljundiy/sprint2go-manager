@@ -19,12 +19,13 @@ import { noteActions, type NoteMenuCtx } from './noteMenu';
 import { useNoteMenu, type NotesApi } from './useNoteMenu';
 import { KEEP_DAYS } from './noteDraft';
 import { t, tn } from '../../i18n';
+import { teamV2 } from '../../surface';
 
-export type NotesFilter = 'all' | 'private' | 'team' | 'shared' | `client:${string}`;
+export type NotesFilter = 'all' | 'pinned' | 'private' | 'team' | 'shared' | `client:${string}`;
 type Facet = { kind: 'pinned' | 'shared' | 'tasks' } | { kind: 'project'; id: string } | { kind: 'person'; id: string };
 
 const inFilter = (n: Note, f: NotesFilter, me: string) =>
-  f === 'all' ? true : f === 'private' ? n.visibility === 'private' : f === 'team' ? n.visibility === 'team' : f === 'shared' ? n.visibility === 'team' && n.ownerId !== me : n.clientId === f.slice(7);
+  f === 'all' ? true : f === 'pinned' ? !!n.pinned : f === 'private' ? n.visibility === 'private' : f === 'team' ? n.visibility === 'team' : f === 'shared' ? n.visibility === 'team' && n.ownerId !== me : n.clientId === f.slice(7);
 function inFacet(n: Note, f: Facet | null, me: string) {
   if (!f) return true;
   switch (f.kind) {
@@ -135,6 +136,8 @@ export function NotesList({
       value: filter,
       options: [
         { value: 'all', label: t('All notes'), icon: <SquarePen size={15} /> },
+        // v2: Pinned is also a tab in Notes' bar (board 07.12), so the title can name it.
+        ...(teamV2 ? [{ value: 'pinned', label: t('Pinned'), icon: <Pin size={15} /> }] : []),
         { value: 'private', label: t('Only me'), icon: <Lock size={15} /> },
         { value: 'shared', label: t('Shared with me'), icon: <Users size={15} /> },
         ...withNotes.map((c) => ({ value: `client:${c.id}`, label: c.name, group: `${term.Many}`, icon: <Dot color={c.color} /> })),
@@ -359,7 +362,7 @@ export function NotesList({
   );
   return (
     <section ref={phoneRoot} className={`notes-phone view-enter${searching || looking ? ' searching' : ''}`}>
-      {/* One search: the pill at the bottom (Apple Notes). No magnifier in the bar. */}
+      {/* One search: the pill at the bottom (Apple Notes); on v2 at the top, above the bar of tabs. No magnifier. */}
       <TopBar app="notes" search={false} />
       {/* While searching, the ways to narrow it sit at the top (Apple Notes' suggestions), not floating over the list. */}
       <div className={`fold nl-facets-top${searching && !query ? ' open' : ''}`}>

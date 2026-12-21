@@ -34,6 +34,7 @@ import { mark, t, tn, tx } from '../i18n';
 import { tj } from '../i18n/tj';
 import { fmtNumber } from '../i18n/format';
 
+import { teamV2 } from '../surface';
 export type Presence = 'active' | 'away' | 'meeting';
 /** Pages of Chat besides the conversations: shown in the main area on wider screens, pushed full screen on phones. */
 export type ChatPage = 'catchup' | 'threads' | 'drafts' | 'saved' | 'activity';
@@ -281,7 +282,8 @@ export function ChatSidebar(p: SidebarProps) {
   // Phones show a shortcut only when it has something new or waiting: no "Caught up" or "Nothing saved" tiles.
   // Catch up too: a "Caught up" pill is a count nobody acts on (the Catch up page is still in the drawer).
   const waiting: Record<TileId, boolean> = { catchup: unreadConvos.length > 0, threads: newReplies > 0, drafts: draftCount + scheduled > 0, saved: !!nextReminder, live: live.length > 0 };
-  const tiles = chat.tiles.order.filter((id) => !chat.tiles.hidden.includes(id) && !tileState[id].hidden && (!phone || waiting[id]));
+  // v2 (board 07.4): the shortcuts always show on phones as a row of tiles; what is waiting lights up its tile.
+  const tiles = chat.tiles.order.filter((id) => !chat.tiles.hidden.includes(id) && !tileState[id].hidden && (!phone || teamV2 || waiting[id]));
   const openTile = (id: TileId) => (id === 'live' ? live[0] && p.onOpen(live[0].id) : p.onPage(id));
 
   /* ---------- one conversation in the list ---------- */
@@ -521,7 +523,7 @@ export function ChatSidebar(p: SidebarProps) {
               {tiles.length > 0 && (
                 <div className="chat-tiles" role="list" aria-label={t('At a glance')}>
                   {tiles.map((id) => (
-                    <Tile key={id} id={id} label={TILE_NAMES[id]} icon={tileState[id].icon} line={tileState[id].line} hot={tileState[id].hot} onOpen={() => openTile(id)} onMenu={() => setTileMenu(id)} />
+                    <Tile key={id} id={id} label={teamV2 && id === 'drafts' ? t('Drafts') : TILE_NAMES[id]} icon={tileState[id].icon} line={teamV2 && !waiting[id] ? '' : tileState[id].line} hot={tileState[id].hot} onOpen={() => openTile(id)} onMenu={() => setTileMenu(id)} />
                   ))}
                 </div>
               )}
@@ -1132,7 +1134,7 @@ function Tile({ id, label, icon, line, hot, onOpen, onMenu }: { id: TileId; labe
     <button role="listitem" className={`chat-tile lp tile-${id}${hot ? ' hot' : ''}`} {...press} onClick={onOpen} onContextMenu={(e) => (press.onContextMenu(e), e.preventDefault(), onMenu())}>
       <span className="ct-icon">{icon}</span>
       <span className="ct-label">{label}</span>
-      <span className="ct-line">{line}</span>
+      {line && <span className="ct-line">{line}</span>}
     </button>
   );
 }

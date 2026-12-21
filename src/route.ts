@@ -7,12 +7,14 @@ export const SECTIONS: Record<string, readonly string[]> = {
   mail: ['inbox', 'search', 'files', 'contacts'],
   chat: ['home', 'dms', 'activity', 'you'],
   tasks: ['today', 'upcoming', 'mine', 'browse'],
-  calendar: ['schedule', 'day', 'month'],
-  notes: ['notes', 'shared', 'search'],
+  calendar: ['schedule', 'day', 'week', 'month'],
+  notes: ['notes', 'pinned', 'shared', 'search'],
   drive: ['home', 'starred', 'shared', 'files'],
   projects: ['active', 'mine', 'past'],
   meet: ['meetings', 'notes', 'folders'],
-  teams: ['teams', 'people'],
+  tables: ['company', 'projects'],
+  vault: ['all', 'company', 'attention'],
+  teams: ['teams', 'people', 'guests'],
 };
 
 /** Every first part a URL can have (the apps, Settings). Anything else is `/`. */

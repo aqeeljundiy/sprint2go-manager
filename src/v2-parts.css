@@ -353,3 +353,35 @@
     transition: none;
   }
 }
+
+/* The folded sidebar (a 68 px icon column): one shape for every button, a 40 px square with 10 px corners, and no
+   scrollbar of its own (it still scrolls). The inbox switch shows only its tinted mark, never a box around it. */
+@media (min-width: 768px) {
+  :root.s2v2 .sidebar.collapsed .sb-scroll {
+    scrollbar-width: none;
+  }
+  :root.s2v2 .sidebar.collapsed .sb-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  :root.s2v2 .sidebar.collapsed :is(.compose-btn, .inbox-switch-btn, .nav-item) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    margin-inline: auto;
+    padding: 0;
+    border-radius: 10px;
+  }
+  :root.s2v2 .sidebar.collapsed .inbox-switch-btn {
+    flex: none;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  :root.s2v2 .sidebar.collapsed .inbox-switch-btn:hover {
+    background: var(--hover);
+  }
+}

@@ -87,6 +87,11 @@ const id: Record<string, string> = {
   'Open {team}': 'Buka {team}',
   'Open the {team} chat': 'Buka obrolan {team}',
   'Group people by department, like Design, Video or Finance.': 'Kelompokkan orang berdasarkan departemen, seperti Desain, Video, atau Keuangan.',
+  // The Guests tab on phones (TeamsApp.tsx, GuestsPhone)
+  'Asks to join': 'Minta bergabung',
+  'No guests yet': 'Belum ada tamu',
+  'Search guests': 'Cari tamu',
+  'Invite a guest from a {project}’s Guests tab. They see only what you share there.': 'Undang tamu dari tab Tamu di {project}. Mereka hanya melihat yang Anda bagikan di sana.',
 };
 
 export default id;
