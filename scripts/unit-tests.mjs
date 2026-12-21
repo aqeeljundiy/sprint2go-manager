@@ -2305,6 +2305,27 @@ await test('Email layout: every system email renders through the shared layout, 
 
 /* ---------- Dates that can't be read (a guest's "Next week" next step) never throw ---------- */
 
+await test('Mail at start-up: large HTML left out, given back on open, never lost when the thread is saved', async () => {
+  const { slimThread, restoreHtml, htmlOfThread } = await import('../server/mailSlim.ts');
+  const big = '<p>x</p>'.repeat(1000);
+  const stored = { id: 't1', location: 'inbox', messages: [{ id: 'a', body: 'hi', html: big }, { id: 'b', body: 'short', html: '<p>short</p>' }, { id: 'c', body: 'held', html: big, delivery: { state: 'held' } }] };
+  const slim = slimThread(stored);
+  assert.equal(slim.messages[0].html, undefined);
+  assert.equal(slim.messages[0].htmlLater, true);
+  assert.equal(slim.messages[1].html, '<p>short</p>'); // short HTML rides along
+  assert.equal(slim.messages[2].html, big); // waiting to go out (Undo): whole
+  assert.equal(stored.messages[0].html, big); // the stored copy is untouched
+  const draft = { ...stored, location: 'drafts' };
+  assert.equal(slimThread(draft), draft);
+  assert.equal(htmlOfThread(stored).a, big);
+  // The app saves it back (read, starred) with the mark still on: the stored HTML returns, the mark goes.
+  const back = restoreHtml({ ...slim, starred: true }, stored);
+  assert.equal(back.messages[0].html, big);
+  assert.equal(back.messages[0].htmlLater, undefined);
+  assert.equal(back.starred, true);
+  const untouched = { id: 't2', messages: [{ id: 'z', body: 'no html' }] };
+  assert.equal(restoreHtml(untouched, null), untouched);
+});
 await test('fmtDay and friends show an unreadable date as written', async () => {
   const f = await import('../src/i18n/format.ts');
   assert.equal(f.fmtDay('Next week'), 'Next week');

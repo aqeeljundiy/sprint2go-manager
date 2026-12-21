@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ImageOff, Languages, Lock, Loader2, ShieldAlert, Undo2 } from 'lucide-react';
 import type { ConfidentialMeta, Message } from '../../types';
 import { mailHtml, hasOutsidePictures } from './mailHtml';
+import { useMessageHtml } from './lazyHtml';
 import { usePersisted } from '../../settings';
 import { server } from '../../sync';
 import { toast } from '../../toast';
@@ -178,12 +179,14 @@ function SenderBanner({ meta }: { meta: ConfidentialMeta }) {
   );
 }
 
-export function MailBody({ m, spam, blockTrackers, translation, onShowOriginalText }: { m: Message; spam: boolean; blockTrackers: boolean; translation?: Translation | null; onShowOriginalText?: () => void }) {
+export function MailBody({ m, threadId, spam, blockTrackers, translation, onShowOriginalText }: { m: Message; threadId?: string; spam: boolean; blockTrackers: boolean; translation?: Translation | null; onShowOriginalText?: () => void }) {
   const meta = m.confidential;
   const mine = !!meta?.sender;
   const conf = useConfidential(meta, mine);
   const [shown, setShown] = useState(false);
   const [always, setAlways] = usePersisted<string[]>('s2g-mail-pictures', []);
+  // Large HTML comes after the thread opens (lazyHtml.ts); the plain words stand in only if it can't be fetched.
+  const { html, waiting } = useMessageHtml(threadId, m);
   const sender = m.from.email.toLowerCase();
   const domain = sender.split('@')[1] ?? '';
   // Pictures load unless the sender couldn't be verified (or it's in Spam), until the reader says so.
@@ -232,8 +235,8 @@ export function MailBody({ m, spam, blockTrackers, translation, onShowOriginalTe
   }
 
   const translated = translation && typeof translation === 'object' ? translation : null;
-  const rendered = m.html && !translated ? mailHtml(m.html, { images: trusted, blockTrackers, attachments: m.attachments, proxy: server.on }) : null;
-  const hidden = !trusted && !!m.html && !translated && hasOutsidePictures(m.html);
+  const rendered = html && !translated ? mailHtml(html, { images: trusted, blockTrackers, attachments: m.attachments, proxy: server.on }) : null;
+  const hidden = !trusted && !!html && !translated && hasOutsidePictures(html);
   return (
     <>
       {meta && mine && <SenderBanner meta={meta} />}
@@ -272,7 +275,11 @@ export function MailBody({ m, spam, blockTrackers, translation, onShowOriginalTe
           </button>
         </div>
       )}
-      {translated ? <Paragraphs text={translated.text} /> : rendered ? <MailFrame html={rendered.html} css={rendered.css} designed={rendered.designed} label={t('Email from {name}', { name: m.from.name || m.from.email })} /> : <Paragraphs text={m.body} />}
+      {translated ? <Paragraphs text={translated.text} /> : waiting ? (
+        <div className="mail-wait" role="status" aria-label={t('Opening the email…')}>
+          <Loader2 size={16} className="spin" aria-hidden />
+        </div>
+      ) : rendered ? <MailFrame html={rendered.html} css={rendered.css} designed={rendered.designed} label={t('Email from {name}', { name: m.from.name || m.from.email })} /> : <Paragraphs text={m.body} />}
     </>
   );
 }

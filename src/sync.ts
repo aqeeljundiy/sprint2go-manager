@@ -110,8 +110,9 @@ let listen: (() => void) | null = null;
 
 /** Loads everything this person can see, then starts listening for changes. Boots instantly from local cache when available. */
 export async function connect(apply: <K extends CollectionKey>(k: K, v: Collections[K]) => void, me?: string) {
-  const load = async (only?: CollectionKey[]) => {
-    const r = await fetch(only?.length ? `/api/state?only=${only.join(',')}` : '/api/state');
+  // skip: everything except these (only one of the two).
+  const load = async (only?: CollectionKey[], skip?: CollectionKey[]) => {
+    const r = await fetch(skip?.length ? `/api/state?skip=${skip.join(',')}` : only?.length ? `/api/state?only=${only.join(',')}` : '/api/state');
     if (r.status === 401) {
       window.dispatchEvent(new CustomEvent('s2g:signed-out'));
       throw new Error('Signed out');
@@ -129,7 +130,19 @@ export async function connect(apply: <K extends CollectionKey>(k: K, v: Collecti
       if (local.length) pushChange(k, latest[k] as Collections[typeof k]);
     }
     if (!only || only.includes('threads')) (live.mailAt = Date.now()), liveChanged();
-    if (!only && me) void keepOffline(me, latest as Partial<Collections>);
+    if (!only && !skip && me) void keepOffline(me, latest as Partial<Collections>);
+  };
+  // Start-up in steps, so each screen waits only for what it shows: the basics (SHELL) paint the app, then everything
+  // but mail (meetings, calendars, notes… a few hundred KB) ends "Loading…" on those screens, then mail, the heaviest.
+  const SHELL: CollectionKey[] = ['users', 'workspaces', 'prefs', 'statuses', 'teams', 'clients', 'todos', 'events', 'channels'];
+  const loadRest = async (shellToo: boolean) => {
+    try {
+      await load(undefined, shellToo ? ['threads'] : ['threads', ...SHELL]);
+    } finally {
+      fullyLoaded(); // a failed step shows what there is rather than waiting forever
+    }
+    await load(['threads']);
+    if (me) void keepOffline(me, latest as Partial<Collections>);
   };
   reload = load;
   // Stale-while-revalidate boot: if this user already has a local snapshot in Cache Storage, paint immediately
@@ -145,12 +158,12 @@ export async function connect(apply: <K extends CollectionKey>(k: K, v: Collecti
     server.on = true;
     live.mailAt = Date.parse(cached.at) || 0;
     liveChanged();
-    void load().then(fullyLoaded, fullyLoaded); // the copy kept on this device has the basics only (mail/offline.ts KEEP)
+    void loadRest(true).catch(() => {}); // the copy kept on this device has the basics and mail only (mail/offline.ts KEEP)
   } else {
     try {
       // Cold boot: load lightweight shell collections first so the UI paints immediately, then hydrate full state in the background.
-      await load(['users', 'workspaces', 'prefs', 'statuses', 'teams', 'clients', 'todos', 'events', 'channels']);
-      void load().then(fullyLoaded, fullyLoaded); // a failed second part shows what there is rather than waiting forever
+      await load(SHELL);
+      void loadRest(false).catch(() => {});
     } catch (e) {
       // No connection (the installed app, offline): open on the copy kept on this device, and connect once it's back.
       const noConnection = e instanceof TypeError || !navigator.onLine; // fetch fails this way only without a connection

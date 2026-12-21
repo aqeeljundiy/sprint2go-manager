@@ -497,3 +497,23 @@ iframe.print-frame {
     inset: -12px -4px -2px;
   }
 }
+
+/* An email whose HTML is on its way (components/mail/lazyHtml.ts): room held so the frame doesn't push things down
+   twice, a quiet spinner in it, and a soft fade in so a quick answer never flashes. */
+.mail-wait {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  color: var(--text-3);
+  animation: mail-wait-in 0.2s ease-out 0.15s backwards;
+}
+@keyframes mail-wait-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mail-wait {
+    animation: none;
+  }
+}

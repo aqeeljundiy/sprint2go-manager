@@ -17,6 +17,7 @@ const id: Record<string, string> = {
   'Show original language': 'Tampilkan bahasa asli',
   // Confidential mode, reading
   'Opening the confidential email…': 'Membuka email rahasia…',
+  'Opening the email…': 'Membuka email…',
   'The sender removed access to this confidential email.': 'Pengirim mencabut akses ke email rahasia ini.',
   'This confidential email expired {when}.': 'Email rahasia ini kedaluwarsa {when}.',
   'This confidential email can’t be opened here.': 'Email rahasia ini tidak dapat dibuka di sini.',

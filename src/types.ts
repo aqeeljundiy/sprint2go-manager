@@ -46,6 +46,7 @@ export interface Message {
   date: string; // ISO
   body: string; // plain-text version (used for snippets and search)
   html?: string; // rich version, when the message was written with formatting
+  htmlLater?: boolean; // its large HTML was left out of the start-up download; Reader fetches it (server/mailSlim.ts)
   attachments?: Attachment[];
   /** Read tracking on emails you sent: one entry per tracked recipient (by email). */
   tracking?: Record<string, RecipientTracking>;

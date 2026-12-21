@@ -29,6 +29,7 @@ import * as admin from './admin.ts';
 import * as mailer from './mailer.ts';
 import * as readTracking from './readTracking.ts';
 import * as mailExtras from './mailExtras.ts';
+import { slimThread, restoreHtml, htmlOfThread } from './mailSlim.ts';
 import * as confidential from './mailConfidential.ts';
 import * as mailTeam from './mailTeam.ts';
 import * as mailFilters from './mailFilters.ts';
@@ -548,10 +549,11 @@ function clientLens(me: Person) {
   };
 }
 
-function visibleState(userId: string) {
+/** keys: only these collections (each one means a pass over every stored document, so a part costs only its part). */
+function visibleState(userId: string, keys: readonly string[] = COLLS) {
   const see = lens(userId);
   const out: Record<string, db.Doc[]> = {};
-  for (const k of COLLS) out[k] = db.allDocs(k).map((d) => see(k, d)).filter(Boolean);
+  for (const k of keys) out[k] = db.allDocs(k).map((d) => see(k, d)).filter(Boolean);
   // Their own demo company (server/sandbox.ts), when they have one open: only ever theirs.
   if (demoOpen(userId)) for (const [k, docs] of Object.entries(sandbox.docsOf(userId))) if (out[k]) out[k].push(...docs);
   return out;
@@ -1417,7 +1419,10 @@ function applySync(me: string, incoming: any, from: { conn?: string; operator?: 
   const sbSender = clients.get(conn0)?.userId === me ? conn0 : undefined;
   let sbSaved = 0;
   let sbWhy: lang.Words | undefined;
-  const allUpserts = (Array.isArray(incoming.upserts) ? incoming.upserts : []) as db.Doc[];
+  const sent = (Array.isArray(incoming.upserts) ? incoming.upserts : []) as db.Doc[];
+  // A thread from the app may still have its large HTML left out (server/mailSlim.ts): the stored HTML goes back in
+  // before anything else looks at it, so saving a read or a star never drops an email's words.
+  const allUpserts = coll === 'threads' ? sent.map((d) => (d && typeof d.id === 'string' ? restoreHtml(d, db.getDoc('threads', d.id) ?? sandbox.getDoc(me, 'threads', d.id)) : d)) : sent;
   const allDeletes = (Array.isArray(incoming.deletes) ? incoming.deletes : []).filter((x: unknown) => typeof x === 'string') as string[];
   const inDemo = (d: db.Doc) => !!d && typeof d.id === 'string' && (isSandboxId(d.id) || !!sandbox.info(me)) && sandbox.belongs(me, coll, d, !!db.getDoc(coll, d.id));
   const demoUps = allUpserts.filter(inDemo);
@@ -2595,8 +2600,12 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
     }
     if (p === '/api/state') {
       // ?only=threads,workspaces: what Mail's refresh needs, without everything else.
-      const only = (url.searchParams.get('only') ?? '').split(',').filter((k) => COLLS.includes(k as CollectionKey));
-      const state = visibleState(me);
+      // ?skip=threads: everything but those (the app's second step at start-up; mail comes last, src/sync.ts).
+      const skip = (url.searchParams.get('skip') ?? '').split(',');
+      const only = url.searchParams.has('skip') ? COLLS.filter((k) => !skip.includes(k)) : (url.searchParams.get('only') ?? '').split(',').filter((k) => COLLS.includes(k as CollectionKey));
+      const full = visibleState(me, only.length ? only : COLLS);
+      // Mail without its large HTML: the app fetches a thread's when it's opened (server/mailSlim.ts, /api/mail/html).
+      const state = full.threads ? { ...full, threads: (full.threads as db.Doc[]).map(slimThread) } : full;
       return json(res, 200, only.length ? Object.fromEntries(only.map((k) => [k, state[k]])) : state);
     }
 
@@ -2643,6 +2652,16 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       const boxes = (ws.accounts ?? []).filter((a: any) => delegation.openersOf(a).includes(me)).map((a: any) => String(a.id)); // delegates search the mailbox too
       const found = mailSmart.search(String(sp.get('q') ?? ''), boxes, { limit: Math.min(Number(sp.get('limit')) || 100, 500) });
       return json(res, 200, { ids: found.map((t) => t.id) });
+    }
+    // The HTML of one thread's emails, left out of the start-up download (server/mailSlim.ts): Reader asks when it opens.
+    if (p === '/api/mail/html' && req.method === 'GET') {
+      const id = String(url.searchParams.get('thread') ?? '');
+      const t = (db.getDoc('threads', id) ?? sandbox.getDoc(me, 'threads', id)) as any;
+      const acct = t && (memberOf(me) as any[]).flatMap((w) => w.accounts ?? []).find((a: any) => a.id === t.accountId);
+      const mineInDemo = t && !db.getDoc('threads', id); // a sandbox thread is only ever this person's
+      if (!t || (!mineInDemo && !(acct && delegation.openersOf(acct).includes(me)))) return json(res, 404, { error: mark('No such email.') });
+      res.setHeader('cache-control', 'private, no-store');
+      return json(res, 200, { html: htmlOfThread(t) });
     }
     if (p === '/api/mail/unsubscribe' && req.method === 'POST') {
       const { threadId } = await body(req);

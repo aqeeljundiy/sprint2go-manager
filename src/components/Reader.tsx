@@ -618,7 +618,7 @@ export function Reader(props: Props) {
           <div className="message-body">
             {m.invite && props.inviteCard && <div className="mi-wrap">{props.inviteCard(m)}</div>}
             {!m.confidential && <CodeCard text={`${thread.subject}\n${m.body}`} />}
-            <MailBody m={m} spam={thread.location === 'spam'} blockTrackers={props.blockTrackers} translation={translations.get(m.id)} onShowOriginalText={() => setTranslations((x) => new Map([...x].filter(([k]) => k !== m.id)))} />
+            <MailBody m={m} threadId={thread.id} spam={thread.location === 'spam'} blockTrackers={props.blockTrackers} translation={translations.get(m.id)} onShowOriginalText={() => setTranslations((x) => new Map([...x].filter(([k]) => k !== m.id)))} />
             {/* Files: previews, Download all, Save to Drive (src/components/mail/MessageFiles.tsx). */}
             <MessageFiles thread={thread} message={m} />
             {m.tracking && <TrackingPanel thread={thread} message={m} />}
@@ -1070,7 +1070,7 @@ export function Reader(props: Props) {
             {isLatest(m) && proposed}
             {m.invite && props.inviteCard && <div className="mi-wrap">{props.inviteCard(m)}</div>}
             {!m.confidential && <CodeCard text={`${thread.subject}\n${m.body}`} />}
-            <MailBody m={m} spam={thread.location === 'spam'} blockTrackers={props.blockTrackers} translation={translations.get(m.id)} onShowOriginalText={() => setTranslations((x) => new Map([...x].filter(([k]) => k !== m.id)))} />
+            <MailBody m={m} threadId={thread.id} spam={thread.location === 'spam'} blockTrackers={props.blockTrackers} translation={translations.get(m.id)} onShowOriginalText={() => setTranslations((x) => new Map([...x].filter(([k]) => k !== m.id)))} />
             {/* Files: previews, Download all, Save to Drive (src/components/mail/MessageFiles.tsx). */}
             <MessageFiles thread={thread} message={m} />
             {m.tracking && <TrackingPanel thread={thread} message={m} />}

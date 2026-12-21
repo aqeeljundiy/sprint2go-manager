@@ -46,6 +46,7 @@ import { scanned, session, store, useStored } from './store';
 // written offline, the data loss rules' warnings.
 import { ContactsView, useComposeContacts } from './components/mail/Contacts';
 import { flushOutbox, keepOffline, sendMail } from './components/mail/offline';
+import { htmlOf } from './components/mail/lazyHtml';
 import { dlpWords, type DlpStop } from './components/mail/teamsApi';
 import { live, reloadAll, resync, server, uploadFile, uploadPolicy, wasSkipped } from './sync';
 import { FilesView } from './components/mail/FilesView';
@@ -1125,12 +1126,13 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   /** A message's files as Compose takes them (drafts, forwards): the ones kept on the server, not pictures inside it. */
   const filesOf = (m: Message) => (m.attachments ?? []).filter((a) => a.url && !a.inline && !a.cid && !a.blocked).map((a) => ({ name: a.name, size: parseSize(a.size), url: a.url!, type: a.type }));
   /** Forward: a new email with the last message quoted under your signature, and its files attached. */
-  const forward = (th: Thread, one?: Message) => {
+  const forward = async (th: Thread, one?: Message) => {
     const m = one ?? lastMessage(th);
     // A confidential email someone sent here can't be forwarded (its words aren't in it; server/mailConfidential.ts).
     if (m.confidential && !m.confidential.sender) return showToast({ text: t('Confidential: it can’t be forwarded') });
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const html = `<p><br></p>${settings.signature}<p><br></p><p>${esc(t('Forwarded message from {name} <{email}>, {date}', { name: m.from.name, email: m.from.email, date: fullDate(m.date) }))}</p><blockquote>${m.html ? sanitize(m.html) : textToHtml(m.body)}</blockquote>`;
+    const full = await htmlOf(th.id, m); // large HTML comes when asked (components/mail/lazyHtml.ts)
+    const html = `<p><br></p>${settings.signature}<p><br></p><p>${esc(t('Forwarded message from {name} <{email}>, {date}', { name: m.from.name, email: m.from.email, date: fullDate(m.date) }))}</p><blockquote>${full ? sanitize(full) : textToHtml(m.body)}</blockquote>`;
     openCompose({
       initial: {
         to: [],
