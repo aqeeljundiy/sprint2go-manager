@@ -359,8 +359,8 @@ export function HomeView(p: Props) {
           {br && <small className="ht-brief">{br.title}</small>}
         </button>
         {c && (
-          <span className="client-chip" style={{ ['--c' as string]: c.color }}>
-            {c.name}
+          <span className="client-chip" style={{ ['--c' as string]: c.color }} title={c.name}>
+            <span className="cc-name">{c.name}</span>
           </span>
         )}
         {due && <span className={`due ${due.cls}`}>{due.text}</span>}

@@ -522,3 +522,46 @@
   .join-soon { animation: none; }
   .load, .load-go, .home-notice-seen { transition: none; }
 }
+
+/* ---------- Rows in Home's cards give way to long names ----------
+   A long project, team, person or task name shortens with "…"; counts, chips and dates stay inside the card. */
+.home-card .team-row {
+  width: 100%;
+  margin: 0; /* the Teams app's rows reach past their list; here they line up with the other cards' rows */
+}
+.home-card .risk-row > strong {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-card .risk-why {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-card .load-text {
+  grid-template-columns: minmax(0, 1fr);
+}
+.home-card .load-text :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-task .client-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40%;
+}
+.home-task .client-chip .cc-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The greeting line names the next meeting or task: a long unbroken word in it (a link) wraps instead of leaving the screen. */
+.home-sum,
+.hg-sum {
+  overflow-wrap: anywhere;
+}
