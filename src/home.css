@@ -9,8 +9,9 @@
   gap: 14px;
   margin-bottom: 14px;
 }
+/* Two columns only when Today has something beside it: alone, it takes the full width. */
 @media (min-width: 1100px) {
-  .home-top:has(> .htoday) {
+  .home-top:has(> .htoday):has(> :nth-child(2)) {
     grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr);
   }
 }
@@ -303,6 +304,7 @@
 /* ---------- Today ---------- */
 .htd-events {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* the card's width, never the longest line's (a meeting link) */
 }
 .htd-ev {
   display: flex;
@@ -352,6 +354,7 @@
 }
 .htd-tasks {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .htd-task {
   display: flex;
