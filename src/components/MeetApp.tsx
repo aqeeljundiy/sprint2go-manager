@@ -1,5 +1,5 @@
 import { TabBar } from './ui/TabBar';
-import { teamV2 } from '../surface';
+import { teamV2, glass } from '../surface';
 import { PersonName, usePersonCard } from './ui/PersonCard';
 import { ProjectBadge } from './ProjectBadge';
 import { MEETING_LANGUAGES, languageLabel, languagesLabel } from '../data/languages';
@@ -487,7 +487,7 @@ function MeetingList(p: MeetProps & { unfiled: boolean }) {
         sub={
           p.unfiled
             ? t('Meetings that didn’t fit a {project} yet.', { project: term.one })
-            : teamV2 && thisMonth > 0
+            : glass && thisMonth > 0
               ? tn(thisMonth, '{n} meeting this month', '{n} meetings this month')
               : undefined
         }
@@ -592,7 +592,7 @@ function NextCalls(p: MeetProps) {
     .sort((a, b) => a.start.localeCompare(b.start))
     .slice(0, 3);
   if (!next.length) return null;
-  if (teamV2)
+  if (glass)
     // v2 (board 06.30): "Your next calls", each with its time first and Join once it starts within 15 minutes.
     return (
       <div className="m-next m-next-v2">

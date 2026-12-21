@@ -4,6 +4,8 @@ import type { AppId, MemberPermissions } from '../types';
 import type { SettingsSection } from './AccountMenu';
 import { Popover } from './ui/Popover';
 import { t } from '../i18n';
+import { glass } from '../surface';
+import { term } from '../terms';
 
 export type AppSettingsLink = { id: SettingsSection; name: string; hint: string };
 
@@ -14,6 +16,21 @@ export type AppSettingsLink = { id: SettingsSection; name: string; hint: string 
 export function appSettingsLinks(app: AppId | 'settings', who: { admin: boolean; perms: MemberPermissions }): AppSettingsLink[] {
   const admin = who.admin;
   const money = admin || who.perms.seeBilling; // Storage sits with the plan and billing
+  // v2 (boards 05.14): every gear lands on its app's own page in Settings.
+  if (glass) {
+    switch (app) {
+      case 'chat':
+        return [{ id: 'app-chat', name: t('Chat'), hint: t('GIFs, celebrations, channels and history') }];
+      case 'calendar':
+        return [{ id: 'app-calendar', name: t('Calendar'), hint: t('Holidays and the time zone') }, { id: 'notifications', name: t('Notifications'), hint: t('Event reminders and sounds') }];
+      case 'projects':
+        return [{ id: 'app-projects', name: term.Many, hint: t('Who can start, see and invite') }];
+      case 'tables':
+        return [{ id: 'app-tables', name: t('Tables'), hint: t('Who can change columns, views and automations') }];
+      case 'drive':
+        return admin ? [{ id: 'app-drive', name: t('Drive'), hint: t('Storage and bringing files in') }] : [];
+    }
+  }
   switch (app) {
     case 'mail':
       return [...(admin ? [{ id: 'email' as const, name: t('Email delivery'), hint: t('Your domain, sending and the DNS records') }] : []), { id: 'mail', name: t('Mail & signature'), hint: t('Your signature, undo send and read tracking') }];

@@ -159,6 +159,9 @@ const id: Record<string, string> = {
   '{name}’s Notetaker': 'Notetaker {name}',
   'All accounts': 'Semua akun',
   'Show calendars and meetings from': 'Tampilkan kalender dan rapat dari',
+  // The v2 Settings sidebar (SettingsV2.tsx)
+  'Email and domains': 'Email dan domain',
+  'Help and support': 'Bantuan dan dukungan',
 };
 
 export default id;

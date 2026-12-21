@@ -1,114 +1,114 @@
 /* ==========================================================================
    v2, Clear glass: the shared parts on a computer (boards 02.1 to 02.7; design/BUILD-V2.md, phase 3).
-   Values come from the board kit (design/ds2/g.py). Only v2 (.s2v2) and only 768 px and wider: phones keep their own
+   Values come from the board kit (design/ds2/g.py). Only v2 (.s2glass) and only 768 px and wider: phones keep their own
    system (src/mobile) until phase 5. Loads after v2-glass.css (src/main.tsx).
    ========================================================================== */
 
 @media (min-width: 768px) {
   /* ---------- Buttons: pills. Primary is navy, one per area; outline is the white second button; ghost is quiet ---------- */
-  :root.s2v2 .primary-btn,
-  :root.s2v2 .ghost-btn,
-  :root.s2v2 .danger-btn {
+  :root.s2glass .primary-btn,
+  :root.s2glass .ghost-btn,
+  :root.s2glass .danger-btn {
     min-height: 36px;
     padding: 0 16px;
     border-radius: 999px;
     font: 600 14px/20px var(--font);
     transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
   }
-  :root.s2v2 .primary-btn {
+  :root.s2glass .primary-btn {
     box-shadow: var(--shadow-btn);
   }
   /* A button's words stay on one line; the bar around it gives way instead. */
-  :root.s2v2 :is(.primary-btn, .ghost-btn, .danger-btn) {
+  :root.s2glass :is(.primary-btn, .ghost-btn, .danger-btn) {
     white-space: nowrap;
     flex-shrink: 0;
   }
   /* polish.css paints v1's dark primary in the company colour; v2 keeps the token (a light pill on dark). */
-  :root.s2v2[data-theme='dark'] .primary-btn {
+  :root.s2glass[data-theme='dark'] .primary-btn {
     background: var(--accent-fill);
     color: var(--on-accent-fill);
   }
-  :root.s2v2[data-theme='dark'] .primary-btn:hover:not(:disabled) {
+  :root.s2glass[data-theme='dark'] .primary-btn:hover:not(:disabled) {
     background: var(--accent-fill-hover);
   }
-  :root.s2v2 .primary-btn:active:not(:disabled) {
+  :root.s2glass .primary-btn:active:not(:disabled) {
     background: color-mix(in oklab, var(--accent-fill) 88%, black);
   }
-  :root.s2v2 .ghost-btn {
+  :root.s2glass .ghost-btn {
     color: var(--text-2);
   }
-  :root.s2v2 .ghost-btn:hover {
+  :root.s2glass .ghost-btn:hover {
     background: var(--hover);
     color: var(--text);
   }
-  :root.s2v2 .ghost-btn:active {
+  :root.s2glass .ghost-btn:active {
     background: var(--press);
   }
-  :root.s2v2 .ghost-btn.outline {
+  :root.s2glass .ghost-btn.outline {
     background: var(--surface);
     border: 1px solid var(--border);
     color: var(--text);
     box-shadow: var(--shadow-btn);
   }
-  :root.s2v2 .ghost-btn.outline:hover {
+  :root.s2glass .ghost-btn.outline:hover {
     border-color: var(--line-2);
     background: var(--surface);
   }
-  :root.s2v2 .ghost-btn.sm,
-  :root.s2v2 .primary-btn.sm {
+  :root.s2glass .ghost-btn.sm,
+  :root.s2glass .primary-btn.sm {
     min-height: 32px;
     padding: 0 12px;
     font-size: 13px;
   }
-  :root.s2v2 :is(.primary-btn, .ghost-btn, .danger-btn, .icon-btn, .link-btn):focus-visible {
+  :root.s2glass :is(.primary-btn, .ghost-btn, .danger-btn, .icon-btn, .link-btn):focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px var(--focus);
   }
   /* Icon buttons: quiet and round, 36 (32 small). */
-  :root.s2v2 .icon-btn {
+  :root.s2glass .icon-btn {
     border-radius: 50%;
     color: var(--text-2);
   }
-  :root.s2v2 .icon-btn:hover {
+  :root.s2glass .icon-btn:hover {
     background: var(--hover);
     color: var(--text);
   }
-  :root.s2v2 .icon-btn:active {
+  :root.s2glass .icon-btn:active {
     background: var(--press);
   }
   /* Links and text buttons are the blue signal. */
-  :root.s2v2 .link-btn {
+  :root.s2glass .link-btn {
     color: var(--accent-text);
     font-weight: 600;
   }
 
   /* ---------- Fields: white, a hairline, 10 corners, a blue ring on focus ---------- */
-  :root.s2v2 .field input,
-  :root.s2v2 .field textarea,
-  :root.s2v2 .field select {
+  :root.s2glass .field input,
+  :root.s2glass .field textarea,
+  :root.s2glass .field select {
     background: var(--surface);
     border: 1px solid var(--field-stroke);
     border-radius: 10px;
     color: var(--text);
     transition: border-color 0.15s, box-shadow 0.15s;
   }
-  :root.s2v2 .field input:hover,
-  :root.s2v2 .field textarea:hover {
+  :root.s2glass .field input:hover,
+  :root.s2glass .field textarea:hover {
     border-color: var(--line-2);
   }
-  :root.s2v2 .field input:focus,
-  :root.s2v2 .field textarea:focus {
+  :root.s2glass .field input:focus,
+  :root.s2glass .field textarea:focus {
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--focus);
   }
-  :root.s2v2 .field > span:first-child,
-  :root.s2v2 .field > label {
+  :root.s2glass .field > span:first-child,
+  :root.s2glass .field > label {
     color: var(--text-2);
     font-weight: 600;
     font-size: 13px;
   }
-  :root.s2v2 kbd {
+  :root.s2glass kbd {
     border-radius: 6px;
     background: var(--surface-2);
     border: 1px solid var(--line);
@@ -117,38 +117,38 @@
   }
 
   /* ---------- Segmented controls and tabs: a soft well, the current one a white pill ---------- */
-  :root.s2v2 .segmented {
+  :root.s2glass .segmented {
     background: var(--surface-2);
     border-radius: 999px;
     padding: 2px;
   }
-  :root.s2v2 .segmented button {
+  :root.s2glass .segmented button {
     border-radius: 999px;
     color: var(--text-2);
   }
   /* Tab bars share the look: the sliding highlight is a white pill, the open tab is ink (src/slidingTabs.ts). */
-  :root.s2v2 :is(.segmented, .client-tabs, .chan-tabs, .cs-tabs) > .tab-ink {
+  :root.s2glass :is(.segmented, .client-tabs, .chan-tabs, .cs-tabs) > .tab-ink {
     background: var(--surface);
     box-shadow: var(--shadow-pill), 0 0 0 1px var(--border);
   }
-  :root.s2v2 :is(.segmented, .client-tabs, .chan-tabs, .cs-tabs) > button.on,
-  :root.s2v2 :is(.client-tabs, .chan-tabs) > [role='tab'][aria-selected='true'] {
+  :root.s2glass :is(.segmented, .client-tabs, .chan-tabs, .cs-tabs) > button.on,
+  :root.s2glass :is(.client-tabs, .chan-tabs) > [role='tab'][aria-selected='true'] {
     color: var(--text);
   }
-  :root.s2v2 :is(.segmented, .client-tabs, .chan-tabs, .cs-tabs).inked > button.on {
+  :root.s2glass :is(.segmented, .client-tabs, .chan-tabs, .cs-tabs).inked > button.on {
     background: transparent;
   }
-  :root.s2v2 .segmented > .tab-ink {
+  :root.s2glass .segmented > .tab-ink {
     background: var(--surface);
   }
-  :root.s2v2 .segmented button.on {
+  :root.s2glass .segmented button.on {
     background: var(--surface);
     color: var(--text);
     box-shadow: var(--shadow-pill);
   }
 
   /* ---------- Filter chips: a hairline pill; on is ink on a white pill ---------- */
-  :root.s2v2 .mail-chip {
+  :root.s2glass .mail-chip {
     height: 32px;
     padding: 0 12px;
     border-radius: 999px;
@@ -157,11 +157,11 @@
     color: var(--text-2);
     font: 600 13px/18px var(--font);
   }
-  :root.s2v2 .mail-chip:hover {
+  :root.s2glass .mail-chip:hover {
     background: var(--hover);
   }
-  :root.s2v2 .mail-chip.on,
-  :root.s2v2 .mail-chip[aria-pressed='true'] {
+  :root.s2glass .mail-chip.on,
+  :root.s2glass .mail-chip[aria-pressed='true'] {
     background: var(--surface);
     border-color: transparent;
     color: var(--text);
@@ -169,19 +169,19 @@
   }
 
   /* ---------- Tags and coloured chips: 20 high, 10 corners, 12/600 ---------- */
-  :root.s2v2 .chip {
+  :root.s2glass .chip {
     min-height: 20px;
     padding: 2px 8px;
     border-radius: 10px;
     font-weight: 600;
   }
-  :root.s2v2 .pill {
+  :root.s2glass .pill {
     background: var(--surface-2);
     color: var(--text-2);
   }
 
   /* ---------- The sidebar: rows 36 high, the open one a white pill; counts grey, red only when they need you ---------- */
-  :root.s2v2 .nav-item {
+  :root.s2glass .nav-item {
     min-height: 36px;
     padding: 0 8px;
     gap: 12px;
@@ -189,25 +189,25 @@
     color: var(--text);
     font: 400 14px/20px var(--font);
   }
-  :root.s2v2 .nav-item svg {
+  :root.s2glass .nav-item svg {
     color: var(--text-2);
   }
-  :root.s2v2 .nav-item:hover {
+  :root.s2glass .nav-item:hover {
     background: var(--hover);
   }
-  :root.s2v2 .nav-item.active {
+  :root.s2glass .nav-item.active {
     background: var(--surface);
     color: var(--text);
     font-weight: 600;
     box-shadow: var(--shadow-pill), 0 0 0 1px var(--border);
   }
-  :root.s2v2 .nav-item.active:hover {
+  :root.s2glass .nav-item.active:hover {
     background: var(--surface);
   }
-  :root.s2v2 .nav-item.active svg {
+  :root.s2glass .nav-item.active svg {
     color: var(--text);
   }
-  :root.s2v2 .nav-item .count {
+  :root.s2glass .nav-item .count {
     min-width: 0;
     height: auto;
     padding: 0;
@@ -215,7 +215,7 @@
     color: var(--text-3);
     font: 600 13px/18px var(--font);
   }
-  :root.s2v2 .nav-item .count.warn-count {
+  :root.s2glass .nav-item .count.warn-count {
     min-width: 18px;
     height: 18px;
     padding: 0 6px;
@@ -225,15 +225,15 @@
     font-size: 12px;
     line-height: 18px;
   }
-  :root.s2v2 .nav-heading {
+  :root.s2glass .nav-heading {
     color: var(--text-3);
     font: 600 12px/16px var(--font);
     letter-spacing: 0;
     text-transform: none;
   }
   /* The create button at the top of a sidebar: a white pill with a soft shadow, not a filled block. */
-  :root.s2v2 .compose-btn,
-  :root.s2v2[data-theme='dark'] .compose-btn {
+  :root.s2glass .compose-btn,
+  :root.s2glass[data-theme='dark'] .compose-btn {
     min-height: 40px;
     border-radius: 20px;
     background: var(--surface);
@@ -242,22 +242,22 @@
     box-shadow: var(--shadow-pill);
     font: 600 14px/20px var(--font);
   }
-  :root.s2v2 .compose-btn:hover,
-  :root.s2v2[data-theme='dark'] .compose-btn:hover {
+  :root.s2glass .compose-btn:hover,
+  :root.s2glass[data-theme='dark'] .compose-btn:hover {
     border-color: var(--line-2);
     background: var(--surface);
   }
-  :root.s2v2 .compose-btn kbd {
+  :root.s2glass .compose-btn kbd {
     background: var(--surface-2);
     border-color: var(--line);
     color: var(--text-3);
   }
 
   /* ---------- Menus and popovers: a floating white card, 14 corners, 6 inside, items 36 ---------- */
-  :root.s2v2 .pop,
-  :root.s2v2 .account-menu,
-  :root.s2v2 .ws-menu,
-  :root.s2v2 .notices {
+  :root.s2glass .pop,
+  :root.s2glass .account-menu,
+  :root.s2glass .ws-menu,
+  :root.s2glass .notices {
     background: var(--glass-strong);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
@@ -265,10 +265,10 @@
     border-radius: 14px;
     box-shadow: var(--shadow-lg);
   }
-  :root.s2v2 .pop .as-list {
+  :root.s2glass .pop .as-list {
     padding: 6px;
   }
-  :root.s2v2 .as-item {
+  :root.s2glass .as-item {
     min-height: 36px;
     padding: 0 8px;
     gap: 12px;
@@ -276,72 +276,72 @@
     color: var(--text);
     font: 400 14px/20px var(--font);
   }
-  :root.s2v2 .as-item:hover:not(:disabled) {
+  :root.s2glass .as-item:hover:not(:disabled) {
     background: var(--hover);
   }
-  :root.s2v2 .as-item .as-icon {
+  :root.s2glass .as-item .as-icon {
     width: 16px;
     height: 16px;
     color: var(--text-2);
   }
-  :root.s2v2 .as-item.danger,
-  :root.s2v2 .as-item.danger .as-icon {
+  :root.s2glass .as-item.danger,
+  :root.s2glass .as-item.danger .as-icon {
     color: var(--danger);
   }
-  :root.s2v2 .as-group {
+  :root.s2glass .as-group {
     color: var(--text-3);
     font: 600 12px/16px var(--font);
     text-transform: none;
     letter-spacing: 0;
   }
-  :root.s2v2 .as-sep {
+  :root.s2glass .as-sep {
     margin: 4px 8px;
     background: var(--line);
   }
 
   /* ---------- Dialogs: a floating white card, 24 corners and 24 inside; the title 17/700 in ink; no grey foot band ---------- */
-  :root.s2v2 .modal {
+  :root.s2glass .modal {
     border-radius: 24px;
     border: 1px solid var(--border);
     box-shadow: var(--shadow-lg);
   }
-  :root.s2v2 .modal-head {
+  :root.s2glass .modal-head {
     padding: 20px 16px 0 24px;
     color: var(--text);
     font: 700 17px/24px var(--font);
   }
-  :root.s2v2 .modal-body {
+  :root.s2glass .modal-body {
     gap: 12px;
     padding: 12px 24px 16px;
   }
-  :root.s2v2 .modal-body input:not([type='checkbox']):not([type='radio']),
-  :root.s2v2 .modal-body textarea {
+  :root.s2glass .modal-body input:not([type='checkbox']):not([type='radio']),
+  :root.s2glass .modal-body textarea {
     background: var(--surface);
     border: 1px solid var(--field-stroke);
     border-radius: 10px;
   }
-  :root.s2v2 .modal-body input:not([type='checkbox']):not([type='radio']):focus,
-  :root.s2v2 .modal-body textarea:focus,
-  :root.s2v2 .modal-body .field input:focus {
+  :root.s2glass .modal-body input:not([type='checkbox']):not([type='radio']):focus,
+  :root.s2glass .modal-body textarea:focus,
+  :root.s2glass .modal-body .field input:focus {
     background: var(--surface);
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--focus);
   }
-  :root.s2v2 .modal-foot {
+  :root.s2glass .modal-foot {
     padding: 8px 24px 24px;
     border-top: 0;
     background: none;
   }
 
   /* ---------- Toasts: navy pills with the undo inside ---------- */
-  :root.s2v2 .toast {
+  :root.s2glass .toast {
     min-height: 44px;
     border-radius: 22px;
     background: var(--ink);
     color: var(--on-accent-fill);
     box-shadow: var(--shadow-toast);
   }
-  :root.s2v2 .toast button {
+  :root.s2glass .toast button {
     border-radius: 14px;
     background: color-mix(in oklab, var(--on-accent-fill) 14%, transparent);
     color: var(--on-accent-fill);
@@ -349,7 +349,7 @@
 }
 
 @media (min-width: 768px) and (prefers-reduced-motion: reduce) {
-  :root.s2v2 :is(.primary-btn, .ghost-btn, .danger-btn, .nav-item, .mail-chip, .field input, .field textarea) {
+  :root.s2glass :is(.primary-btn, .ghost-btn, .danger-btn, .nav-item, .mail-chip, .field input, .field textarea) {
     transition: none;
   }
 }
@@ -357,13 +357,13 @@
 /* The folded sidebar (a 68 px icon column): one shape for every button, a 40 px square with 10 px corners, and no
    scrollbar of its own (it still scrolls). The inbox switch shows only its tinted mark, never a box around it. */
 @media (min-width: 768px) {
-  :root.s2v2 .sidebar.collapsed .sb-scroll {
+  :root.s2glass .sidebar.collapsed .sb-scroll {
     scrollbar-width: none;
   }
-  :root.s2v2 .sidebar.collapsed .sb-scroll::-webkit-scrollbar {
+  :root.s2glass .sidebar.collapsed .sb-scroll::-webkit-scrollbar {
     display: none;
   }
-  :root.s2v2 .sidebar.collapsed :is(.compose-btn, .inbox-switch-btn, .nav-item) {
+  :root.s2glass .sidebar.collapsed :is(.compose-btn, .inbox-switch-btn, .nav-item) {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -375,13 +375,13 @@
     padding: 0;
     border-radius: 10px;
   }
-  :root.s2v2 .sidebar.collapsed .inbox-switch-btn {
+  :root.s2glass .sidebar.collapsed .inbox-switch-btn {
     flex: none;
     border: 0;
     background: none;
     box-shadow: none;
   }
-  :root.s2v2 .sidebar.collapsed .inbox-switch-btn:hover {
+  :root.s2glass .sidebar.collapsed .inbox-switch-btn:hover {
     background: var(--hover);
   }
 }

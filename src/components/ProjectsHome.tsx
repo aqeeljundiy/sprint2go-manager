@@ -23,7 +23,7 @@ import { usePhone } from '../mobile/media';
 import { TasksBrowse, type BrowseGroup } from './tasks/TasksBrowse';
 import { t, tn, tx } from '../i18n';
 import { fmtDay } from '../i18n/format';
-import { teamV2 } from '../surface';
+import { glass } from '../surface';
 
 /**
  * The Projects app's home: every project, the ones that need something first. Each card says what's wrong (late,
@@ -82,7 +82,7 @@ export function ProjectsHome({ projects, tasks, users, onOpen, onCreate, onMenu,
   // Name order, once, on every device: cards stay where you left them (Basecamp's way); late work shows on its badge.
   const rows = live.map((c) => ({ c, s: stats(c) })).sort((a, b) => a.c.name.localeCompare(b.c.name));
   // v2 on a computer (board 06.60): each card has a flat tinted cover and how far along it is.
-  const covers = teamV2 && !phone;
+  const covers = glass && !phone;
   const save = () => {
     if (!name.trim()) return;
     onCreate?.(name.trim(), type || undefined, domain.trim().replace(/^@/, '') || undefined);
@@ -168,7 +168,7 @@ export function ProjectsHome({ projects, tasks, users, onOpen, onCreate, onMenu,
       run: () => onOpen(c.id),
     });
     // v2 (board 07.10): the computer's "Find a project" on phones too; a search hides the Archived shortcut.
-    const q = teamV2 ? find.trim().toLowerCase() : '';
+    const q = glass ? find.trim().toLowerCase() : '';
     const hits = q ? rows.filter((r) => r.c.name.toLowerCase().includes(q)) : rows;
     const groups: BrowseGroup[] = [
       { id: 'active', title: t('Active'), rows: hits.filter((r) => r.c.status === 'active').map(row) },
@@ -176,7 +176,7 @@ export function ProjectsHome({ projects, tasks, users, onOpen, onCreate, onMenu,
       { id: 'paused', title: t('Paused'), rows: hits.filter((r) => r.c.status === 'paused').map(row) },
       ...(onPast && !q ? [{ id: 'past', title: t('Archived'), rows: [{ id: 'past', label: t('Past {projects}', { projects: term.many }), icon: <Archive size={22} />, muted: true, run: onPast }] }] : []),
     ];
-    const search = teamV2 && rows.length > 0 && !mineTab && (
+    const search = glass && rows.length > 0 && !mineTab && (
       <>
         <label className="tdir-search proj-phone-search">
           <Search size={17} />

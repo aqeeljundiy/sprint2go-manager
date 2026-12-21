@@ -1,5 +1,5 @@
 import { ProjectBadge } from './ProjectBadge';
-import { teamV2 } from '../surface';
+import { teamV2, glass } from '../surface';
 import { Fragment, useEffect, useReducer, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ProjectPicker } from './ProjectPicker';
 import { SmoothHeight } from './ui/Smooth';
@@ -534,7 +534,7 @@ export function VaultView({
             }
           />
         )}
-        {!attention && teamV2 && shown.length > 0 && (
+        {!attention && glass && shown.length > 0 && (
           // v2 (board 06.86): a table. Copy buttons show on hover; the password and the 2FA code are one click each.
           <div className="vault-table" role="table" aria-label={t('Logins')}>
             <div className="vt-row vt-head" role="row">
@@ -623,7 +623,7 @@ export function VaultView({
             })}
           </div>
         )}
-        {!attention && !teamV2 && <div className="todo-group">
+        {!attention && !glass && <div className="todo-group">
           {/* The same search as on phones (1Password and Bitwarden open on search). */}
           {shown.filter((it) => !q.trim() || `${it.meta.title} ${it.meta.username ?? ''} ${it.meta.url ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())).map((it) => {
             const c = clients.find((x) => x.id === it.meta.clientId);

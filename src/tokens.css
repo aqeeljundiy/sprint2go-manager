@@ -223,14 +223,14 @@
 
 /* ==========================================================================
    v2, Clear glass (design/BUILD-V2.md; boards 01.1 to 01.6 in the ElkiyaCraft file 4e08c5dbca6cab02).
-   Only the v2 surfaces (html.s2v2) see these; v1 at /v1 keeps the values above.
+   Only Clear glass at /v2 (html.s2glass) sees these; v1 at /v1 keeps the values above.
    - One flat near-white ground, never grey, never a gradient. Panels are white, set apart by a hairline and a soft shadow.
    - Navy ink is the ink and the one primary button (and the create button and switches that are on).
    - The company colour (blue by default) is a signal, not a surface: unread, links, focus, the logo and AI.
    - Selected things are a cool grey wash with ink text, not a blue tint.
    - Red only for what needs you: counts that need you #c0352b, dots #e5484d.
    ========================================================================== */
-:root.s2v2 {
+:root.s2glass {
   --ink: #0b1633;
 
   --bg: #f8f9fb;
@@ -285,7 +285,7 @@
   --r-card: 16px;
   --r-control: 10px;
 }
-:root.s2v2[data-theme='dark'] {
+:root.s2glass[data-theme='dark'] {
   --ink: #eef1f6;
   --bg: #0e1117;
   --surface: #161a22;

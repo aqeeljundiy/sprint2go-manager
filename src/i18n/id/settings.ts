@@ -623,6 +623,7 @@ const id: Record<string, string> = {
   "their email address": "alamat email mereka",
   // Personal/workspace settings split, desktop scale, workspace emoji, personal mailboxes on member rows
   '{n}% is the default on a computer. Adjust here without changing your browser zoom.': '{n}% adalah bawaan di komputer. Atur di sini tanpa mengubah zoom browser Anda.',
+  '125% is the default on desktop. Adjust here without changing your browser zoom.': '125% adalah bawaan di desktop. Atur di sini tanpa mengubah zoom browser Anda.', // / and v1
   'Add a mailbox to {company}': 'Tambah kotak surat ke {company}',
   'Add a shared inbox or mailbox': 'Tambah kotak masuk bersama atau kotak surat',
   'Apps & AI': 'Aplikasi & AI',
@@ -726,6 +727,20 @@ const id: Record<string, string> = {
   'Your keys and plan below run the AI until ChatGPT’s limit resets.': 'Kunci dan paket Anda di bawah menjalankan AI sampai batas ChatGPT direset.',
   'connected {date}': 'terhubung {date}',
   '{plan} plan': 'paket {plan}',
+  // v2 Settings: one page per app (SettingsPage.tsx, AdminMore.tsx)
+  'Big files, storage and bringing files in.': 'File besar, penyimpanan, dan memasukkan file.',
+  'Due dates and reminders use it.': 'Tenggat dan pengingat memakainya.',
+  'For everyone': 'Untuk semua orang',
+  'GIFs': 'GIF',
+  'Channels and messages': 'Saluran dan pesan',
+  'Import from Google Drive': 'Impor dari Google Drive',
+  'The GIF picker in the message box.': 'Pemilih GIF di kotak pesan.',
+  'The company’s holidays and time zone. Everyone sees them in their calendar.': 'Hari libur dan zona waktu perusahaan. Semua orang melihatnya di kalender mereka.',
+  'The company’s rules for channels and messages. Admins change them; everyone else can read them.': 'Aturan perusahaan untuk saluran dan pesan. Admin mengubahnya; yang lain bisa membacanya.',
+  'What every {project} shows and who can start one. A {project}’s Lead can always manage that {project}.': 'Apa yang ditampilkan setiap {project} dan siapa yang bisa memulainya. Lead sebuah {project} selalu bisa mengelola {project} itu.',
+  'What guests see in each {project}.': 'Apa yang dilihat tamu di setiap {project}.',
+  'Who can change how tables work and who can delete them.': 'Siapa yang bisa mengubah cara kerja tabel dan siapa yang bisa menghapusnya.',
+  '{zone}. Due dates and reminders use it.': '{zone}. Tenggat dan pengingat memakainya.',
 };
 
 export default id;

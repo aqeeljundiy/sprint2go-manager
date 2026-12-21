@@ -1,3 +1,4 @@
+import { SetCards } from './SettingsV2';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePhone } from '../mobile/media';
 import { EditScreen, GField, GRow, Group, SwitchRow } from './ui/Grouped';
@@ -80,7 +81,7 @@ export function HelpSection({ workspaceId, toast, extra }: { workspaceId: string
     );
   }
   return (
-    <>
+    <SetCards>
       <h2>{t('Help & support')}</h2>
       <p className="set-intro">
         {supportEmail
@@ -122,7 +123,7 @@ export function HelpSection({ workspaceId, toast, extra }: { workspaceId: string
         </TabPane>
       </SmoothHeight>
       {extra && <div className="help-extra">{extra}</div>}
-    </>
+    </SetCards>
   );
 }
 

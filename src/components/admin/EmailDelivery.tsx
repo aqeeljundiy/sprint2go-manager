@@ -1,3 +1,4 @@
+import { SetCards } from '../SettingsV2';
 import { useEffect, useRef, useState } from 'react';
 import { primaryDomain } from '../../domains';
 import { usePhone } from '../../mobile/media';
@@ -279,7 +280,7 @@ export function EmailDeliverySection({
   );
 
   return (
-    <>
+    <SetCards>
       <h2>{t('Email delivery')}</h2>
       <p className="set-intro">{t('Two decisions you can change any time: where your domain’s mail lives, and how mail from {product} goes out. Nothing switches until the records are really there.', { product: product.name })}</p>
       {error && <p className="modal-note">{t(error)}</p>}
@@ -767,7 +768,7 @@ export function EmailDeliverySection({
           }}
         />
       )}
-    </>
+    </SetCards>
   );
 }
 

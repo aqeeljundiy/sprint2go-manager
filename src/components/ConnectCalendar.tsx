@@ -1,3 +1,4 @@
+import { glass } from '../surface';
 import { useState } from 'react';
 import { SmoothHeight, TabPane } from './ui/Smooth';
 import { term, brand as product } from '../terms';
@@ -36,7 +37,7 @@ export function SourceMark({ source, size: asked = 22 }: { source: CalendarSourc
     microsoft: ['#0078d4', 'O'],
     icloud: ['#6b7280', 'i'],
     ics: ['#0ea5e9', ''],
-    holidays: ['#64748b', ''],
+    holidays: [glass ? '#64748b' : '#dc2626', ''], // Clear glass: red only for what needs you
   };
   const [bg, letter] = look[source];
   return (

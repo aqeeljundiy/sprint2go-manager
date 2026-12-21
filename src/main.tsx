@@ -8,7 +8,7 @@ import { startSlidingTabs } from './slidingTabs';
 import { startKeyboard } from './mobile/keyboard';
 import { diagnostics, reportCrash, startDiagnostics } from './diagnostics';
 import { startTryOut, trying } from './tryOut';
-import { v2 } from './surface'; // marks html.s2v2 on /v2 and /admin/v2 before the first render
+import { glass, v2 } from './surface'; // marks html.s2v2 (and html.s2glass on /v2) before the first render
 import { deviceLang, setLang, t } from './i18n';
 import { useLang } from './i18n/useLang';
 import './tokens.css'; // the one source of tokens: first
@@ -99,7 +99,8 @@ function Speaking() {
 // layer copied last), then its layer (motion, hand fixes), then the flex panels, in that order, after v1's styles. All
 // three download at once: each import() adds its <link> when it is called, so calling them in this order keeps this
 // order on the page. v1 never downloads any of them.
-const v2Styles = v2 ? Promise.all([import('./v2-scale.css'), import('./v2.css'), import('./v2-flex.css'), import('./v2-glass.css'), import('./v2-parts.css'), import('./v2-apps.css'), import('./v2-phone.css')]) : Promise.resolve();
+// Clear glass (/v2) adds its own layer after v2's (src/surface.ts `glass`).
+const v2Styles = v2 ? Promise.all([import('./v2-scale.css'), import('./v2.css'), import('./v2-flex.css'), ...(glass ? [import('./v2-glass.css'), import('./v2-parts.css'), import('./v2-apps.css'), import('./v2-phone.css')] : [])]) : Promise.resolve();
 
 // The words first (only Indonesian has any to fetch), then the app: nobody sees English flash before their language.
 // appStyles: the app's own stylesheets, downloading since the page arrived (src/splash.ts).

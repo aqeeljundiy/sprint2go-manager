@@ -449,6 +449,10 @@ const id: Record<string, string> = {
   '{name} is suspended in {company}': '{name} ditangguhkan di {company}',
   // The v2 top bar on a computer (src/components/DeskTopBar.tsx)
   'Search mail, people and files': 'Cari email, orang, dan file',
+  // v2: each app gear opens its own Settings page (AppSettings.tsx)
+  'Holidays and the time zone': 'Hari libur dan zona waktu',
+  'Storage and bringing files in': 'Penyimpanan dan memasukkan file',
+  'Who can start, see and invite': 'Siapa yang bisa memulai, melihat, dan mengundang',
 };
 
 export default id;

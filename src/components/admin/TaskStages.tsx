@@ -1,3 +1,4 @@
+import { SetCards } from '../SettingsV2';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
 import type { StageColor, StageKind, TaskStage, Team, Todo, Workspace } from '../../types';
@@ -36,7 +37,7 @@ export function TaskStagesSection({ ws, canManage, tasks, teams, me, onWorkspace
   const companyTasks = tasks.filter((t) => !projectStages(t.clientId) && !teamStages(t.teamId));
   const phone = usePhone();
   return (
-    <>
+    <SetCards>
       <h2>{t('Task stages')}</h2>
       <p className="set-intro">{t('The columns of the task board and the choices for a task’s status, for everyone at {company}. Call them what you like: each stage has a kind, and Home, reminders, approvals and {whos}’ shared spaces go by the kind. A project or a team can use its own stages instead, in its settings.', { company: ws.name || t('the company'), whos: term.whos })}</p>
       {!canManage && <p className="modal-note">{t('Only owners and admins can change the stages.')}</p>}
@@ -84,7 +85,7 @@ export function TaskStagesSection({ ws, canManage, tasks, teams, me, onWorkspace
         </ul>
       </div>
       )}
-    </>
+    </SetCards>
   );
 }
 

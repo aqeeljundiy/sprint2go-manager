@@ -1,5 +1,6 @@
 import { WaitingToJoin } from './JoinRequests';
-import { appHome } from '../surface';
+import { appHome, glass } from '../surface';
+import { SettingsNavV2, SetCards, V2_GROUPS } from './SettingsV2';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { primaryDomain } from '../domains';
 import { SmoothHeight, useLeaving } from './ui/Smooth';
@@ -7,6 +8,7 @@ import { PushScreen } from './ui/PushScreen';
 import { usePhone } from '../mobile/media';
 import { doneSettingsList, takeSettingsList } from './settingsList';
 import { term, brand as product } from '../terms';
+import { Briefcase, CalendarDays, MessageSquare, Table2 } from 'lucide-react';
 import { Handshake, Ban, Bell, Building2, ChevronDown, ChevronRight, Columns3, CreditCard, HardDrive, KeyRound, KeySquare, Stamp, LayoutGrid, UserPlus, Inbox, Plus, Sparkles, Trash2, Users, Keyboard, Menu, Palette, PenLine, ShieldCheck, UserRound, Video, type LucideIcon, FlaskConical, Send, LifeBuoy, FolderInput, Search, ArrowUpDown, X, ArrowLeft, UserX, UserCheck } from 'lucide-react';
 import { postJson } from './mail/teamsApi';
 import { ACCENTS, type Settings, DEFAULT_SCALE } from '../settings';
@@ -17,6 +19,7 @@ import { DEFAULT_PERMISSIONS } from '../types';
 import type { Account, AISettings, AppId, BlockRule, CalendarDef, DriveItem, HomeTemplateId, MeetingSettings, Plan, Role, StorageSettings, Team, Todo, User, Workspace } from '../types';
 import { Globe } from 'lucide-react';
 import { HOLIDAY_COUNTRIES } from '../data/holidays';
+import { LinkRow } from './admin/AdminMore';
 import { AppsSection, MyAppsSection, MeetingsSection, PermissionsSection, SecuritySection, StorageSection, TeamsLink } from './admin/AdminMore';
 import { trialPlan } from '../data/workspaces';
 import { Badge, PersonCell } from './ui/Person';
@@ -79,7 +82,7 @@ const SECTIONS: { id: SettingsSection; name: string; icon: LucideIcon; group: 'C
   { id: 'teams', name: mark('Teams'), icon: Users, group: 'Company' },
   { id: 'stages', name: mark('Task stages'), icon: Columns3, group: 'Company' },
   { id: 'clients', get name() { return t('{Who} access', { who: term.who }); }, icon: Handshake, group: 'Company' },
-  { id: 'apps', name: mark('Apps & chat'), icon: LayoutGrid, group: 'Company' },
+  { id: 'apps', get name() { return glass ? mark('Company apps') : mark('Apps & chat'); }, icon: LayoutGrid, group: 'Company' }, // v2: chat has its own page
   { id: 'meetings', name: mark('Meetings'), icon: Video, group: 'Company' },
   { id: 'ai', name: mark('AI'), icon: Sparkles, group: 'Company' },
   { id: 'billing', name: mark('Plan & billing'), icon: CreditCard, group: 'Company' },
@@ -100,8 +103,15 @@ const SECTIONS: { id: SettingsSection; name: string; icon: LucideIcon; group: 'C
   { id: 'help', name: mark('Help & support'), icon: LifeBuoy, group: 'You' },
   { id: 'shortcuts', name: mark('Shortcuts'), icon: Keyboard, group: 'You' },
   { id: 'developer', name: mark('Developer'), icon: FlaskConical, group: 'You' },
+  // v2 only (boards 05.14, 05.15): one page per app. Each gathers what belongs to that app; the settings keep their
+  // other homes too (Permissions, General, Apps).
+  { id: 'app-chat', name: mark('Chat'), icon: MessageSquare, group: 'Company' },
+  { id: 'app-calendar', name: mark('Calendar'), icon: CalendarDays, group: 'Company' },
+  { id: 'app-projects', get name() { return term.Many; }, icon: Briefcase, group: 'Company' },
+  { id: 'app-tables', name: mark('Tables'), icon: Table2, group: 'Company' },
+  { id: 'app-drive', name: mark('Drive'), icon: HardDrive, group: 'Company' },
 ];
-registerSettings(SECTIONS); // Settings search and ⌘K: which pages exist
+registerSettings(glass ? SECTIONS : SECTIONS.filter((x) => !x.id.startsWith('app-'))); // Settings search and ⌘K: which pages exist (the app pages only on /v2)
 
 
 /** Settings the demo company leaves out: they reach the real world (billing, AI keys, mail delivery, brand, security). */
@@ -223,6 +233,15 @@ const PHONE_WORKSPACE_GROUPS: { id: string; head: () => string; rows: SettingsSe
   { id: 'plan', head: () => t('Plan and data'), rows: ['billing', 'storage', 'security'] },
 ];
 
+/** v2 phones (board 07.16): one list in the computer's order, You, Apps, Company, Billing and Help; no You / Company switch. */
+const PHONE_V2_GROUPS: { id: string; head: () => string; rows: SettingsSection[] }[] = [
+  { id: 'you', head: () => t('You'), rows: ['notifications', 'appearance'] },
+  { id: 'apps', head: () => t('Apps'), rows: ['myapps', 'ai-apps', 'apps', 'mail', 'mailaccess', 'mailapps', 'mailstorage', 'app-chat', 'app-calendar', 'stages', 'app-projects', 'meetings', 'app-tables', 'app-drive'] },
+  { id: 'company', head: () => t('Company'), rows: ['workspace', 'members', 'teams', 'permissions', 'clients', 'agency', 'mailboxes', 'domains', 'email', 'mailgroups', 'mailrules', 'ai', 'security', 'import'] },
+  { id: 'billing', head: () => t('Billing'), rows: ['billing', 'storage'] },
+  { id: 'help', head: () => t('Help'), rows: ['help', 'developer'] },
+];
+
 interface NavBucket {
   id: string;
   label: () => string;
@@ -273,9 +292,12 @@ function SettingsList({
 }) {
   const has = new Set(sections.map((x) => x.id));
   const company = ws.name || t('Workspace');
-  const groups = scope === 'personal' ? PHONE_PERSONAL_GROUPS : PHONE_WORKSPACE_GROUPS;
+  const groups = glass ? PHONE_V2_GROUPS : scope === 'personal' ? PHONE_PERSONAL_GROUPS : PHONE_WORKSPACE_GROUPS;
+  const you = glass || scope === 'personal';
+  const companyPart = glass || scope === 'workspace';
   return (
     <div className="set-list g-page">
+      {!glass && (
       <div className="set-list-scope">
         <div className="segmented wide" role="tablist" aria-label={t('Settings scope')}>
           <button type="button" role="tab" aria-selected={scope === 'personal'} className={scope === 'personal' ? 'on' : ''} onClick={() => onScope('personal')}>
@@ -286,7 +308,8 @@ function SettingsList({
           </button>
         </div>
       </div>
-      {scope === 'personal' && has.has('account') && me && (
+      )}
+      {you && has.has('account') && me && (
         <div className="g-group">
           <div className="g-card">
             <button type="button" className="set-account" onClick={() => onOpen('account')}>
@@ -300,10 +323,10 @@ function SettingsList({
           </div>
         </div>
       )}
-      {scope === 'workspace' && workspaces && workspaces.length > 1 && onSwitchWorkspace && (
-        <Group title={t('Workspace')}>
+      {companyPart && workspaces && workspaces.length > 1 && onSwitchWorkspace && (
+        <Group title={glass ? undefined : t('Workspace')}>
           <ChoiceRow<string>
-            label={t('Configuring')}
+            label={glass ? t('Company') : t('Configuring')}
             value={ws.id}
             onChange={onSwitchWorkspace}
             options={workspaces.map((w) => ({ value: w.id, label: w.name || t('Untitled'), hint: primaryDomain(w) || undefined }))}
@@ -323,7 +346,7 @@ function SettingsList({
         );
       })}
       {/* Settings ends with Sign out and the version, as Slack and Linear do. */}
-      {scope === 'personal' && server.on && (
+      {you && server.on && (
         <Group footer={`${product.name} ${t('version {v}', { v: '0.1.0' })}`}>
           <GRow label={t('Sign out')} danger onClick={() => void signOut()} />
         </Group>
@@ -361,7 +384,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
   const perms = { ...DEFAULT_PERMISSIONS, ...ws.permissions };
   // Members see the company's money (plan, billing, AI costs) only when the company allows it.
   // The demo company has no money, keys, mail delivery or sign-in rules of its own: those are the real company's.
-  const sections = SECTIONS.filter((x) => (canManage || perms.seeBilling || (x.id !== 'billing' && x.id !== 'ai' && x.id !== 'storage')) && (canManage || (x.id !== 'import' && x.id !== 'mailrules' && x.id !== 'domains')) && !(demo?.inDemo && DEMO_OUT.includes(x.id)));
+  const sections = SECTIONS.filter((x) => (canManage || perms.seeBilling || (x.id !== 'billing' && x.id !== 'ai' && x.id !== 'storage')) && (canManage || (x.id !== 'import' && x.id !== 'mailrules' && x.id !== 'domains')) && !(demo?.inDemo && DEMO_OUT.includes(x.id)) && (glass || !x.id.startsWith('app-')) && (x.id !== 'app-drive' || (canManage && !demo?.inDemo)));
   const meUser = users.find((u) => u.id === me);
   const scope: 'personal' | 'workspace' = (SECTIONS.find((x) => x.id === section)?.group ?? 'You') === 'You' ? 'personal' : 'workspace';
   const [phoneScope, setPhoneScope] = useState<'personal' | 'workspace'>(scope);
@@ -376,7 +399,10 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
   const desktopNav = (scope === 'personal' ? DESKTOP_PERSONAL_NAV : DESKTOP_WORKSPACE_NAV)
     .map((b) => ({ ...b, tabs: b.tabs.filter((id) => hasSection.has(id)) }))
     .filter((b) => b.tabs.length > 0);
-  const activeBucket = desktopNav.find((b) => b.tabs.includes(section));
+  // v2 on a computer: one sidebar in five groups instead of the You / Company switch (boards 05).
+  const v2nav = glass && !phone && !embedded;
+  const v2Item = v2nav ? V2_GROUPS.flatMap((g) => g.items).find((i) => i.tabs.includes(section)) : undefined;
+  const activeBucket = v2Item ? { id: v2Item.id, label: v2Item.label, icon: v2Item.icon, tabs: v2Item.tabs.filter((id) => hasSection.has(id)) } : desktopNav.find((b) => b.tabs.includes(section));
   const [routingOpen, setRoutingOpen] = useState(false);
   // Mail routing (some mail stays with Google or Microsoft): in place on desktop, its own screen on phones.
   const routingBlock = (
@@ -425,10 +451,35 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
     </div>
   </div>
   );
+  // Public holidays: on General (v1) and on Settings › Calendar (v2).
+  const holidaysField = (
+    <div className="field">
+      <label>{t('Public holidays')}</label>
+      <Select
+        value={ws.holidays?.country ?? ''}
+        onChange={(v) => onHolidays(v || null)}
+        label={t('Public holidays')}
+        searchable
+        options={[{ value: '', label: t('Don’t show holidays') }, ...HOLIDAY_COUNTRIES.map((c) => ({ value: c.code, label: t(c.name) }))]}
+      />
+      <small>
+        {!ws.holidays
+          ? t('Show your country’s public holidays as all-day items in everyone’s calendar here. Tasks due on a holiday get a note.')
+          : holidayCal?.error
+            ? holidayCal.syncedAt
+              ? t('Couldn’t update them: {error} The list from {when} still shows.', { error: t(holidayCal.error), when: relative(holidayCal.syncedAt) })
+              : t('Couldn’t update them: {error}', { error: t(holidayCal.error) })
+            : holidayCal?.syncedAt
+              ? t('In everyone’s calendar, and a note on tasks due that day. Checked {when}.', { when: relative(holidayCal.syncedAt) })
+              : t('Adding them to everyone’s calendar…')}
+      </small>
+    </div>
+  );
   const nameOf = (id: string) => (id === me ? t('You') : users.find((u) => u.id === id)?.name.split(' ')[0] ?? t('Someone'));
 
   return (
-    <section className={`settings-pane view-enter${embedded ? ' embedded' : ''}`}>
+    <section className={`settings-pane view-enter${embedded ? ' embedded' : ''}${v2nav ? ' sn2-on' : ''}`}>
+      {!v2nav && (
       <header className="settings-head">
         <div className="settings-head-id">
           <button className="icon-btn menu-btn" onClick={onMenu} aria-label={t('Open menu')}>
@@ -472,10 +523,32 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
           </div>
         </div>
       </header>
+      )}
       <div className="settings-body">
         <nav className="settings-nav">
+          {v2nav && (
+            <div className="sn2-title">
+              <button className="icon-btn menu-btn" onClick={onMenu} aria-label={t('Open menu')}>
+                <Menu size={18} />
+              </button>
+              <h1>{t('Settings')}</h1>
+            </div>
+          )}
           <SettingsSearch pages={searchPages} phone={false} onOpen={(id) => onSection(id as SettingsSection)}>
-          {desktopNav.map((b) => {
+          {v2nav ? (
+            <SettingsNavV2
+              has={hasSection}
+              section={section}
+              onSection={onSection}
+              companyName={companyLabel}
+              companySwitch={workspaces && workspaces.length > 1 && onSwitchWorkspace ? (
+                <div className="sn2-switch">
+                  <Select<string> value={ws.id} onChange={onSwitchWorkspace} label={t('Switch workspace')} width={200} options={workspaces.map((w) => ({ value: w.id, label: w.name || t('Untitled'), hint: primaryDomain(w) || undefined }))} />
+                </div>
+              ) : undefined}
+              onSignOut={server.on ? () => void signOut() : undefined}
+            />
+          ) : desktopNav.map((b) => {
             const Icon = b.icon;
             const on = b.tabs.includes(section);
             return (
@@ -484,12 +557,14 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
               </button>
             );
           })}
+          {!v2nav && (
           <div className="settings-nav-jump">
             <button type="button" onClick={() => switchScope(scope === 'personal' ? 'workspace' : 'personal')}>
               {scope === 'personal' ? <Building2 size={14} /> : <UserRound size={14} />}
               <span className="nav-name">{scope === 'personal' ? t('{name} settings', { name: companyLabel }) : t('Personal settings')}</span>
             </button>
           </div>
+          )}
           </SettingsSearch>
         </nav>
         {phone && (
@@ -529,7 +604,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
             </div>
           )}
           {section === 'workspace' && (
-            <>
+            <SetCards>
               <h2>{t('General')}</h2>
               <p className="set-intro">
                 {demo?.inDemo ? t('This is your demo company: change anything here, nothing leaves it. Billing, AI keys, mail delivery and security are set in your real company.') : t('Each business gets its own brand, mailboxes, calendar and drive.')}
@@ -582,27 +657,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                 />
                 <small>{t('Changes the word everywhere in the app. With Projects, the people you invite are called guests.')}</small>
               </div>
-              <div className="field">
-                <label>{t('Public holidays')}</label>
-                <Select
-                  value={ws.holidays?.country ?? ''}
-                  onChange={(v) => onHolidays(v || null)}
-                  label={t('Public holidays')}
-                  searchable
-                  options={[{ value: '', label: t('Don’t show holidays') }, ...HOLIDAY_COUNTRIES.map((c) => ({ value: c.code, label: t(c.name) }))]}
-                />
-                <small>
-                  {!ws.holidays
-                    ? t('Show your country’s public holidays as all-day items in everyone’s calendar here. Tasks due on a holiday get a note.')
-                    : holidayCal?.error
-                      ? holidayCal.syncedAt
-                        ? t('Couldn’t update them: {error} The list from {when} still shows.', { error: t(holidayCal.error), when: relative(holidayCal.syncedAt) })
-                        : t('Couldn’t update them: {error}', { error: t(holidayCal.error) })
-                      : holidayCal?.syncedAt
-                        ? t('In everyone’s calendar, and a note on tasks due that day. Checked {when}.', { when: relative(holidayCal.syncedAt) })
-                        : t('Adding them to everyone’s calendar…')}
-                </small>
-              </div>
+              {holidaysField}
               <div className="field">
                 <label>{t('Time zone')}</label>
                 <Select value={companyTz(ws)} onChange={(v) => onWorkspace({ timeZone: v })} label={t('Time zone')} searchable options={zoneOptions(companyTz(ws))} />
@@ -621,11 +676,11 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
               </fieldset>
               </>
               )}
-            </>
+            </SetCards>
           )}
 
           {section === 'members' && (
-            <>
+            <SetCards>
               {onPhone ? (
                 <>
                   <h2>{t('Members')}</h2>
@@ -658,11 +713,11 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                   showWaiting={canManage && server.on && !demo?.inDemo}
                 />
               )}
-            </>
+            </SetCards>
           )}
 
           {section === 'mailboxes' && (
-            <>
+            <SetCards>
               <h2>{t('Shared inboxes')}</h2>
               <p className="set-intro">{t('Team inboxes opened by more than one person, such as team@ or hello@.')}</p>
               {onPhone ? (
@@ -754,11 +809,11 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
               </div>
               </>
               )}
-            </>
+            </SetCards>
           )}
 
           {section === 'account' && (
-            <>
+            <SetCards>
               <h2>{t('Account')}</h2>
               <p className="set-intro">{t('How you appear to people you email.')}</p>
               {onPhone ? (
@@ -851,11 +906,11 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
               <DeleteAccountRow />
               </>
               )}
-            </>
+            </SetCards>
           )}
 
           {section === 'developer' && (
-            <>
+            <SetCards>
               <h2>{t('Developer')}</h2>
               <p className="set-intro">{t('Walk through flows that can’t run for real yet. Nothing here changes your data.')}</p>
               <div className="set-row">
@@ -877,11 +932,11 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                   {t('Copy link')}
                 </button>
               </div>
-            </>
+            </SetCards>
           )}
 
           {section === 'appearance' && (
-            <>
+            <SetCards>
               <h2>{t('Appearance')}</h2>
               <p className="set-intro">{t('Make {product} feel like yours.', { product: product.name })}</p>
               <h3>{t('Theme')}</h3>
@@ -925,16 +980,16 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                       </button>
                     ))}
                   </div>
-                  <p className="set-hint">{t('{n}% is the default on a computer. Adjust here without changing your browser zoom.', { n: DEFAULT_SCALE })}</p>
+                  <p className="set-hint">{glass ? t('{n}% is the default on a computer. Adjust here without changing your browser zoom.', { n: DEFAULT_SCALE }) : t('125% is the default on desktop. Adjust here without changing your browser zoom.')}</p>
                 </>
               )}
               <h3>{t('Email')}</h3>
               <Toggle on={s.showSnippets} onChange={(v) => update({ showSnippets: v })} label={t('Show message previews')} hint={t('A line of each email under the subject.')} />
-            </>
+            </SetCards>
           )}
 
           {section === 'mail' && (
-            <>
+            <SetCards>
               <h2>{t('Mail & signature')}</h2>
               <p className="set-intro">{t('Added to the end of every new email and reply.')}</p>
               {onPhone ? (
@@ -1018,7 +1073,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
               )}
               </>
               )}
-            </>
+            </SetCards>
           )}
 
           {section === 'notifications' && <NotificationSettings s={s} update={update} />}
@@ -1030,7 +1085,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
           {section === 'mailrules' && canManage && <MailRules ws={ws} users={wsUsers} me={me} toast={admin.toast} />}
 
           {section === 'shortcuts' && (
-            <>
+            <SetCards>
               <h2>{t('Keyboard shortcuts')}</h2>
               <p className="set-intro">{t('Fly through your inbox without touching the mouse.')}</p>
               <div className="shortcut-list">
@@ -1043,12 +1098,12 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                   </div>
                 ))}
               </div>
-            </>
+            </SetCards>
           )}
 
           {section === 'storage' && sections.some((x) => x.id === 'storage') && <StorageSection ws={ws} people={admin.people} plan={plan} drive={admin.drive} byChannel={admin.byChannel} users={wsUsers} canManage={canManage} onStorage={admin.onStorage} onBilling={() => onSection('billing')} toast={admin.toast} />}
           {section === 'clients' && (
-            <>
+            <SetCards>
               <h2>{t('{Who} access', { who: term.who })}</h2>
               <p className="set-intro">{t('What your clients see and can do when they sign in to their portal. You can change any of these for one client on its client page (Portal tab).')}</p>
               <div className="access-types">
@@ -1097,7 +1152,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                 }
               />
               <p className="muted small">{t('{Whos} never see Mail, Calendar, Drive, your team’s channels, internal comments or other {projects}. To check, open a {project}’s page and choose “View as guest”.', { whos: term.whos, projects: term.many, project: term.one })}</p>
-            </>
+            </SetCards>
           )}
           {section === 'help' && <HelpSection workspaceId={demo?.inDemo && demo.realWorkspaceId ? demo.realWorkspaceId : ws.id} toast={admin.toast} extra={demo && <DemoCompanyBlock d={demo} />} />}
           {section === 'email' && (
@@ -1117,7 +1172,46 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
           {section === 'teams' && <TeamsLink teams={admin.teams} users={wsUsers} onOpen={admin.onOpenTeams} />}
           {section === 'domains' && canManage && <DomainsSection ws={ws} canManage={canManage} onWorkspace={onWorkspace} />}
           {section === 'stages' && <TaskStagesSection ws={ws} canManage={canManage} tasks={admin.tasks} teams={admin.teams} me={me} onWorkspace={onWorkspace} onMoveTasks={admin.onMoveTasks} />}
-          {section === 'apps' && <AppsSection ws={ws} canManage={canManage} onWorkspace={onWorkspace} projects={admin.projects} />}
+          {section === 'apps' && <AppsSection ws={ws} canManage={canManage} onWorkspace={onWorkspace} projects={admin.projects} part={glass ? 'apps' : undefined} />}
+          {section === 'app-chat' && sections.some((x) => x.id === 'app-chat') && <AppsSection ws={ws} canManage={canManage} onWorkspace={onWorkspace} projects={admin.projects} part="chat" />}
+          {section === 'app-calendar' && sections.some((x) => x.id === 'app-calendar') && (
+            <SetCards>
+              <h2>{t('Calendar')}</h2>
+              <p className="set-intro">{t('The company’s holidays and time zone. Everyone sees them in their calendar.')}</p>
+              <h3>{t('For everyone')}</h3>
+              <fieldset className="plain" disabled={!canManage}>
+                {holidaysField}
+              </fieldset>
+              <LinkRow title={t('Time zone')} hint={ws.timeZone ? t('{zone}. Due dates and reminders use it.', { zone: ws.timeZone }) : t('Due dates and reminders use it.')} label={t('General')} onClick={() => onSection('workspace')} />
+            </SetCards>
+          )}
+          {section === 'app-projects' && sections.some((x) => x.id === 'app-projects') && (
+            <PermissionsSection
+              ws={ws}
+              canManage={canManage}
+              onWorkspace={onWorkspace}
+              only={['createProjects', 'seeAllProjects', 'inviteGuests']}
+              heading={term.Many}
+              intro={t('What every {project} shows and who can start one. A {project}’s Lead can always manage that {project}.', { project: term.one })}
+              extra={
+                <>
+                  <h3>{t('More')}</h3>
+                  <LinkRow title={t('What you call your work')} hint={term.Many} label={t('General')} onClick={() => onSection('workspace')} />
+                  {sections.some((x) => x.id === 'clients') && <LinkRow title={t('{Who} access', { who: term.who })} hint={t('What guests see in each {project}.', { project: term.one })} label={t('Open')} onClick={() => onSection('clients')} />}
+                </>
+              }
+            />
+          )}
+          {section === 'app-tables' && sections.some((x) => x.id === 'app-tables') && <PermissionsSection ws={ws} canManage={canManage} onWorkspace={onWorkspace} only={['editTables', 'deleteThings']} heading={t('Tables')} intro={t('Who can change how tables work and who can delete them.')} />}
+          {section === 'app-drive' && sections.some((x) => x.id === 'app-drive') && (
+            <SetCards>
+              <h2>{t('Drive')}</h2>
+              <p className="set-intro">{t('Big files, storage and bringing files in.')}</p>
+              <h3>{t('For everyone')}</h3>
+              {sections.some((x) => x.id === 'storage') && <LinkRow title={t('Storage')} hint={usage ? t('{used} of {total}', { used: fmtSize(usage.mail + usage.drive), total: fmtSize(usage.quota) }) : undefined} label={t('Usage')} onClick={() => onSection('storage')} />}
+              {sections.some((x) => x.id === 'import') && <LinkRow title={t('Import from Google Drive')} label={t('Import')} onClick={() => onSection('import')} />}
+            </SetCards>
+          )}
           {section === 'apps' && <BarDefaults ws={ws} teams={admin.teams} canManage={canManage} onWorkspace={onWorkspace} />}
           {section === 'myapps' && myApps?.onEdit && (
             <Group footer={t('The order of the apps on your launcher, and the ones you hide.')}>
@@ -1146,7 +1240,7 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
             <p className="muted">
               {demo?.inDemo && DEMO_OUT.includes(section)
                 ? t('The demo company has no billing, AI keys, mail delivery, brand or sign-in rules of its own: they’re set in your real company.')
-                : SECTIONS.some((x) => x.id === section)
+                : SECTIONS.some((x) => x.id === section && (glass || !x.id.startsWith('app-')))
                   ? t('Only admins can change this. Ask an admin of {company}.', { company: ws.name })
                   : // An address that isn't a Settings page at all (an old link): say so, and offer the first page.
                     tj('There’s no such page in Settings. {link}', { link: <button key="go" type="button" className="link-btn" onClick={() => onSection(sections[0].id)}>{t('Go to {page}', { page: sections[0].name })}</button> })}

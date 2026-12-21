@@ -30,7 +30,7 @@ import { copyTaskLink, doersOf, duplicateOf, quoted, type TaskOps } from './task
 import { t, tn, tx } from '../../i18n';
 import { fmtTime } from '../../i18n/format';
 
-import { teamV2 } from '../../surface';
+import { glass } from '../../surface';
 export type SwipeChoice = 'complete' | 'schedule' | 'delete' | 'none';
 /** Phones: what the view puts in the top bar (Todoist's nav bar): Back to Browse, its name, a project's people, "…". */
 export interface PhoneBar {
@@ -164,7 +164,7 @@ export function TaskViews({
   });
   const quickField = useRef<HTMLTextAreaElement>(null);
   const inlineField = useRef<HTMLTextAreaElement>(null);
-  const keepInline = teamV2 && !phone && layout === 'list' && canAdd;
+  const keepInline = glass && !phone && layout === 'list' && canAdd;
   const openAdd = (extra: QuickDefaults = {}, from: 'tap' | 'later' = 'tap') => {
     if (!canAdd) return;
     const defaults = { ...addDefaults, ...extra };

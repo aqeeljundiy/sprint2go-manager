@@ -2321,11 +2321,11 @@ await test('Needs you says a late date in words, not 2026-10-06', async () => {
 });
 
 /* ---------- v2 is the main version: old /v2 links (src/surface.ts; the server sends the same 302s) ---------- */
-await test('Old /v2 and /admin/v2 addresses open the same page without the /v2', async () => {
+await test('Old /admin/v2 addresses open the same page without the /v2; /v2 itself is Clear glass and stays', async () => {
   const { withoutV2, v1AdminAlias } = await import('../src/surface.ts');
-  assert.equal(withoutV2('/v2'), '/');
-  assert.equal(withoutV2('/v2/'), '/');
-  assert.equal(withoutV2('/v2/tasks/upcoming/t1'), '/tasks/upcoming/t1');
+  assert.equal(withoutV2('/v2'), null);
+  assert.equal(withoutV2('/v2/'), null);
+  assert.equal(withoutV2('/v2/tasks/upcoming/t1'), null);
   assert.equal(withoutV2('/admin/v2'), '/admin');
   assert.equal(withoutV2('/admin/v2/companies/elk'), '/admin/companies/elk');
   assert.equal(withoutV2('/v2-icons/favicon.svg'), null);

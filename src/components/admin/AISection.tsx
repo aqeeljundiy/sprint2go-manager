@@ -1,3 +1,4 @@
+import { SetCards } from '../SettingsV2';
 import { useEffect, useState } from 'react';
 import { usePhone } from '../../mobile/media';
 import { ChoiceRow, ChoiceSheet, GRow, Group, SwitchRow, TextRow } from '../ui/Grouped';
@@ -468,7 +469,7 @@ export function AISection({ ws, people, users, me, canManage, onAI, onBilling, t
   const [blocking, setBlocking] = useState(false);
   const [allJobs, setAllJobs] = useState(false);
   return (
-    <>
+    <SetCards>
       <h2>AI</h2>
       <p className="set-intro">{t('Pick who pays for AI and which model does each job. AI only runs when someone clicks, or once in the background for the jobs you allow.')}</p>
       {!canManage && <p className="modal-note">{t('Only owners and admins can change AI settings.')}</p>}
@@ -1052,6 +1053,6 @@ export function AISection({ ws, people, users, me, canManage, onAI, onBilling, t
           </PushScreen>
         );
       })()}
-    </>
+    </SetCards>
   );
 }

@@ -1,35 +1,35 @@
 /* ==========================================================================
    v2, Clear glass: the apps on a computer (board page 06; design/BUILD-V2.md, phase 4).
-   Only v2 (.s2v2), 768 px and wider: phones come in phase 5. Loads after v2-parts.css (src/main.tsx).
+   Only v2 (.s2glass), 768 px and wider: phones come in phase 5. Loads after v2-parts.css (src/main.tsx).
    ========================================================================== */
 
 @media (min-width: 768px) {
   /* ---------- Mail ---------- */
   /* The wide one-line list: the star gets its own place at the end of the line instead of sitting on the date. */
-  :root.s2v2 .mail-view:not(:has(.reader:not(.reader-empty))) .list-pane .row-main {
+  :root.s2glass .mail-view:not(:has(.reader:not(.reader-empty))) .list-pane .row-main {
     padding-right: 32px;
   }
-  :root.s2v2 .mail-view:not(:has(.reader:not(.reader-empty))) .list-pane .row .star {
+  :root.s2glass .mail-view:not(:has(.reader:not(.reader-empty))) .list-pane .row .star {
     top: 50%;
     bottom: auto;
     transform: translateY(-50%);
   }
 
   /* The funnel in Mail's list header: on while the quick filters are showing. */
-  :root.s2v2 .list-title .list-funnel {
+  :root.s2glass .list-title .list-funnel {
     order: 9;
   }
-  :root.s2v2 .list-funnel.on {
+  :root.s2glass .list-funnel.on {
     background: var(--selected);
     color: var(--text);
   }
-  :root.s2v2 .mail-tools-fold > div > .mail-tools {
+  :root.s2glass .mail-tools-fold > div > .mail-tools {
     padding-top: 0;
   }
 
   /* ---------- Chat (board 06.20) ---------- */
   /* The day between messages is quiet grey words, not a pill: the messages carry the screen. */
-  :root.s2v2 .chat-day span {
+  :root.s2glass .chat-day span {
     padding: 0;
     border: 0;
     background: none;
@@ -40,14 +40,14 @@
 
   /* ---------- Home (board 06.1) ---------- */
   /* The greeting is a 24/700 title with the date and what needs you on one line under it, not a poster. */
-  :root.s2v2 .home-head-text {
+  :root.s2glass .home-head-text {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     column-gap: 4px;
     row-gap: 4px;
   }
-  :root.s2v2 .home-head h1 {
+  :root.s2glass .home-head h1 {
     order: -1;
     flex: 1 0 100%;
     margin: 0;
@@ -55,63 +55,63 @@
     letter-spacing: -0.01em;
     color: var(--text);
   }
-  :root.s2v2 .home-head .home-date,
-  :root.s2v2 .home-head .home-sum {
+  :root.s2glass .home-head .home-date,
+  :root.s2glass .home-head .home-sum {
     margin: 0;
     color: var(--text-2);
     font: 400 14px/20px var(--font);
   }
-  :root.s2v2 .home-head .home-date::after {
+  :root.s2glass .home-head .home-date::after {
     content: '.';
   }
   /* Search lives in the top bar on a computer, so Home doesn't repeat it. */
-  :root.s2v2 .app.has-top .home-search {
+  :root.s2glass .app.has-top .home-search {
     display: none;
   }
   /* Needs you: quiet icons in a soft well, red only on the line that is late, answers as white pills. */
-  :root.s2v2 .ny-row .ny-icon {
+  :root.s2glass .ny-row .ny-icon {
     background: var(--surface-2);
     color: var(--text-2);
   }
-  :root.s2v2 .ny-row.k-late .ny-text small,
-  :root.s2v2 .ny-row.k-changes .ny-text small {
+  :root.s2glass .ny-row.k-late .ny-text small,
+  :root.s2glass .ny-row.k-changes .ny-text small {
     color: var(--danger);
   }
-  :root.s2v2 .ny-btn {
+  :root.s2glass .ny-btn {
     background: var(--surface);
     border: 1px solid var(--border);
     box-shadow: var(--shadow-btn);
     font-weight: 600;
   }
-  :root.s2v2 .ny-btn:hover {
+  :root.s2glass .ny-btn:hover {
     background: var(--surface);
     border-color: var(--line-2);
   }
 
   /* ---------- Selected things are a neutral wash everywhere, never a company-colour tint ---------- */
-  :root.s2v2 .note-item.active,
-  :root.s2v2 .tpl-card.on,
-  :root.s2v2 .team-toggles button.on,
-  :root.s2v2 .tb-tr.on .tb-sel,
-  :root.s2v2 .tb-tr.on .tb-first {
+  :root.s2glass .note-item.active,
+  :root.s2glass .tpl-card.on,
+  :root.s2glass .team-toggles button.on,
+  :root.s2glass .tb-tr.on .tb-sel,
+  :root.s2glass .tb-tr.on .tb-first {
     background: var(--selected);
   }
-  :root.s2v2 .note-item.active {
+  :root.s2glass .note-item.active {
     box-shadow: none;
   }
-  :root.s2v2 .chan-name {
+  :root.s2glass .chan-name {
     background: var(--surface);
   }
 
   /* ---------- Tasks (board 06.30) ---------- */
   /* The plain-words field always sits above the list; its Cancel and Add task foot folds open once you type or
      click in, so the resting field is one line and the chips, like the board. */
-  :root.s2v2 .tq-inline .qa-foot {
+  :root.s2glass .tq-inline .qa-foot {
     max-height: 56px;
     overflow: hidden;
     transition: max-height 0.22s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.18s, padding 0.22s, border-color 0.22s;
   }
-  :root.s2v2 .tq-inline :not(:focus-within):has(.qa-field textarea:placeholder-shown) > .qa-foot {
+  :root.s2glass .tq-inline :not(:focus-within):has(.qa-field textarea:placeholder-shown) > .qa-foot {
     max-height: 0;
     padding-top: 0;
     padding-bottom: 0;
@@ -122,24 +122,24 @@
   /* ---------- Projects (board 06.60) ---------- */
   /* A card: a flat tint of the project's colour with its badge, then the name, what needs you, how far along it is,
      the next step, and who is on it. The hover lifts the card a little; no colour on the border. */
-  :root.s2v2 .proj-grid {
+  :root.s2glass .proj-grid {
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     gap: 16px;
   }
-  :root.s2v2 .proj-card {
+  :root.s2glass .proj-card {
     gap: 8px;
     padding: 8px 8px 16px;
     border-radius: 20px;
     box-shadow: var(--shadow);
   }
-  :root.s2v2 .proj-card:hover {
+  :root.s2glass .proj-card:hover {
     border-color: var(--line-2);
     box-shadow: var(--shadow-lg);
   }
-  :root.s2v2 .proj-card > :not(.proj-cover) {
+  :root.s2glass .proj-card > :not(.proj-cover) {
     margin-inline: 8px;
   }
-  :root.s2v2 .proj-cover {
+  :root.s2glass .proj-cover {
     display: flex;
     align-items: flex-end;
     height: 88px;
@@ -148,27 +148,27 @@
     border-radius: 14px;
     background: color-mix(in oklab, var(--c, var(--text-3)) 14%, var(--surface));
   }
-  :root.s2v2[data-theme='dark'] .proj-cover {
+  :root.s2glass[data-theme='dark'] .proj-cover {
     background: color-mix(in oklab, var(--c, var(--text-3)) 24%, var(--surface));
   }
-  :root.s2v2 .proj-cover .client-badge {
+  :root.s2glass .proj-cover .client-badge {
     box-shadow: var(--shadow-pill);
   }
-  :root.s2v2 .proj-card:has(.proj-cover) .proj-top > .client-badge {
+  :root.s2glass .proj-card:has(.proj-cover) .proj-top > .client-badge {
     display: none;
   }
-  :root.s2v2 .proj-card .proj-top { order: 1; }
-  :root.s2v2 .proj-card .proj-state { order: 2; justify-self: start; }
-  :root.s2v2 .proj-card .proj-progress { order: 3; }
-  :root.s2v2 .proj-card .proj-next { order: 4; }
-  :root.s2v2 .proj-card .proj-card-people { order: 5; }
-  :root.s2v2 .proj-card .proj-foot { order: 6; }
-  :root.s2v2 .proj-progress {
+  :root.s2glass .proj-card .proj-top { order: 1; }
+  :root.s2glass .proj-card .proj-state { order: 2; justify-self: start; }
+  :root.s2glass .proj-card .proj-progress { order: 3; }
+  :root.s2glass .proj-card .proj-next { order: 4; }
+  :root.s2glass .proj-card .proj-card-people { order: 5; }
+  :root.s2glass .proj-card .proj-foot { order: 6; }
+  :root.s2glass .proj-progress {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-  :root.s2v2 .proj-progress small {
+  :root.s2glass .proj-progress small {
     flex: none;
     min-width: 32px;
     text-align: right;
@@ -176,30 +176,30 @@
     font: 600 12px/16px var(--font);
     font-variant-numeric: tabular-nums;
   }
-  :root.s2v2 .proj-bar {
+  :root.s2glass .proj-bar {
     flex: 1;
     height: 4px;
     border-radius: 2px;
     background: var(--surface-2);
     overflow: hidden;
   }
-  :root.s2v2 .proj-bar > i {
+  :root.s2glass .proj-bar > i {
     display: block;
     height: 100%;
     border-radius: inherit;
     background: var(--ink);
     transition: width 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
-  :root.s2v2 .proj-bar > i.bad {
+  :root.s2glass .proj-bar > i.bad {
     background: var(--danger);
   }
 
   /* ---------- Notes, three columns (board 06.70) ---------- */
   /* Places in the sidebar, the notes of that place in their own column, the open note on the right. */
-  :root.s2v2 .mode-notes .main {
+  :root.s2glass .mode-notes .main {
     gap: 12px;
   }
-  :root.s2v2 .notes-listcol {
+  :root.s2glass .notes-listcol {
     display: flex;
     flex-direction: column;
     flex: none;
@@ -209,13 +209,13 @@
     background: var(--surface);
     animation: s2v2-col-in 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
   }
-  :root.s2v2 .nlc-head {
+  :root.s2glass .nlc-head {
     display: flex;
     align-items: center;
     min-height: 56px;
     padding: 12px 16px 4px;
   }
-  :root.s2v2 .nlc-head h2 {
+  :root.s2glass .nlc-head h2 {
     margin: 0;
     overflow: hidden;
     color: var(--text);
@@ -223,17 +223,17 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  :root.s2v2 .nlc-search .notes-search {
+  :root.s2glass .nlc-search .notes-search {
     margin: 4px 12px 8px;
   }
-  :root.s2v2 .nlc-scroll {
+  :root.s2glass .nlc-scroll {
     flex: 1;
     min-height: 0;
     padding: 0 8px 12px;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  :root.s2v2 .nlc-scroll .nl-head {
+  :root.s2glass .nlc-scroll .nl-head {
     padding: 12px 8px 4px;
   }
   @keyframes s2v2-col-in {
@@ -244,13 +244,13 @@
   }
 
   /* ---------- Vault, a table of logins (board 06.86) ---------- */
-  :root.s2v2 .vault-table {
+  :root.s2glass .vault-table {
     container-type: inline-size;
     display: flex;
     flex-direction: column;
     padding: 0 0 16px;
   }
-  :root.s2v2 .vt-row {
+  :root.s2glass .vt-row {
     display: grid;
     grid-template-columns: minmax(180px, 1.6fr) minmax(120px, 1.2fr) minmax(132px, 1fr) minmax(112px, 0.9fr) minmax(120px, 1fr) 32px;
     gap: 12px;
@@ -260,56 +260,56 @@
     border-radius: 12px;
     transition: background-color 0.18s ease;
   }
-  :root.s2v2 .vt-row:not(.vt-head):hover,
-  :root.s2v2 .vt-row:not(.vt-head):focus-within {
+  :root.s2glass .vt-row:not(.vt-head):hover,
+  :root.s2glass .vt-row:not(.vt-head):focus-within {
     background: var(--hover);
   }
-  :root.s2v2 .vt-head {
+  :root.s2glass .vt-head {
     min-height: 32px;
     color: var(--text-3);
     font: 600 12px/16px var(--font);
   }
-  :root.s2v2 .vt-row > * {
+  :root.s2glass .vt-row > * {
     display: flex;
     align-items: center;
     gap: 4px;
     min-width: 0;
   }
-  :root.s2v2 .vt-name {
+  :root.s2glass .vt-name {
     gap: 12px;
   }
-  :root.s2v2 .vt-name .vault-icon {
+  :root.s2glass .vt-name .vault-icon {
     flex: none;
   }
-  :root.s2v2 .vt-text {
+  :root.s2glass .vt-text {
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
-  :root.s2v2 .vt-text b,
-  :root.s2v2 .vt-text small,
-  :root.s2v2 .vt-val {
+  :root.s2glass .vt-text b,
+  :root.s2glass .vt-text small,
+  :root.s2glass .vt-val {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  :root.s2v2 .vt-text b {
+  :root.s2glass .vt-text b {
     color: var(--text);
     font: 600 14px/20px var(--font);
   }
-  :root.s2v2 .vt-text small {
+  :root.s2glass .vt-text small {
     color: var(--text-3);
     font: 400 12px/16px var(--font);
   }
-  :root.s2v2 .vt-val,
-  :root.s2v2 .vt-none {
+  :root.s2glass .vt-val,
+  :root.s2glass .vt-none {
     color: var(--text-2);
     font: 400 13px/20px var(--font);
   }
-  :root.s2v2 .vt-none {
+  :root.s2glass .vt-none {
     color: var(--text-3);
   }
-  :root.s2v2 .vt-dots {
+  :root.s2glass .vt-dots {
     padding: 0;
     border: 0;
     background: none;
@@ -319,16 +319,16 @@
     cursor: pointer;
   }
   /* The copy buttons keep their place and fade in on hover, so nothing shifts. */
-  :root.s2v2 .vt-copy {
+  :root.s2glass .vt-copy {
     flex: none;
     opacity: 0;
     transition: opacity 0.15s ease;
   }
-  :root.s2v2 .vt-row:hover .vt-copy,
-  :root.s2v2 .vt-copy:focus-visible {
+  :root.s2glass .vt-row:hover .vt-copy,
+  :root.s2glass .vt-copy:focus-visible {
     opacity: 1;
   }
-  :root.s2v2 .vt-codebtn {
+  :root.s2glass .vt-codebtn {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -340,7 +340,7 @@
     font-variant-numeric: tabular-nums;
     cursor: pointer;
   }
-  :root.s2v2 .vt-who .vault-access {
+  :root.s2glass .vt-who .vault-access {
     min-width: 0;
     overflow: hidden;
     color: var(--text-2);
@@ -348,43 +348,43 @@
     white-space: nowrap;
   }
   /* The 2FA code's countdown, the same ring as on phones; grey, since the company colour is not for a timer. */
-  :root.s2v2 .vt-codebtn .vp-ring {
+  :root.s2glass .vt-codebtn .vp-ring {
     flex: none;
     transform: rotate(-90deg);
   }
-  :root.s2v2 .vt-codebtn .vp-ring circle {
+  :root.s2glass .vt-codebtn .vp-ring circle {
     fill: none;
     stroke-width: 3;
   }
-  :root.s2v2 .vt-codebtn .vp-ring-track {
+  :root.s2glass .vt-codebtn .vp-ring-track {
     stroke: var(--line-2);
   }
-  :root.s2v2 .vt-codebtn .vp-ring-fill {
+  :root.s2glass .vt-codebtn .vp-ring-fill {
     stroke: var(--text-3);
     stroke-linecap: round;
     transition: stroke-dashoffset 1s linear;
   }
   /* A narrow pane drops "Who sees it" (it is in each login's menu, Edit and access) before anything squeezes. */
   @container (max-width: 820px) {
-    :root.s2v2 .vt-row {
+    :root.s2glass .vt-row {
       grid-template-columns: minmax(160px, 1.6fr) minmax(110px, 1.2fr) minmax(124px, 1fr) minmax(104px, 0.9fr) 32px;
     }
-    :root.s2v2 .vt-row .vt-who {
+    :root.s2glass .vt-row .vt-who {
       display: none;
     }
   }
   @container (max-width: 600px) {
-    :root.s2v2 .vt-row {
+    :root.s2glass .vt-row {
       grid-template-columns: minmax(150px, 1fr) minmax(124px, auto) minmax(96px, auto) 32px;
     }
-    :root.s2v2 .vt-row .vt-user {
+    :root.s2glass .vt-row .vt-user {
       display: none;
     }
   }
 
   /* ---------- Meetings (board 06.30) ---------- */
   /* Next calls lead with their time; the one starting soon has a navy bar beside it. */
-  :root.s2v2 .m-call-time {
+  :root.s2glass .m-call-time {
     position: relative;
     flex: none;
     width: 60px;
@@ -393,7 +393,7 @@
     font: 600 14px/20px var(--font);
     font-variant-numeric: tabular-nums;
   }
-  :root.s2v2 .m-call-time.soon::before {
+  :root.s2glass .m-call-time.soon::before {
     content: '';
     position: absolute;
     top: -6px;
@@ -403,108 +403,374 @@
     border-radius: 2px;
     background: var(--ink);
   }
-  :root.s2v2 .m-call .primary-btn {
+  :root.s2glass .m-call .primary-btn {
     flex: none;
   }
 
   /* ---------- Tables (board 06.80) ---------- */
   /* The views get their own row under the title; the tools sit below, the search and New row at the right end. */
-  :root.s2v2 .tb-bar {
+  :root.s2glass .tb-bar {
     flex-wrap: wrap;
     row-gap: 8px;
   }
-  :root.s2v2 .tb-bar > .tb-viewtabs {
+  :root.s2glass .tb-bar > .tb-viewtabs {
     flex: 1 0 100%;
   }
-  :root.s2v2 .tb-bar > .tb-search {
+  :root.s2glass .tb-bar > .tb-search {
     order: 2;
     margin-left: auto;
   }
-  :root.s2v2 .tb-bar > .tb-split {
+  :root.s2glass .tb-bar > .tb-split {
     order: 3;
   }
 
   /* ---------- Teams (board 06.92): the same card as Projects, without a cover ---------- */
-  :root.s2v2 .proj-card.team-card-x {
+  :root.s2glass .proj-card.team-card-x {
     padding: 16px;
   }
-  :root.s2v2 .team-card-x > .team-people {
+  :root.s2glass .team-card-x > .team-people {
     order: 5;
   }
 
   /* ---------- Page titles (boards 06.30, 06.86, 06.92): 24/700 like Home, the line under it 13 grey ---------- */
-  :root.s2v2 .tracking-head .th-text h1 {
+  :root.s2glass .tracking-head .th-text h1 {
     color: var(--text);
     font: 700 24px/32px var(--font);
   }
-  :root.s2v2 .tracking-head .th-text p {
+  :root.s2glass .tracking-head .th-text p {
     color: var(--text-2);
     font: 400 13px/20px var(--font);
   }
 
   /* ---------- Drive (board 06.75) ---------- */
   /* A file without a picture is a soft tint of its type's colour across the whole tile, the icon in the middle. */
-  :root.s2v2 .file-card .icon-thumb .ficon {
+  :root.s2glass .file-card .icon-thumb .ficon {
     width: 100% !important;
     height: 100% !important;
     border-radius: inherit;
     background: color-mix(in oklab, var(--fc) 10%, var(--surface));
   }
-  :root.s2v2[data-theme='dark'] .file-card .icon-thumb .ficon {
+  :root.s2glass[data-theme='dark'] .file-card .icon-thumb .ficon {
     background: color-mix(in oklab, var(--fc) 18%, var(--surface));
   }
-  :root.s2v2 .file-card:hover .icon-thumb .ficon {
+  :root.s2glass .file-card:hover .icon-thumb .ficon {
     transform: none;
   }
-  :root.s2v2 .file-card .icon-thumb .ficon svg {
+  :root.s2glass .file-card .icon-thumb .ficon svg {
     transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
-  :root.s2v2 .file-card:hover .icon-thumb .ficon svg {
+  :root.s2glass .file-card:hover .icon-thumb .ficon svg {
     transform: scale(1.08);
   }
 
   /* ---------- Calendar (boards 06.40 to 06.52) ---------- */
   /* Now is navy ink, not red: red is kept for what needs you (board 06.40). */
-  :root.s2v2 .now-line,
-  :root.s2v2 .now-line span {
+  :root.s2glass .now-line,
+  :root.s2glass .now-line span {
     background: var(--ink);
   }
-  :root.s2v2 .now-label {
+  :root.s2glass .now-label {
     background: var(--ink);
     color: var(--on-accent-fill);
   }
   /* Tasks to plan are plain rows in the sidebar: the title in ink, only the late line in red, a wash on hover. */
-  :root.s2v2 .plan-task {
+  :root.s2glass .plan-task {
     background: transparent;
     transition: background 0.15s;
   }
-  :root.s2v2 .plan-task:hover {
+  :root.s2glass .plan-task:hover {
     background: var(--hover);
   }
-  :root.s2v2 .plan-task strong,
-  :root.s2v2 .plan-task.late strong {
+  :root.s2glass .plan-task strong,
+  :root.s2glass .plan-task.late strong {
     color: var(--text);
     font-weight: 400;
     font-size: 14px;
   }
-  :root.s2v2 .plan-task.late small {
+  :root.s2glass .plan-task.late small {
     color: var(--danger);
   }
 }
 
 @media (min-width: 768px) and (prefers-reduced-motion: reduce) {
-  :root.s2v2 .tq-inline .qa-foot,
-  :root.s2v2 .proj-bar > i,
-  :root.s2v2 .file-card .icon-thumb .ficon svg {
+  :root.s2glass .tq-inline .qa-foot,
+  :root.s2glass .proj-bar > i,
+  :root.s2glass .file-card .icon-thumb .ficon svg {
     transition: none;
   }
-  :root.s2v2 .notes-listcol {
+  :root.s2glass .notes-listcol {
     animation: none;
   }
-  :root.s2v2 .vt-row,
-  :root.s2v2 .vt-copy,
-  :root.s2v2 .vt-codebtn .vp-ring-fill {
+  :root.s2glass .vt-row,
+  :root.s2glass .vt-copy,
+  :root.s2glass .vt-codebtn .vp-ring-fill {
     transition: none;
   }
 }
 
+
+/* ---------- Settings on a computer (boards 05): one sidebar in five groups, pages as cards on the grey ground ---------- */
+@media (min-width: 768px) {
+  :root.s2glass .settings-pane.sn2-on .settings-nav {
+    width: 248px;
+    gap: 0;
+    padding: 12px 8px 8px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    background: var(--surface);
+  }
+  @media (max-width: 1023px) {
+    :root.s2glass .settings-pane.sn2-on .settings-nav {
+      width: 208px;
+    }
+  }
+  :root.s2glass .sn2-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 8px 8px;
+  }
+  :root.s2glass .sn2-title h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  :root.s2glass .sn2-title .menu-btn:not(:only-child) {
+    display: none;
+  }
+  :root.s2glass .sn2 {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding-top: 8px;
+  }
+  :root.s2glass .sn2-group .fold-in {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  :root.s2glass .sn2-group .fold.open .fold-in {
+    padding-bottom: 8px;
+  }
+  :root.s2glass .settings-nav .sn2-head {
+    width: 100%;
+    min-height: 32px;
+    padding: 0 8px;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-3);
+    background: none;
+  }
+  :root.s2glass .settings-nav .sn2-head > span {
+    flex: 1;
+  }
+  :root.s2glass .settings-nav .sn2-head small {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    font-weight: 400;
+  }
+  :root.s2glass .settings-nav .sn2-head:hover {
+    color: var(--text);
+    background: none;
+  }
+  :root.s2glass .settings-nav .sn2-head .rot-chev {
+    flex: none;
+    transition: transform 0.2s var(--ease);
+  }
+  :root.s2glass .settings-nav .sn2-head .rot-chev.open {
+    transform: rotate(90deg);
+  }
+  :root.s2glass .sn2-switch {
+    padding: 0 8px 4px;
+  }
+  :root.s2glass .sn2-foot {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  :root.s2glass .sn2-foot button {
+    width: 100%;
+  }
+  /* The page: title and intro on the ground, then the cards; rows inside a card have no box of their own. */
+  :root.s2glass .settings-pane.sn2-on .settings-content {
+    background: var(--bg);
+  }
+  :root.s2glass .settings-pane.sn2-on .settings-content > * {
+    max-width: 720px;
+  }
+  :root.s2glass .settings-content .s2-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  :root.s2glass .settings-content .s2-card {
+    padding: 4px 20px 20px;
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  :root.s2glass .settings-content .s2-card > h3:first-child {
+    margin: 16px 0 12px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  :root.s2glass .settings-content .s2-card > :first-child:not(h3) {
+    margin-top: 16px;
+  }
+  :root.s2glass .settings-content .s2-card > :last-child {
+    margin-bottom: 0;
+  }
+  /* Fields sit two to a row when the card is wide enough (its own width, not the window's), like the boards;
+     anything else in the card takes the whole row. */
+  :root.s2glass .settings-content .s2-cards {
+    container-type: inline-size;
+  }
+  :root.s2glass .settings-content .s2-card > .field :is(input, textarea) {
+    min-width: 0;
+    width: 100%;
+  }
+}
+@container (min-width: 520px) {
+  :root.s2glass .settings-content .s2-card:has(> .field + .field) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+    align-content: start;
+  }
+  :root.s2glass .settings-content .s2-card:has(> .field + .field) > :not(.field) {
+    grid-column: 1 / -1;
+  }
+  :root.s2glass .settings-content .s2-card > .field {
+    min-width: 0;
+  }
+}
+@media (min-width: 768px) {
+  /* A dropdown in a field is as tall as the text field next to it. */
+  :root.s2glass .settings-content .s2-card > .field > button.sel {
+    height: 44px;
+    min-height: 44px;
+    padding-inline: 12px;
+    font-size: 15px;
+  }
+  :root.s2glass .settings-content .s2-card > .field > button.sel:not(.empty) .sel-text {
+    color: var(--text);
+  }
+  /* Deleting the account is a row like the others; only its button is red. */
+  :root.s2glass .settings-content .s2-card > .danger-zone {
+    margin-top: 0;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+  }
+  /* No box inside the card: the photo block is plain. */
+  :root.s2glass .settings-content .s2-card > .profile-card {
+    padding: 0 0 4px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
+@media (min-width: 768px) {
+  :root.s2glass .settings-content .s2-card > .danger-zone .set-row {
+    border-bottom: 0;
+  }
+}
+/* No box inside a card (boards 05): lists, notices and link rows inside a settings card lose their own frame; their
+   rows keep the hairline between them. The signature editor and the company preview stay framed (a field, a picture). */
+@media (min-width: 768px) {
+  :root.s2glass .settings-content .s2-card :is(.acct-list, .ml-set-list, .flt-list, .shortcut-list, .ed-records, .push-card, .accent-row, .access-filters, .modal-note) {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    padding-inline: 0;
+  }
+  :root.s2glass .settings-content .s2-card > .danger-zone,
+  :root.s2glass .settings-content .s2-card .danger-zone {
+    margin-top: 0;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+  }
+}
+/* Pages that wrap everything in one block (Members): the block sits on the ground, its list is the card. */
+@media (min-width: 768px) {
+  :root.s2glass .settings-content .s2-card:has(> .member-dir:only-child) {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  :root.s2glass .settings-content .s2-card > .member-dir > .acct-list {
+    padding: 4px 20px;
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+}
+@media (min-width: 768px) {
+  :root.s2glass .settings-content .s2-card h3 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+}
+/* Pages built from blocks (Meetings, Apps, Task stages): each block is its own card. */
+@media (min-width: 768px) {
+  :root.s2glass .settings-content .s2-card:not(:has(> :not(fieldset.plain, .set-block))):has(.set-block) {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  :root.s2glass .settings-content .s2-card:not(:has(> :not(fieldset.plain, .set-block))) :is(fieldset.plain, fieldset.plain > .fold-in) {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  :root.s2glass .settings-content .s2-card:not(:has(> :not(fieldset.plain, .set-block))) .set-block {
+    margin: 0;
+    padding: 4px 20px 20px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  :root.s2glass .settings-content .s2-card .set-block > h3:first-child {
+    margin: 16px 0 12px;
+  }
+}
+/* A row with a long dropdown value wraps the dropdown under its label when the card is narrow, instead of overflowing. */
+@media (min-width: 768px) {
+  :root.s2glass .settings-content .s2-card .set-row:has(> button.sel) {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  :root.s2glass .settings-content .s2-card .set-row:has(> button.sel) > span:first-child {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+  :root.s2glass .settings-content .s2-card .set-row > button.sel {
+    max-width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root.s2glass .settings-nav .sn2-head .rot-chev {
+    transition: none;
+  }
+}
+/* No line after the last row of a card (a closed fold after it counts as nothing). */
+@media (min-width: 768px) {
+  :root.s2glass .settings-content :is(.s2-card, .set-block) > .set-row:is(:last-child, :has(+ .fold:not(.open):last-child)) {
+    border-bottom: 0;
+  }
+}

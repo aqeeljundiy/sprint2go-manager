@@ -1,5 +1,6 @@
+import { SetCards } from '../SettingsV2';
 import { LanguagePicker } from '../LanguagePicker';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { term, brand as product } from '../../terms';
 import { AlertTriangle, ArrowDown, ArrowUp, Cloud, Copy, Download, FileText, HardDrive, Plus, ShieldCheck, Users, Video, X } from 'lucide-react';
@@ -59,7 +60,11 @@ function PickRow<V extends string>({ title, hint, value, options, onChange, labe
 
 /* ---------------- What Members can do ---------------- */
 
-export function PermissionsSection({ ws, canManage, onWorkspace }: { ws: Workspace; canManage: boolean; onWorkspace: (p: Partial<Workspace>) => void }) {
+/**
+ * Permissions. With `only`, an app's page in Settings (v2, boards 05.15): that app's switches under its own heading,
+ * with `extra` blocks after them. Permissions itself still lists them all.
+ */
+export function PermissionsSection({ ws, canManage, onWorkspace, only, heading, intro, extra }: { ws: Workspace; canManage: boolean; onWorkspace: (p: Partial<Workspace>) => void; only?: (keyof MemberPermissions)[]; heading?: string; intro?: string; extra?: ReactNode }) {
   const p = { ...DEFAULT_PERMISSIONS, ...ws.permissions };
   const set = (k: keyof MemberPermissions, v: boolean) => onWorkspace({ permissions: { ...ws.permissions, [k]: v } });
   const rows: { k: keyof MemberPermissions; title: string; hint: string }[] = [
@@ -72,20 +77,32 @@ export function PermissionsSection({ ws, canManage, onWorkspace }: { ws: Workspa
     { k: 'seeBilling', title: t('See plan, billing and AI usage'), hint: t('What the company pays and what the AI costs') },
   ];
   return (
-    <>
-      <h2>{t('Permissions')}</h2>
-      <p className="set-intro">{t('Owners and admins can do everything. These switches decide what people with the Member role can do. A {project}’s Lead can always manage that {project}: its people, guests and settings.', { project: term.one })}</p>
+    <SetCards>
+      <h2>{heading ?? t('Permissions')}</h2>
+      <p className="set-intro">{intro ?? t('Owners and admins can do everything. These switches decide what people with the Member role can do. A {project}’s Lead can always manage that {project}: its people, guests and settings.', { project: term.one })}</p>
       <fieldset className="plain" disabled={!canManage}>
         <div className="set-block">
           <h3>{t('What Members can do')}</h3>
-          {rows.map(({ k, title, hint }) => (
+          {rows.filter((r) => !only || only.includes(r.k)).map(({ k, title, hint }) => (
             <Row key={k} title={title} hint={hint}>
               <Switch on={p[k]} onChange={(v) => set(k, v)} />
             </Row>
           ))}
         </div>
       </fieldset>
-    </>
+      {extra}
+    </SetCards>
+  );
+}
+
+/** A row on an app's settings page that opens the page where the setting lives (one home per setting, many doors). */
+export function LinkRow({ title, hint, label, onClick }: { title: string; hint?: string; label: string; onClick: () => void }) {
+  return (
+    <Row title={title} hint={hint}>
+      <button type="button" className="link-btn" onClick={onClick}>
+        {label}
+      </button>
+    </Row>
   );
 }
 
@@ -147,7 +164,7 @@ export function StorageSection({ ws, people, plan, drive, users, byChannel, canM
   const pct = (n: number) => `${Math.max(0.5, (n / pool) * 100)}%`;
 
   return (
-    <>
+    <SetCards>
       <h2>{t('Storage')}</h2>
       <p className="set-intro">
         {live && !room
@@ -252,7 +269,7 @@ export function StorageSection({ ws, people, plan, drive, users, byChannel, canM
       </div>
       </>
       )}
-    </>
+    </SetCards>
   );
 }
 
@@ -297,7 +314,7 @@ export function MeetingsSection({ ws, canManage, onMeetings, me, onProfile }: { 
   const phone = usePhone();
   const [langs, setLangs] = useState(false);
   return (
-    <>
+    <SetCards>
       <h2>{t('Meetings')}</h2>
       <p className="set-intro">{t('The notetaker records the whole meeting so the notes are accurate, then keeps only what you choose here. People can still change it for a single meeting.')}</p>
       <fieldset className="plain" disabled={!canManage}>
@@ -401,7 +418,7 @@ export function MeetingsSection({ ws, canManage, onMeetings, me, onProfile }: { 
           </div>
         </PushScreen>
       )}
-    </>
+    </SetCards>
   );
 }
 
@@ -450,15 +467,29 @@ export function TeamsLink({ teams, users, onOpen }: { teams: Team[]; users: User
 
 /* ---------------- Apps & chat ---------------- */
 
-export function AppsSection({ ws, canManage, onWorkspace, projects }: { ws: Workspace; canManage: boolean; onWorkspace: (p: Partial<Workspace>) => void; projects: { id: string; name: string; color: string }[] }) {
+/**
+ * Apps & chat. `part` (v2 Clear glass, boards 05.14): 'apps' is the company's apps and the demo company, 'chat' is
+ * Settings › Chat (its rules, WhatsApp for guests and the GIFs switch). Without it, v1's one page with both.
+ */
+export function AppsSection({ ws, canManage, onWorkspace, projects, part }: { ws: Workspace; canManage: boolean; onWorkspace: (p: Partial<Workspace>) => void; projects: { id: string; name: string; color: string }[]; part?: 'apps' | 'chat' }) {
   const apps = ws.apps ?? APPS.map((a) => a.id);
   const chat = { gifs: true, celebrations: true, whoCanCreate: 'everyone' as const, history: 'forever' as const, ...ws.chat };
   const toggleApp = (id: AppId) => onWorkspace({ apps: apps.includes(id) ? apps.filter((a) => a !== id) : [...apps, id] });
   return (
-    <>
-      <h2>{t('Apps')}</h2>
-      <p className="set-intro">{t('Switch off what your company doesn’t use. Nothing is deleted; switching an app back on brings everything back.')}</p>
+    <SetCards>
+      {part === 'chat' ? (
+        <>
+          <h2>{t('Chat')}</h2>
+          <p className="set-intro">{t('The company’s rules for channels and messages. Admins change them; everyone else can read them.')}</p>
+        </>
+      ) : (
+        <>
+          <h2>{t('Apps')}</h2>
+          <p className="set-intro">{t('Switch off what your company doesn’t use. Nothing is deleted; switching an app back on brings everything back.')}</p>
+        </>
+      )}
       <fieldset className="plain" disabled={!canManage}>
+        {part !== 'chat' && (
         <div className="set-block">
           {APPS.filter((a) => a.id !== 'home').map((a) => (
             <Row key={a.id} title={<span className="set-row-title"><a.icon size={16} aria-hidden />{a.name}</span>}>
@@ -466,7 +497,8 @@ export function AppsSection({ ws, canManage, onWorkspace, projects }: { ws: Work
             </Row>
           ))}
         </div>
-        {!isSandbox(ws) && (
+        )}
+        {part !== 'chat' && !isSandbox(ws) && (
           <div className="set-block">
             <h3>{t('Demo company')}</h3>
             <Row title={t('Let our people open the demo company')} hint={t('Everyone gets their own private copy of a sample agency to try things in. Nobody else sees it, and nothing in it is sent anywhere. Guests never see it.')}>
@@ -474,12 +506,18 @@ export function AppsSection({ ws, canManage, onWorkspace, projects }: { ws: Work
             </Row>
           </div>
         )}
-        {!isSandbox(ws) && <WhatsAppBlock ws={ws} canManage={canManage} />}
+        {part !== 'apps' && !isSandbox(ws) && <WhatsAppBlock ws={ws} canManage={canManage} />}
+        {part !== 'apps' && (
         <div className="set-block">
-          <h3>{t('Chat')}</h3>
+          <h3>{part === 'chat' ? t('Channels and messages') : t('Chat')}</h3>
           <Row title={t('Celebrate finished work')} hint={t('A small confetti and a note in the {project}’s channel when a task is done', { project: term.one })}>
             <Switch on={chat.celebrations} onChange={(v) => onWorkspace({ chat: { ...chat, celebrations: v } })} />
           </Row>
+          {part === 'chat' && (
+            <Row title={t('GIFs')} hint={t('The GIF picker in the message box.')}>
+              <Switch on={chat.gifs !== false} onChange={(v) => onWorkspace({ chat: { ...chat, gifs: v } })} />
+            </Row>
+          )}
           <PickRow
             title={t('Who can create channels')}
             hint={chat.whoCanCreate === 'admins' ? t('Members can still message people directly, and teams get their own channel.') : undefined}
@@ -506,8 +544,9 @@ export function AppsSection({ ws, canManage, onWorkspace, projects }: { ws: Work
           />
           <RetentionDetails ws={ws} chat={chat} projects={projects} onWorkspace={onWorkspace} />
         </div>
+        )}
       </fieldset>
-    </>
+    </SetCards>
   );
 }
 
@@ -837,7 +876,7 @@ export function MyAppsSection({ ws, hidden, isAdmin, asked, onHidden, onCompanyA
     order.setOrder(next);
   };
   return (
-    <>
+    <SetCards>
       {/* Phones order and hide apps in Edit apps (the row above): no second list doing the same here. */}
       {!edited && <h2>{t('Your apps')}</h2>}
       {!edited && <p className="set-intro">{t('Put your apps in the order you use them (or drag them in the left rail), and hide the ones you don’t. Your team still has them, and you can show them again any time.')}</p>}
@@ -889,7 +928,7 @@ export function MyAppsSection({ ws, hidden, isAdmin, asked, onHidden, onCompanyA
           ))}
         </div>
       )}
-    </>
+    </SetCards>
   );
 }
 
@@ -970,7 +1009,7 @@ export function SecuritySection({ ws, me, isOwner, canManage, onWorkspace, onExp
   ] as const;
 
   return (
-    <>
+    <SetCards>
       <h2>{t('Security & data')}</h2>
       <p className="set-intro">{t('How people sign in to {company}, what it may track, and the company’s data.', { company: co })}</p>
       <div className="set-block">
@@ -1213,7 +1252,7 @@ export function SecuritySection({ ws, me, isOwner, canManage, onWorkspace, onExp
           }}
         />
       )}
-    </>
+    </SetCards>
   );
 }
 

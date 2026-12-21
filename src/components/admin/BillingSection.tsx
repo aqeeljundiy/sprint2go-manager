@@ -1,3 +1,4 @@
+import { SetCards } from '../SettingsV2';
 import { server } from '../../sync';
 import { TabPane } from '../ui/Smooth';
 import { useState, useEffect, useRef } from 'react';
@@ -168,7 +169,7 @@ export function BillingSection({ ws, people, isOwner, onPlan, onExport, toast }:
   );
 
   return (
-    <>
+    <SetCards>
       <h2>{t('Billing')}</h2>
       <p className="set-intro">{t('Your company’s {product} subscription: plan, people, add-ons, payment and invoices.', { product: product.name })}</p>
       {!isOwner && <p className="modal-note">{t('Only owners can change billing. You can see the plan and invoices.')}</p>}
@@ -634,6 +635,6 @@ export function BillingSection({ ws, people, isOwner, onPlan, onExport, toast }:
         </div>
       )}
       <p className="muted small">{t('Seats billed: {n}.', { n: fmtNumber(seatsFor(plan.tier, billed)) })}</p>
-    </>
+    </SetCards>
   );
 }

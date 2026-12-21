@@ -1,3 +1,4 @@
+import { SetCards } from '../SettingsV2';
 import { useEffect, useMemo, useState } from 'react';
 import { Archive, Plus, X } from 'lucide-react';
 import type { MailPolicy, User, Workspace } from '../../types';
@@ -79,7 +80,7 @@ export function MailRules({ ws, users, me, toast }: { ws: Workspace; users: User
   const setRule = (id: string, patch: Partial<Dlp>) => set({ dlp: (draft.dlp ?? []).map((r) => (r.id === id ? { ...r, ...patch } : r)) });
   const r = saved?.retention;
   return (
-    <>
+    <SetCards>
       <h2>{t('Mail retention & rules')}</h2>
       <p className="set-intro">{t('How long the company keeps mail, whose mail is kept no matter what, and what can’t leave by email. Every change is in the log at the bottom.')}</p>
       <SmoothHeight>
@@ -217,7 +218,7 @@ export function MailRules({ ws, users, me, toast }: { ws: Workspace; users: User
           </div>
         )}
       </SmoothHeight>
-    </>
+    </SetCards>
   );
 }
 

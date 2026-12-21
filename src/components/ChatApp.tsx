@@ -34,7 +34,7 @@ import { mark, t, tn, tx } from '../i18n';
 import { tj } from '../i18n/tj';
 import { fmtNumber } from '../i18n/format';
 
-import { teamV2 } from '../surface';
+import { glass } from '../surface';
 export type Presence = 'active' | 'away' | 'meeting';
 /** Pages of Chat besides the conversations: shown in the main area on wider screens, pushed full screen on phones. */
 export type ChatPage = 'catchup' | 'threads' | 'drafts' | 'saved' | 'activity';
@@ -283,7 +283,7 @@ export function ChatSidebar(p: SidebarProps) {
   // Catch up too: a "Caught up" pill is a count nobody acts on (the Catch up page is still in the drawer).
   const waiting: Record<TileId, boolean> = { catchup: unreadConvos.length > 0, threads: newReplies > 0, drafts: draftCount + scheduled > 0, saved: !!nextReminder, live: live.length > 0 };
   // v2 (board 07.4): the shortcuts always show on phones as a row of tiles; what is waiting lights up its tile.
-  const tiles = chat.tiles.order.filter((id) => !chat.tiles.hidden.includes(id) && !tileState[id].hidden && (!phone || teamV2 || waiting[id]));
+  const tiles = chat.tiles.order.filter((id) => !chat.tiles.hidden.includes(id) && !tileState[id].hidden && (!phone || glass || waiting[id]));
   const openTile = (id: TileId) => (id === 'live' ? live[0] && p.onOpen(live[0].id) : p.onPage(id));
 
   /* ---------- one conversation in the list ---------- */
@@ -523,7 +523,7 @@ export function ChatSidebar(p: SidebarProps) {
               {tiles.length > 0 && (
                 <div className="chat-tiles" role="list" aria-label={t('At a glance')}>
                   {tiles.map((id) => (
-                    <Tile key={id} id={id} label={teamV2 && id === 'drafts' ? t('Drafts') : TILE_NAMES[id]} icon={tileState[id].icon} line={teamV2 && !waiting[id] ? '' : tileState[id].line} hot={tileState[id].hot} onOpen={() => openTile(id)} onMenu={() => setTileMenu(id)} />
+                    <Tile key={id} id={id} label={glass && id === 'drafts' ? t('Drafts') : TILE_NAMES[id]} icon={tileState[id].icon} line={glass && !waiting[id] ? '' : tileState[id].line} hot={tileState[id].hot} onOpen={() => openTile(id)} onMenu={() => setTileMenu(id)} />
                   ))}
                 </div>
               )}

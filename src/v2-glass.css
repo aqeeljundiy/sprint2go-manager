@@ -1,20 +1,20 @@
 /* ==========================================================================
-   v2, Clear glass: the desktop shell (board 04.1; design/BUILD-V2.md). Everything sits under .s2v2 so v1 at /v1 never
+   v2, Clear glass: the desktop shell (board 04.1; design/BUILD-V2.md). Everything sits under .s2glass so v1 at /v1 never
    sees it. Values come from the board kit (design/ds2/g.py): a 48 px top bar, a 72 px rail of 64 px items with names,
    the open app a white pill with a soft shadow, glass only on chrome that floats over the page.
    Loads after v2.css (src/main.tsx).
    ========================================================================== */
 
 /* ---------- The window: a top bar over the rail, the sidebar and the page ---------- */
-.s2v2 .app {
+.s2glass .app {
   background: var(--bg);
 }
-.s2v2 .app.has-top {
+.s2glass .app.has-top {
   padding: 64px 12px 12px; /* 12 around, the 48 px bar in the first 12 + 48 + 4 */
   gap: 12px;
 }
 
-.s2v2 .top-bar {
+.s2glass .top-bar {
   position: absolute;
   top: 8px;
   left: 12px;
@@ -28,20 +28,20 @@
   gap: 8px;
   padding: 0 8px;
 }
-.s2v2 .app.with-demo-bar .top-bar {
+.s2glass .app.with-demo-bar .top-bar {
   top: 8px;
 }
-.s2v2 .tb-company {
+.s2glass .tb-company {
   min-width: 0;
   display: flex;
   align-items: center;
 }
 /* The company switcher shows its name and chevron here (the v1 rail hid them). */
-.s2v2 .tb-company .ws-switch {
+.s2glass .tb-company .ws-switch {
   position: relative;
   min-width: 0;
 }
-.s2v2 .tb-company .ws-current {
+.s2glass .tb-company .ws-current {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -51,10 +51,10 @@
   border-radius: 12px;
   transition: background 0.15s;
 }
-.s2v2 .tb-company .ws-current:hover {
+.s2glass .tb-company .ws-current:hover {
   background: var(--hover);
 }
-.s2v2 .tb-company .ws-name {
+.s2glass .tb-company .ws-name {
   display: block;
   min-width: 0;
   overflow: hidden;
@@ -63,18 +63,18 @@
   font: 600 15px/20px var(--font);
   color: var(--text);
 }
-.s2v2 .tb-company .ws-chev {
+.s2glass .tb-company .ws-chev {
   display: block;
   flex: none;
   color: var(--text-3);
 }
-.s2v2 .tb-company .ws-menu {
+.s2glass .tb-company .ws-menu {
   left: 0;
   top: calc(100% + 8px);
   bottom: auto;
 }
 
-.s2v2 .top-bar .tb-search {
+.s2glass .top-bar .tb-search {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -89,21 +89,21 @@
   text-align: left;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-.s2v2 .top-bar .tb-search:hover {
+.s2glass .top-bar .tb-search:hover {
   border-color: var(--line-2);
 }
-.s2v2 .top-bar .tb-search:focus-visible {
+.s2glass .top-bar .tb-search:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--focus);
 }
-.s2v2 .top-bar .tb-search-text {
+.s2glass .top-bar .tb-search-text {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.s2v2 .top-bar kbd {
+.s2glass .top-bar kbd {
   flex: none;
   padding: 2px 6px;
   border-radius: 6px;
@@ -113,13 +113,13 @@
   font: 600 12px/16px var(--font);
 }
 
-.s2v2 .tb-tools {
+.s2glass .tb-tools {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
-.s2v2 .tb-ask {
+.s2glass .tb-ask {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -132,20 +132,20 @@
   font: 600 13px/18px var(--font);
   transition: background 0.15s, border-color 0.15s;
 }
-.s2v2 .tb-ask svg {
+.s2glass .tb-ask svg {
   color: var(--ai);
 }
-.s2v2 .tb-ask:hover {
+.s2glass .tb-ask:hover {
   border-color: var(--line-2);
 }
-.s2v2 .tb-ask.on {
+.s2glass .tb-ask.on {
   background: var(--selected);
 }
-.s2v2 .tb-notices,
-.s2v2 .tb-account {
+.s2glass .tb-notices,
+.s2glass .tb-account {
   position: relative;
 }
-.s2v2 .tb-icon {
+.s2glass .tb-icon {
   position: relative;
   display: grid;
   place-items: center;
@@ -155,12 +155,12 @@
   color: var(--text);
   transition: background 0.15s;
 }
-.s2v2 .tb-icon:hover,
-.s2v2 .tb-icon.on {
+.s2glass .tb-icon:hover,
+.s2glass .tb-icon.on {
   background: var(--hover);
 }
 /* Something new: a red dot, not a count (red only for what needs you). */
-.s2v2 .tb-icon i {
+.s2glass .tb-icon i {
   position: absolute;
   top: 7px;
   right: 8px;
@@ -170,21 +170,21 @@
   background: var(--dot);
   box-shadow: 0 0 0 2px var(--bg);
 }
-.s2v2 .top-bar .notices {
+.s2glass .top-bar .notices {
   left: auto;
   right: 0;
   top: calc(100% + 8px);
   bottom: auto;
 }
-.s2v2 .tb-account .account-wrap {
+.s2glass .tb-account .account-wrap {
   margin: 0;
   padding: 0;
   border: 0;
 }
-.s2v2 .tb-account .rail-avatar {
+.s2glass .tb-account .rail-avatar {
   padding: 2px;
 }
-.s2v2 .tb-account .account-menu {
+.s2glass .tb-account .account-menu {
   left: auto;
   right: 0;
   top: calc(100% + 8px);
@@ -192,7 +192,7 @@
 }
 
 /* ---------- The rail: apps only, six with their names, then More ---------- */
-.s2v2 .rail.rail-v2 {
+.s2glass .rail.rail-v2 {
   width: 72px;
   padding: 8px 4px;
   gap: 4px;
@@ -202,13 +202,13 @@
   backdrop-filter: var(--glass-blur);
   border: 1px solid var(--border);
 }
-.s2v2 .rail-v2 .rail-apps {
+.s2glass .rail-v2 .rail-apps {
   padding: 0;
   gap: 4px;
   border-top: 0;
   mask-image: none;
 }
-.s2v2 .rail-v2 .rail-app {
+.s2glass .rail-v2 .rail-app {
   width: 64px;
   gap: 4px;
   padding: 8px 0;
@@ -216,41 +216,41 @@
   color: var(--text-2);
   font: 400 12px/16px var(--font);
 }
-.s2v2 .rail-v2 .rail-app:hover {
+.s2glass .rail-v2 .rail-app:hover {
   background: var(--hover);
   color: var(--text);
 }
-.s2v2 .rail-v2 .rail-app:hover .rail-icon,
-.s2v2 .rail-v2 .rail-app.on .rail-icon {
+.s2glass .rail-v2 .rail-app:hover .rail-icon,
+.s2glass .rail-v2 .rail-app.on .rail-icon {
   background: none;
   box-shadow: none;
 }
-.s2v2 .rail-v2 .rail-app.on {
+.s2glass .rail-v2 .rail-app.on {
   background: var(--surface);
   color: var(--text);
   font-weight: 600;
   box-shadow: 0 2px 8px -2px rgba(11, 22, 51, 0.1);
 }
-.s2v2 .rail-v2 .rail-app.on .rail-icon {
+.s2glass .rail-v2 .rail-app.on .rail-icon {
   color: var(--text);
 }
-.s2v2 .rail-v2 .rail-icon {
+.s2glass .rail-v2 .rail-icon {
   width: 24px;
   height: 24px;
   border-radius: 0;
 }
-.s2v2 .rail-v2 .rail-icon svg {
+.s2glass .rail-v2 .rail-icon svg {
   width: 22px;
   height: 22px;
 }
-.s2v2 .rail-v2 .rail-label {
+.s2glass .rail-v2 .rail-label {
   max-width: 60px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 /* Needs you: a red dot on the icon, never a number on the rail (the counts live in each app's sidebar). */
-.s2v2 .rail-v2 .rail-icon i {
+.s2glass .rail-v2 .rail-icon i {
   top: -2px;
   right: -4px;
   min-width: 0;
@@ -265,52 +265,52 @@
 }
 
 /* Narrower windows: the middle search gives way first, then the key hints go. Nothing wraps or leaves the bar. */
-.s2v2 .tb-ask,
-.s2v2 .tb-company {
+.s2glass .tb-ask,
+.s2glass .tb-company {
   white-space: nowrap;
 }
-.s2v2 .tb-tools {
+.s2glass .tb-tools {
   flex: none;
   min-width: 0;
 }
-.s2v2 .top-bar .tb-search {
+.s2glass .top-bar .tb-search {
   min-width: 0;
   width: 100%;
   overflow: hidden;
 }
-.s2v2 .top-bar .tb-search > span {
+.s2glass .top-bar .tb-search > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 @media (max-width: 1199px) {
-  .s2v2 .top-bar {
+  .s2glass .top-bar {
     grid-template-columns: minmax(160px, 240px) minmax(0, 1fr) auto;
     gap: 12px;
   }
-  .s2v2 .top-bar .tb-search kbd,
-  .s2v2 .tb-ask kbd {
+  .s2glass .top-bar .tb-search kbd,
+  .s2glass .tb-ask kbd {
     display: none;
   }
-  .s2v2 .tb-ask {
+  .s2glass .tb-ask {
     padding: 0 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .s2v2 .top-bar .tb-search,
-  .s2v2 .tb-ask,
-  .s2v2 .tb-icon,
-  .s2v2 .rail-v2 .rail-app {
+  .s2glass .top-bar .tb-search,
+  .s2glass .tb-ask,
+  .s2glass .tb-icon,
+  .s2glass .rail-v2 .rail-app {
     transition: none;
   }
 }
 
 /* The top bar shows the company's name only; its address stays in the switcher's menu. */
-.s2v2 .tb-company .ws-name small {
+.s2glass .tb-company .ws-name small {
   display: none;
 }
-.s2v2 .tb-company .ws-logo {
+.s2glass .tb-company .ws-logo {
   width: 32px !important;
   height: 32px !important;
   border-radius: 10px !important;

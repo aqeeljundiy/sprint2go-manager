@@ -1,3 +1,4 @@
+import { SetCards } from '../SettingsV2';
 import { useEffect, useState } from 'react';
 import { usePhone } from '../../mobile/media';
 import { GRow, Group } from '../ui/Grouped';
@@ -132,7 +133,7 @@ export function ImportSection({ ws, members, projects, toast }: { ws: Workspace;
       </>
     );
   return (
-    <>
+    <SetCards>
       <h2>{t('Import')}</h2>
       <p className="set-intro">{t('Bring your team’s history over from Slack, Trello, Google Drive or Gmail. You check what comes in before anything is made, and you can undo an import for a day after.')}</p>
       <div className="acct-list imp-sources">
@@ -197,6 +198,6 @@ export function ImportSection({ ws, members, projects, toast }: { ws: Workspace;
       )}
 
       {dialog}
-    </>
+    </SetCards>
   );
 }

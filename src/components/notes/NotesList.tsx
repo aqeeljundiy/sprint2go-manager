@@ -19,7 +19,7 @@ import { noteActions, type NoteMenuCtx } from './noteMenu';
 import { useNoteMenu, type NotesApi } from './useNoteMenu';
 import { KEEP_DAYS } from './noteDraft';
 import { t, tn } from '../../i18n';
-import { teamV2 } from '../../surface';
+import { glass } from '../../surface';
 
 export type NotesFilter = 'all' | 'pinned' | 'private' | 'team' | 'shared' | `client:${string}`;
 type Facet = { kind: 'pinned' | 'shared' | 'tasks' } | { kind: 'project'; id: string } | { kind: 'person'; id: string };
@@ -137,7 +137,7 @@ export function NotesList({
       options: [
         { value: 'all', label: t('All notes'), icon: <SquarePen size={15} /> },
         // v2: Pinned is also a tab in Notes' bar (board 07.12), so the title can name it.
-        ...(teamV2 ? [{ value: 'pinned', label: t('Pinned'), icon: <Pin size={15} /> }] : []),
+        ...(glass ? [{ value: 'pinned', label: t('Pinned'), icon: <Pin size={15} /> }] : []),
         { value: 'private', label: t('Only me'), icon: <Lock size={15} /> },
         { value: 'shared', label: t('Shared with me'), icon: <Users size={15} /> },
         ...withNotes.map((c) => ({ value: `client:${c.id}`, label: c.name, group: `${term.Many}`, icon: <Dot color={c.color} /> })),

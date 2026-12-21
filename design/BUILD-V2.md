@@ -5,12 +5,18 @@ Started 21 December 2026 on branch `v2-clear-glass`. The spec is the ElkiyaCraft
 
 ## How
 
-v2 at / is v1's own screens and components with a layer on top (`src/surface.ts` adds `html.s2v2`). Clear glass goes into
-that layer and into the shared components, so every feature and its logic stays, and v1 at /v1 stays exactly as it is.
+Clear glass lives at **/v2** while it is tried out (from 21 Dec 2026). The app at / and v1 at /v1 stay exactly as they
+are. /v2 is the app at / (`teamV2`, `html.s2v2`) with one more layer on top: `glass` in `src/surface.ts` (true only
+under /v2) adds `html.s2glass`, keeps every link under /v2 (`routeBase` in `src/tryOut.ts`, `appHome`), and the server
+no longer sends /v2 to / (`oldV2Address` in server/index.ts; /admin/v2 still goes to /admin). Every feature and its
+logic stays.
 
-- Tokens: `src/tokens.css`, a `:root.s2v2` block (light) and `:root.s2v2[data-theme='dark']` (dark). Nowhere else.
-- Styles that only v2 sees: `src/v2.css` and new files under `src/v2/`, every rule under `.s2v2`.
-- Markup changes that the boards need (a new rail order, a top bar part, a moved menu item) check `v2` from `src/surface.ts`.
+- Tokens: `src/tokens.css`, the `:root.s2glass` block at the end (light and dark). Nowhere else.
+- Styles that only Clear glass sees: `src/v2-glass.css`, `v2-parts.css`, `v2-apps.css`, `v2-phone.css`, every rule
+  under `.s2glass`. They load only on /v2 (`src/main.tsx`).
+- Markup changes that the boards need (a new rail order, a top bar part, a moved menu item) check `glass` from
+  `src/surface.ts`.
+- When Clear glass replaces the app at /: point `glass` at `teamV2`, and make /v2 send people to / again.
 - Nothing is cut. When a board moves something, the old place points to the new one until the move is checked.
 
 ## Phases
@@ -71,7 +77,25 @@ Each phase: build, check at 375, 768, 1024 and 1440 in light and dark against th
   - Clash scan of every changed screen at 375 and 390, light and dark: clean.
   - Kept as is: the tab bar shows icons only (the owner chose that on 15 Oct); the names stay as labels for screen
     readers and tooltips.
-- Interface size: v2 defaults to 100% on a computer, like the boards (21 Dec). v1 keeps 125%. A size someone picked in Settings stays.
+- Phase 6, first pass (Settings, boards 05 and 07.16):
+  - Computer: one Settings sidebar in five groups, You, Apps, Company, Billing and Help (src/components/SettingsV2.tsx).
+    The group you are in is open, the others fold. It replaces the You / Company switch and the header; the company
+    switch sits under Company when there are several; Sign out is at the bottom. Each page keeps its tabs (Mail's pages
+    are tabs of Mail).
+  - Pages are cards on the grey ground: every heading starts a card (SetCards), blocks are their own cards, fields sit
+    two to a row when the card is wide enough (a container query), lists and notices inside a card have no frame.
+  - Phone: one list in the same order (your card, the company, You, Apps, Company, Billing, Help, Sign out), no switch.
+  - Every page was opened; nothing was cut. Clash scan at 1440, 1024 and 768 (light and dark) and on phones at 375 and
+    390: clean. v1 at /v1 unchanged.
+  - Second pass (21 Dec): one page per app in Settings › Apps, each with the settings that already exist for it. Chat
+    (celebrations, a new GIFs switch, who makes channels, history, WhatsApp), Calendar (company holidays, a link to the
+    time zone), Projects (start, see all, invite guests, links to the name and Guest access), Tables (change and delete),
+    Drive (links to storage and import; hidden in the demo). Each app's gear opens its own page. "Apps & chat" is
+    "Company apps" here. The settings keep their old places too.
+  - Not built yet (new features on the boards, nothing behind them yet): pages for Notes and Vault; time zone, working hours and status on the profile; Language and region as its own page; the side column of
+    small cards; Billing pages split into Plan, Usage and Invoices. Billing, AI, Security and Import were not seen: the
+    demo company leaves them out.
+- Interface size: Clear glass (/v2) defaults to 100% on a computer, like the boards (21 Dec). / and v1 keep 125%. A size someone picked in Settings stays.
 
 ## Waiting on the owner
 

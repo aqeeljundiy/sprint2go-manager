@@ -1,3 +1,4 @@
+import { SetCards } from './SettingsV2';
 import { useEffect, useRef, useState } from 'react';
 import { BellOff, BellRing, Monitor, Plus, Share, Smartphone, type LucideIcon } from 'lucide-react';
 import { SmoothHeight, TabPane } from './ui/Smooth';
@@ -103,7 +104,7 @@ export function NotificationSettings({ s, update }: { s: Settings; update: (p: P
   ];
 
   return (
-    <>
+    <SetCards>
       <h2>{t('Notifications')}</h2>
       <p className="set-intro">{t('Everything shows in the bell. Choose what also reaches your phone and computer while you’re away from {product}.', { product: product.name })}</p>
 
@@ -225,6 +226,6 @@ export function NotificationSettings({ s, update }: { s: Settings; update: (p: P
         />
       </div>
       )}
-    </>
+    </SetCards>
   );
 }

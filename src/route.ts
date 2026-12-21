@@ -2,19 +2,21 @@
 // app's section, then the thing open in it (`/tasks/upcoming/<task id>`). Only `/` differs: the launcher on phones,
 // Home on desktop. Pure: no React and no browser, so the unit tests can check every row of the table.
 
+import { glass } from './surface'; // reads the address only when there is one, so tests stay pure
+
 /** Each app's sections, in the order of its phone bar. The first is the app's root: `/tasks` means Today. */
 export const SECTIONS: Record<string, readonly string[]> = {
   mail: ['inbox', 'search', 'files', 'contacts'],
   chat: ['home', 'dms', 'activity', 'you'],
   tasks: ['today', 'upcoming', 'mine', 'browse'],
-  calendar: ['schedule', 'day', 'week', 'month'],
-  notes: ['notes', 'pinned', 'shared', 'search'],
+  // Clear glass (/v2) adds Week, Pinned, Guests and the Tables and Vault bars (boards 07); / keeps its own.
+  calendar: glass ? ['schedule', 'day', 'week', 'month'] : ['schedule', 'day', 'month'],
+  notes: glass ? ['notes', 'pinned', 'shared', 'search'] : ['notes', 'shared', 'search'],
   drive: ['home', 'starred', 'shared', 'files'],
   projects: ['active', 'mine', 'past'],
   meet: ['meetings', 'notes', 'folders'],
-  tables: ['company', 'projects'],
-  vault: ['all', 'company', 'attention'],
-  teams: ['teams', 'people', 'guests'],
+  ...(glass ? { tables: ['company', 'projects'], vault: ['all', 'company', 'attention'] } : {}),
+  teams: glass ? ['teams', 'people', 'guests'] : ['teams', 'people'],
 };
 
 /** Every first part a URL can have (the apps, Settings). Anything else is `/`. */

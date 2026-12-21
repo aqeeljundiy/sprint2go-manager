@@ -1,3 +1,4 @@
+import { SetCards } from '../SettingsV2';
 import { useEffect, useMemo, useState } from 'react';
 import { Download, KeyRound, Plus, X } from 'lucide-react';
 import type { User, Workspace } from '../../types';
@@ -47,7 +48,7 @@ export function MailAccess({ ws, users, me, isAdmin, onImport, toast }: { ws: Wo
   const own = d?.mailboxes.filter((m) => m.mine) ?? [];
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? t('Someone');
   return (
-    <>
+    <SetCards>
       <h2>{t('Mailbox access')}</h2>
       <p className="set-intro">{t('Who else opens your mailbox, where your mail is forwarded, and other ways to get it.')}</p>
       <SmoothHeight>
@@ -114,7 +115,7 @@ export function MailAccess({ ws, users, me, isAdmin, onImport, toast }: { ws: Wo
           </div>
         )}
       </SmoothHeight>
-    </>
+    </SetCards>
   );
 }
 

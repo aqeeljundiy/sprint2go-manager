@@ -18,7 +18,7 @@ import { useMailSwipes, type SwipeKind } from './mail/MailSettings';
 import { whenWords } from '../mailRules';
 import { TopBar } from '../mobile/TopBar';
 import { MailAvatar, MailSelectBar } from './mail/MailTop';
-import { teamV2 } from '../surface';
+import { glass } from '../surface';
 import { usePersisted } from '../settings';
 import { MailSearch } from './mail/MailSearch';
 import { mark, t, tn } from '../i18n';
@@ -311,7 +311,7 @@ export const MessageList = forwardRef<HTMLInputElement, Props>(function MessageL
   // v2 on a computer (board 06.10): the four quick filters fold under the funnel in the header, so the list starts
   // higher. They stay open while one is on, while searching or while selecting, and one click brings them back.
   const [chipsOpen, setChipsOpen] = usePersisted<boolean>('s2g-mail-chips', false);
-  const foldChips = teamV2 && !phone;
+  const foldChips = glass && !phone;
   const showChips = !foldChips || chipsOpen || filter !== 'all' || selecting || !!query.trim();
   const wrapChips = (row: ReactNode) => (foldChips ? <div className={`fold mail-tools-fold${showChips ? ' open' : ''}`}><div>{row}</div></div> : row);
   const lastSnoozed = snoozing ? threads.filter((t) => snoozing.ids.includes(t.id)) : [];

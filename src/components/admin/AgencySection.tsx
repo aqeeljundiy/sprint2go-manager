@@ -1,3 +1,4 @@
+import { SetCards } from '../SettingsV2';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertTriangle, Building2, Check, Copy, Loader2, RefreshCw, Upload } from 'lucide-react';
 import type { DomainCheck, DomainStatus, WhiteLabel, Workspace } from '../../types';
@@ -83,7 +84,7 @@ export function AgencySection({ ws, canManage, brandingAddon, onWorkspace, onBil
   }
 
   return (
-    <>
+    <SetCards>
       <h2>{t('Client portal & brand')}</h2>
       <p className="set-intro">
         {t('Your {whos} sign in at your own address and see your name and logo, never ours: on the sign-in page, in their shared space and on their phone. Your team keeps the full app.', { whos: term.whos })} {brandingAddon ? '' : t('Part of the branding add-on.')}
@@ -140,7 +141,7 @@ export function AgencySection({ ws, canManage, brandingAddon, onWorkspace, onBil
           </div>
         </div>
       </fieldset>
-    </>
+    </SetCards>
   );
 }
 

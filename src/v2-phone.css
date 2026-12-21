@@ -1,31 +1,31 @@
 /* ==========================================================================
-   v2 on a phone (boards 07.1 to 07.17): only under html.s2v2 and below 768 px. Tokens only (src/tokens.css).
+   v2 on a phone (boards 07.1 to 07.17): only under html.s2glass and below 768 px. Tokens only (src/tokens.css).
    The phone system stays docs/mobile-kit.md section 0; this file moves v2's phone screens onto the boards.
    ========================================================================== */
 
 @media (max-width: 767px) {
   /* ---------- Lists sit in white grouped cards on the page's ground (boards 07.4, 07.8, 07.10) ---------- */
-  :root.s2v2 .tasks-pane .t-rows {
+  :root.s2glass .tasks-pane .t-rows {
     margin: 0 16px;
     border-radius: var(--r-card);
     background: var(--surface);
     overflow: hidden;
   }
-  :root.s2v2 .tasks-pane .t-rows :is(.swipe-face, .trow) {
+  :root.s2glass .tasks-pane .t-rows :is(.swipe-face, .trow) {
     background: var(--surface);
   }
 
   /* A section's name is plain text; what needs you is the red count beside it, not a red heading. */
-  :root.s2v2 .t-heading {
+  :root.s2glass .t-heading {
     align-items: center;
     gap: 8px;
     font-size: var(--fs-body);
     font-weight: 600;
   }
-  :root.s2v2 .t-heading.late .t-h-label {
+  :root.s2glass .t-heading.late .t-h-label {
     color: var(--text);
   }
-  :root.s2v2 .t-heading.late > b {
+  :root.s2glass .t-heading.late > b {
     display: inline-grid;
     place-items: center;
     min-width: 20px;
@@ -38,35 +38,35 @@
     font-weight: 700;
     line-height: 20px;
   }
-  :root.s2v2 .t-heading:not(.late) > b {
+  :root.s2glass .t-heading:not(.late) > b {
     display: inline;
     color: var(--text-3);
     font-size: var(--fs-caption);
     font-weight: 600;
   }
   /* Home (board 07.1): Needs you, Updates and the setup rows are cards on the ground. */
-  :root.s2v2 .home-phone :is(.ny-list, .hupd .smooth-h, .home-rows) {
+  :root.s2glass .home-phone :is(.ny-list, .hupd .smooth-h, .home-rows) {
     border-radius: var(--r-card);
     background: var(--surface);
   }
-  :root.s2v2 .home-phone :is(.ny-list, .hupd .smooth-h) {
+  :root.s2glass .home-phone :is(.ny-list, .hupd .smooth-h) {
     padding: 0 12px;
   }
-  :root.s2v2 .home-phone :is(.ny-list, .hupd .smooth-h) :is(.swipe-face, .ny-row, .hupd-row) {
+  :root.s2glass .home-phone :is(.ny-list, .hupd .smooth-h) :is(.swipe-face, .ny-row, .hupd-row) {
     background: var(--surface);
   }
   /* The divider starts at the text: its mask is the card's white now, not the page's grey. */
-  :root.s2v2 .home-phone .ny-swipe + .ny-swipe :is(.ny-row, .hupd-row),
-  :root.s2v2 .home-phone .home-row + .home-row {
+  :root.s2glass .home-phone .ny-swipe + .ny-swipe :is(.ny-row, .hupd-row),
+  :root.s2glass .home-phone .home-row + .home-row {
     box-shadow: inset 52px 0 0 var(--surface), inset 0 1px 0 var(--line);
   }
-  :root.s2v2 .home-phone .home-rows {
+  :root.s2glass .home-phone .home-rows {
     margin: 24px 16px 0;
     padding: 0 12px;
   }
   /* A row's action is a white pill in the text colour (Approve, Reply, Done), not a coloured word. The button
      keeps its 44 px tap target; the 32 px pill is drawn inside it. */
-  :root.s2v2 .home-phone .ny-btn {
+  :root.s2glass .home-phone .ny-btn {
     position: relative;
     isolation: isolate;
     padding: 0 12px;
@@ -76,7 +76,7 @@
     font-size: var(--fs-caption);
     font-weight: 600;
   }
-  :root.s2v2 .home-phone .ny-btn::before {
+  :root.s2glass .home-phone .ny-btn::before {
     content: '';
     position: absolute;
     inset: 6px 0;
@@ -87,37 +87,37 @@
   }
 
   /* Chat (board 07.4): each section's channels in one card; the page is the ground, not white. */
-  :root.s2v2 .chat-list {
+  :root.s2glass .chat-list {
     background: transparent;
   }
   /* The channel list is grouped now, so its bar takes the grey ground; a channel (a stream) stays white. */
-  :root.s2v2 .app.mode-chat:has(.chat-list) {
+  :root.s2glass .app.mode-chat:has(.chat-list) {
     --page: var(--bg);
   }
-  :root.s2v2 .chat-list .chat-section .fold > .nav {
+  :root.s2glass .chat-list .chat-section .fold > .nav {
     margin: 0 16px;
     border-radius: var(--r-card);
     background: var(--surface);
     overflow: hidden;
   }
-  :root.s2v2 .chat-list .chat-section .cl-row {
+  :root.s2glass .chat-list .chat-section .cl-row {
     padding: 0 12px;
   }
 
   /* Mail (board 07.2): a star shows only on starred mail. Starring stays one hold (or a swipe) away; the empty
      star keeps its place so nothing shifts when a mail gets one. */
-  :root.s2v2 .row-star:not(.on) {
+  :root.s2glass .row-star:not(.on) {
     visibility: hidden;
   }
 
   /* Chat's shortcuts (board 07.4): Catch up, Threads, Drafts and Saved as a row of white tiles, icon over name. */
-  :root.s2v2 .chat-tiles {
+  :root.s2glass .chat-tiles {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
     padding: 8px 16px 16px;
   }
-  :root.s2v2 .chat-tile {
+  :root.s2glass .chat-tile {
     flex-direction: column;
     justify-content: center;
     gap: 4px;
@@ -128,95 +128,95 @@
     background: var(--surface);
     text-align: center;
   }
-  :root.s2v2 .chat-tile .ct-label {
+  :root.s2glass .chat-tile .ct-label {
     max-width: 100%;
     overflow: hidden;
     font-size: var(--fs-caption);
     text-overflow: ellipsis;
   }
-  :root.s2v2 .chat-tile .ct-line {
+  :root.s2glass .chat-tile .ct-line {
     max-width: 100%;
     font-size: var(--fs-caption);
   }
 
   /* Browse lists (Projects, Tasks' Browse): cards inset 16 from the edges like every other grouped list. */
-  :root.s2v2 .tasks-browse .tbr-card {
+  :root.s2glass .tasks-browse .tbr-card {
     margin: 0 16px;
     border-radius: var(--r-card);
     overflow: hidden;
   }
 
   /* Projects (board 07.10): "Find a project" above the list, on the page's ground. */
-  :root.s2v2 .proj-phone-search {
+  :root.s2glass .proj-phone-search {
     margin: 8px 16px 0;
     background: var(--surface);
   }
-  :root.s2v2 .proj-phone-none {
+  :root.s2glass .proj-phone-none {
     margin: 16px 16px 0;
   }
 
   /* Meetings (board 07.9): grey ground with white cards, like the other grouped screens. */
-  :root.s2v2 .app.mode-meet:has(.meet-home) {
+  :root.s2glass .app.mode-meet:has(.meet-home) {
     --page: var(--bg);
   }
-  :root.s2v2 .meet-home,
-  :root.s2v2 .meet-home .tracking-scroll {
+  :root.s2glass .meet-home,
+  :root.s2glass .meet-home .tracking-scroll {
     background: transparent;
   }
-  :root.s2v2 .meet-home .mh-card {
+  :root.s2glass .meet-home .mh-card {
     margin: 0 16px;
     border-radius: var(--r-card);
     background: var(--surface);
   }
   /* A call app's mark is a soft tint of its colour with the icon in that colour, not a solid block. */
-  :root.s2v2 .meet-home .call-mark {
+  :root.s2glass .meet-home .call-mark {
     --cm: var(--text-3);
     background: color-mix(in srgb, var(--cm) 12%, var(--surface));
     color: var(--cm);
   }
-  :root.s2v2 .meet-home .call-mark.meet {
+  :root.s2glass .meet-home .call-mark.meet {
     --cm: #188038; /* system: Google Meet's own colour, as in mobile/meet.css */
   }
-  :root.s2v2 .meet-home .call-mark.zoom {
+  :root.s2glass .meet-home .call-mark.zoom {
     --cm: #2d8cff; /* system: Zoom's own colour, as in mobile/meet.css */
   }
-  :root.s2v2 .meet-home .call-mark.teams {
+  :root.s2glass .meet-home .call-mark.teams {
     --cm: #5b5fc7; /* system: Teams' own colour, as in mobile/meet.css */
   }
 
   /* Notes (board 07.12): the search pill sits at the top under the title; the tabs are at the bottom. */
-  :root.s2v2 .notes-phone .nl-search-dock {
+  :root.s2glass .notes-phone .nl-search-dock {
     order: -2;
     padding: 8px 16px;
   }
-  :root.s2v2 .notes-phone .nl-facets-top {
+  :root.s2glass .notes-phone .nl-facets-top {
     order: -1;
   }
-  :root.s2v2 .notes-phone .nl-card {
+  :root.s2glass .notes-phone .nl-card {
     margin: 0 16px;
     border-radius: var(--r-card);
     background: var(--surface);
   }
-  :root.s2v2 .notes-phone .note-swipe .swipe-face {
+  :root.s2glass .notes-phone .note-swipe .swipe-face {
     background: var(--surface);
   }
 
   /* Calendar (board 07.6): the now line is navy ink on phones too, like the computer; red is for what needs you. */
-  :root.s2v2 .tg-phone .now-line,
-  :root.s2v2 .tg-phone .now-line span {
+  :root.s2glass .tg-phone .now-line,
+  :root.s2glass .tg-phone .now-line span {
     background: var(--ink);
   }
 
   /* People's Guests tab (board 07.17): a guest's role at the right; one who asks to join is in red (it needs you). */
-  :root.s2v2 button.tdir-row {
+  :root.s2glass button.tdir-row {
     text-align: left;
   }
-  :root.s2v2 .tdir-guest-role {
+  :root.s2glass .tdir-guest-role {
     flex: none;
     font: var(--t-chip);
     color: var(--text-3);
   }
-  :root.s2v2 .tdir-guest-role.asks {
+  :root.s2glass .tdir-guest-role.asks {
     color: var(--danger);
   }
 }

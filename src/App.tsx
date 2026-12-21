@@ -1,5 +1,5 @@
 import { TabDefaultsCtx } from './components/ui/TabBar';
-import { teamV2 } from './surface';
+import { teamV2, glass } from './surface';
 import { Assistant, BlockDialog, BrainDump, CalendarView, ClientApp, ConnectCalendar, DriveView, EndClientDialog, EventEditor, MeetSidebar, MeetView, NewTeamDialog, NoteEditor, NotesList, QuickNote, Onboarding, SendBotDialog, SettingsPage, ShareDialog, SharedHome, SharedPage, TableScreen, TeamPage, TeamsHome, TeamsSidebar, TemplateDialog, TrackingDashboard, VaultSidebar, VaultView } from './lazy';
 import { NewTableDialog, TablesHome, TablesSidebar, makeTable } from './components/tables/TablesApp';
 import type { TeamActions } from './components/teams/TeamsApp';
@@ -3382,7 +3382,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   const demoHolidays = (country: string | null) => {
     const id = holidayCalendarId(ws.id);
     const c = holidayCountry(country ?? undefined);
-    setExtCals((cs) => [...cs.filter((x) => x.id !== id), ...(c ? [{ id, name: t('Holidays in {country}', { country: t(c.name) }), color: '#64748b', source: 'holidays' as const, workspaceId: ws.id, readOnly: true, share: 'details' as const, country: c.code }] : [])]);
+    setExtCals((cs) => [...cs.filter((x) => x.id !== id), ...(c ? [{ id, name: t('Holidays in {country}', { country: t(c.name) }), color: glass ? '#64748b' : '#dc2626', source: 'holidays' as const, workspaceId: ws.id, readOnly: true, share: 'details' as const, country: c.code }] : [])]);
     if (!c) setEvents((es) => es.filter((e) => e.calendarId !== id));
   };
 
@@ -4309,12 +4309,12 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
         return taskBrowse || !['today', 'upcoming', 'mine'].includes(taskScope.kind) ? 'browse' : taskScope.kind;
       case 'calendar':
         // v2 (board 07.6): Week is its own tab; 3 days stays Day's. v1: 3 days and Week are Day's tab.
-        return calMeetings ? 'meetings' : calView === 'month' || calView === 'schedule' || (teamV2 && calView === 'week') ? calView : 'day';
+        return calMeetings ? 'meetings' : calView === 'month' || calView === 'schedule' || (glass && calView === 'week') ? calView : 'day';
       case 'tables':
-        return teamV2 ? tablesScope : undefined;
+        return glass ? tablesScope : undefined;
       case 'vault':
         // A project's logins (picked in the title or the drawer) light no tab.
-        return teamV2 ? (vaultFilter === '' ? 'all' : vaultFilter === 'company' || vaultFilter === 'attention' ? vaultFilter : undefined) : undefined;
+        return glass ? (vaultFilter === '' ? 'all' : vaultFilter === 'company' || vaultFilter === 'attention' ? vaultFilter : undefined) : undefined;
       case 'notes':
         return notesFilter === 'shared' ? 'shared' : notesFilter === 'pinned' ? 'pinned' : 'notes';
       case 'drive':
@@ -4526,14 +4526,14 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
         return bar([
           { id: 'schedule', label: tx('calendar view', 'Schedule'), icon: List }, // the noun ("Jadwal"), not the verb
           { id: 'day', label: t('Day'), icon: CalendarRange },
-          ...(teamV2 ? [{ id: 'week', label: t('Week'), icon: Columns3 }] : []),
+          ...(glass ? [{ id: 'week', label: t('Week'), icon: Columns3 }] : []),
           { id: 'month', label: t('Month'), icon: CalendarDays },
           // Meetings live in Meet (one place for them); Calendar is Schedule and Month.
         ]);
       case 'notes':
         // v2 (board 07.12): Notes gets a bar like every other app (All, Pinned, Shared); search is a pill at the top.
         // v1: no bar (Apple Notes). Which notes is the title menu (All, Only me, Shared with me); search at the bottom.
-        return teamV2
+        return glass
           ? bar([
               { id: 'notes', label: t('All'), icon: NotebookText },
               { id: 'pinned', label: t('Pinned'), icon: Pin },
@@ -4561,14 +4561,14 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
           { id: 'folders', label: t('Folders'), icon: Folder },
         ]);
       case 'tables':
-        return teamV2
+        return glass
           ? bar([
               { id: 'company', label: t('Company'), icon: Building2 },
               { id: 'projects', label: term.Many, icon: Briefcase },
             ])
           : null;
       case 'vault':
-        return teamV2 && vaultOpenNow
+        return glass && vaultOpenNow
           ? bar([
               { id: 'all', label: t('All'), icon: KeyRound },
               { id: 'company', label: t('Company'), icon: Building2 },
@@ -4578,7 +4578,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
       case 'teams':
         // v2 (board 07.17): People's bar, Teams, People and Guests. v1: Teams and People are a segmented control
         // under the title (TeamsHome), not a two-item bottom bar.
-        return teamV2
+        return glass
           ? bar([
               { id: 'teams', label: t('Teams'), icon: Users },
               { id: 'people', label: t('People'), icon: UserRound },
@@ -4940,7 +4940,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   }
 
   // The company switcher, you and the bell: on the rail's foot on v1, in the top bar on v2 on a computer (board 04.1).
-  const v2Top = teamV2 && !mobile;
+  const v2Top = glass && !mobile;
   const railWorkspace = (<WorkspaceSwitcher onHome={myPortals.length > 1 ? () => setPortalKey('*') : undefined}
             workspaces={workspaces}
             current={ws}
@@ -5202,7 +5202,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
           ) : appMode === 'tables' ? (
             <TablesSidebar tables={wsTables} clients={wsClientsAll} current={currentTable?.id ?? null} onOpen={(id) => (openTable(id), setSidebarOpen(false))} onNew={() => setNewTableFor({})} />
           ) : appMode === 'notes' ? (
-            <NotesList notes={wsNotesAll} api={notesApi} current={noteId} filter={notesFilter} onFilter={setNotesFilter} onOpen={(id, find) => (openNote(id, find), setSidebarOpen(false))} onNew={() => newNote()} phone={false} part={teamV2 ? 'places' : undefined} />
+            <NotesList notes={wsNotesAll} api={notesApi} current={noteId} filter={notesFilter} onFilter={setNotesFilter} onOpen={(id, find) => (openNote(id, find), setSidebarOpen(false))} onNew={() => newNote()} phone={false} part={glass ? 'places' : undefined} />
           ) : null
         }
         accounts={myAccounts}
@@ -6141,7 +6141,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
             />
           ) : (
             <TablesHome
-              scope={teamV2 ? tablesScope : undefined}
+              scope={glass ? tablesScope : undefined}
               tables={wsTables}
               rows={wsTableRows}
               clients={wsClientsAll}
@@ -6188,7 +6188,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
                 }}
               />
             ) : (
-              <TeamsHome teams={wsTeams} users={members} tasks={wsTasks} me={user.id} canCreate={canCreateTeams} actions={teamActions} onOpen={setTeamId} onNew={() => setNewTeam(true)} onMenu={() => setSidebarOpen(true)} part={teamsPart} onPart={setTeamsPart} barTabs={teamV2 && mobile} projects={seesAllProjects ? wsClients : wsClients.filter((c) => myClientIds.includes(c.id))} onOpenGuests={(id) => (go('projects'), setClientTab('portal'), setProjScope({ kind: 'client', id }))} />
+              <TeamsHome teams={wsTeams} users={members} tasks={wsTasks} me={user.id} canCreate={canCreateTeams} actions={teamActions} onOpen={setTeamId} onNew={() => setNewTeam(true)} onMenu={() => setSidebarOpen(true)} part={teamsPart} onPart={setTeamsPart} barTabs={glass && mobile} projects={seesAllProjects ? wsClients : wsClients.filter((c) => myClientIds.includes(c.id))} onOpenGuests={(id) => (go('projects'), setClientTab('portal'), setProjScope({ kind: 'client', id }))} />
             );
           })()}
         {newTeam && (
@@ -6211,7 +6211,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
         {mode === 'notes' && (
           <>
             {mobile && <NotesList notes={wsNotesAll} api={notesApi} current={noteId} filter={notesFilter} onFilter={setNotesFilter} onOpen={(id, find) => openNote(id, find)} onNew={() => newNote()} phone />}
-            {!mobile && teamV2 && <NotesList notes={wsNotesAll} api={notesApi} current={noteId} filter={notesFilter} onFilter={setNotesFilter} onOpen={(id, find) => openNote(id, find)} onNew={() => newNote()} phone={false} part="list" />}
+            {!mobile && glass && <NotesList notes={wsNotesAll} api={notesApi} current={noteId} filter={notesFilter} onFilter={setNotesFilter} onOpen={(id, find) => openNote(id, find)} onNew={() => newNote()} phone={false} part="list" />}
             {(!mobile || noteId) && (
               <NoteEditor
                 note={wsNotesAll.find((n) => n.id === noteId)}

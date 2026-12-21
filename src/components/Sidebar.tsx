@@ -25,7 +25,7 @@ import { t, tx } from '../i18n';
 import type { MailState } from '../mailStatus';
 import { InboxSwitcher } from './mail/InboxSwitcher';
 
-import { teamV2 } from '../surface';
+import { glass } from '../surface';
 export const FOLDERS: { id: FolderId; icon: LucideIcon }[] = [
   { id: 'inbox', icon: Inbox },
   { id: 'starred', icon: Star },
@@ -43,8 +43,8 @@ export const FOLDERS: { id: FolderId; icon: LucideIcon }[] = [
 /** v2 (board 06.10): six folders show; the rest fold under More with the extra views, so labels and projects stay in
  *  reach. Nothing is removed, and More opens by itself while one of them is in use. */
 const V2_PINNED_FOLDERS: FolderId[] = ['inbox', 'starred', 'snoozed', 'sent', 'drafts', 'archive'];
-const PINNED_FOLDERS = teamV2 ? FOLDERS.filter((f) => V2_PINNED_FOLDERS.includes(f.id)).sort((a, b) => V2_PINNED_FOLDERS.indexOf(a.id) - V2_PINNED_FOLDERS.indexOf(b.id)) : FOLDERS;
-const MORE_FOLDERS = teamV2 ? FOLDERS.filter((f) => !V2_PINNED_FOLDERS.includes(f.id)) : [];
+const PINNED_FOLDERS = glass ? FOLDERS.filter((f) => V2_PINNED_FOLDERS.includes(f.id)).sort((a, b) => V2_PINNED_FOLDERS.indexOf(a.id) - V2_PINNED_FOLDERS.indexOf(b.id)) : FOLDERS;
+const MORE_FOLDERS = glass ? FOLDERS.filter((f) => !V2_PINNED_FOLDERS.includes(f.id)) : [];
 
 /** A mail folder's name in the person's language: the sidebar, the list's title, the phone's switcher. */
 export function folderName(id: FolderId): string {

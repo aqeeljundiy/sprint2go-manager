@@ -1,3 +1,4 @@
+import { SetCards } from './SettingsV2';
 import { useEffect, useRef, useState } from 'react';
 import { usePhone } from '../mobile/media';
 import { EditScreen, GField, GRow, Group } from './ui/Grouped';
@@ -183,7 +184,7 @@ export function PhoneMailApps({ ws, canManage, onWorkspace, toast }: { ws: Works
 
   // The title and intro sit straight in the section (a phone's screen title takes their place); the rest reacts to its width.
   return (
-    <>
+    <SetCards>
       <h2>{t('Phone mail apps')}</h2>
       <p className="set-intro">{t('Read and send your sprint2go mail in iPhone Mail, Gmail, Outlook or Thunderbird. Reading, moving and deleting there changes the same mail here.')}</p>
       <div className="pm">
@@ -461,6 +462,6 @@ export function PhoneMailApps({ ws, canManage, onWorkspace, toast }: { ws: Works
           </div>
         )}
       </div>
-    </>
+    </SetCards>
   );
 }

@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { setStored, store, useStored } from './store';
 import { server } from './sync';
 import type { Lang } from './i18n';
-import { v2 } from './surface';
+import { glass } from './surface';
 
 export type ThemePref = 'light' | 'dark' | 'system';
 export type Density = 'comfortable' | 'compact';
 export type UiScale = 100 | 115 | 125 | 130;
-/** v2 is drawn at 100% (the boards); v1, the backup at /v1, keeps its 125%. A size someone picked always wins. */
-export const DEFAULT_SCALE: UiScale = v2 ? 100 : 125;
+/** Clear glass (/v2) is drawn at 100% (the boards); the app at / and v1 keep 125%. A size someone picked always wins. */
+export const DEFAULT_SCALE: UiScale = glass ? 100 : 125;
 
 export interface Settings {
   name: string;

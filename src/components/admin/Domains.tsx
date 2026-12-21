@@ -1,3 +1,4 @@
+import { SetCards } from '../SettingsV2';
 // Settings, Domains: every domain the company has, the Google Workspace way. One is primary (new people get their
 // address there by default, and Email delivery shows its records); mailboxes, shared inboxes and addresses can live on
 // any of them. Records and checks come from the mail engine (/api/mail/setup and /api/mail/check, per domain); the save
@@ -339,7 +340,7 @@ export function DomainsSection({ ws, canManage, onWorkspace }: { ws: Workspace; 
     toastUndo(t('{domain} removed', { domain: d }), () => onWorkspace(before));
   };
   return (
-    <>
+    <SetCards>
       <h2>{t('Domains')}</h2>
       <p className="set-intro">{t('Every domain {company} uses for email. People, shared inboxes and addresses can be on any of them. New addresses start on the primary domain.', { company: ws.name || t('the company') })}</p>
       {!canManage && <p className="modal-note">{t('Only owners and admins can change domains.')}</p>}
@@ -402,6 +403,6 @@ export function DomainsSection({ ws, canManage, onWorkspace }: { ws: Workspace; 
         </button>
       )}
       {adding && <AddDomain ws={ws} onWorkspace={onWorkspace} onClose={() => setAdding(false)} />}
-    </>
+    </SetCards>
   );
 }

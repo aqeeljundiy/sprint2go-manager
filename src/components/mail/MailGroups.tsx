@@ -1,3 +1,4 @@
+import { SetCards } from '../SettingsV2';
 import { useEffect, useState } from 'react';
 import { Inbox, Plus, Users, UsersRound, X } from 'lucide-react';
 import type { MailGroup, User, Workspace } from '../../types';
@@ -51,7 +52,7 @@ export function MailGroups({ ws, users, me, toast }: { ws: Workspace; users: Use
     toast(done);
   };
   return (
-    <>
+    <SetCards>
       <h2>{t('Groups & shared inboxes')}</h2>
       <p className="set-intro">{t('An address like sales@ that reaches several people. A group sends a copy to each person’s own inbox; a shared inbox keeps one copy everyone works from, and each conversation can be given to one person.')}</p>
       <SmoothHeight>
@@ -117,7 +118,7 @@ export function MailGroups({ ws, users, me, toast }: { ws: Workspace; users: Use
           />
         </Layer>
       )}
-    </>
+    </SetCards>
   );
 }
 

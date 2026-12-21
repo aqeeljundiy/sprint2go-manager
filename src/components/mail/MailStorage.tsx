@@ -1,3 +1,4 @@
+import { SetCards } from '../SettingsV2';
 import { useEffect, useState } from 'react';
 import { HardDrive, Paperclip, ShieldAlert, Trash2 } from 'lucide-react';
 import type { Workspace } from '../../types';
@@ -58,7 +59,7 @@ export function MailStorage({ ws, onDelete, onEmpty, onOpen }: { ws: Workspace; 
   const toggle = (id: string) => setPicked((p) => (p.has(id) ? new Set([...p].filter((x) => x !== id)) : new Set([...p, id])));
   const pickedHeld = [...picked].some((id) => held(d?.largest.find((x) => x.threadId === id)?.accountId ?? d?.attachments.find((x) => x.threadId === id)?.accountId ?? ''));
   return (
-    <>
+    <SetCards>
       <h2>{t('Mail storage')}</h2>
       <p className="set-intro">{t('Your mail counts toward the company’s storage, with Drive. Delete what you don’t need: big emails, old attachments, Spam and Trash.')}</p>
       <SmoothHeight>
@@ -178,6 +179,6 @@ export function MailStorage({ ws, onDelete, onEmpty, onOpen }: { ws: Workspace; 
         )}
       </SmoothHeight>
       {confirmEmpty.menu}
-    </>
+    </SetCards>
   );
 }
