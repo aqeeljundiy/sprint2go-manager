@@ -33,7 +33,7 @@ const AREAS = [
   ['settings', /^src\/settings\.ts$|^src\/components\/(SettingsPage|SettingsPhone|settingsList|NotificationSettings|HelpSection|OutOfOffice|WorkspaceForms|ConnectedApps|AiAppsPage|EmailSetupGuide|PhoneMailApps|LanguagePicker)\.tsx?$|^src\/components\/(admin|imports)\/|^src\/data\/(pricing|aiCatalog|aiModels)\.ts$/],
   ['auth', /^src\/components\/(SignIn|SignInGlass|TwoStep)\.tsx$/],
   ['home', /^src\/components\/HomeView\.tsx$|^src\/components\/home\/|^src\/needsYou\.ts$/],
-  ['onboarding', /^src\/components\/Onboarding\.tsx$/],
+  ['onboarding', /^src\/components\/(Onboarding|SetupGlass)\.tsx$/],
   ['mail', /^src\/components\/(Reader|Compose|MessageList|Sidebar|RecipientInput|BlockDialog|TempAddress|TrackingDashboard|TrackingPanel|AIWriter|InviteCard)\.tsx$|^src\/components\/mail\/|^src\/(mailRules|tracking|inviteTimes|identity)\.ts$|^src\/data\/mock\.ts$/],
   ['calendar', /^src\/components\/calendar\/|^src\/(repeat|recurrence)\.ts$|^src\/components\/(CalendarView|CalendarSidebar|EventEditor|ConnectCalendar|HolidayCountries)\.tsx$|^src\/(calendarUtils|calendarLink|holidayDays|holidayRegions)\.ts$|^src\/data\/(calendar|holidays)\.ts$/],
   ['notes', /^src\/components\/notes\/|^src\/components\/(NotesApp|RichEditor)\.tsx$|^src\/data\/notes\.ts$/],

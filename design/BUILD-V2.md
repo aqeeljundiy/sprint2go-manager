@@ -121,6 +121,14 @@ are answered, the code keeps today's behaviour and the boards' placeholders stay
   keeping a plan picked on the landing page (sign-up doesn't take a plan yet). Checked at 1440, 1024, 768 and 375, in
   English and Indonesian, light and dark. The two-step screens use the same card but weren't seen live (no local
   account with two-step on).
+- Phase 7, company setup (boards 08.14 to 08.22), on /v2 and /admin/v2 only (`src/components/SetupGlass.tsx`,
+  `src/setupMark.ts`, styles in `src/v2-auth.css`; the app at / keeps its own wizard): a welcome card first (the setup
+  no longer opens by itself), then six steps with a step list: Company, Apps, Email, Calendar, Team and Plan. The
+  company is made when step 1 ends, so closing never loses it and later steps save for real: calendar links are added
+  on the server, public holidays go on for everyone, invites give a link to copy (not emailed yet). Where the setup
+  stopped is kept in this browser and it opens there again; skipped steps stay in Home's Finish setting up. New field:
+  company size. Industries stay the existing six. No trial reminder is promised (none exists yet). Checked at 1440,
+  1024 and 375, English and Indonesian, light and dark.
 - The browser's own controls follow the system on every surface (`src/system.css`): thin round scrollbars without
   arrows, sliders, number fields without spinners, the search clear button, colour wells, the fold arrow of
   `<details>`, autofill and text selection.

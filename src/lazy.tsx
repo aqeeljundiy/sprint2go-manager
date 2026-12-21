@@ -17,6 +17,8 @@ function split<P extends object>(load: () => Promise<ComponentType<P>>) {
 
 export const SettingsPage = split(() => import('./components/SettingsPage').then((m) => m.SettingsPage));
 export const Onboarding = split(() => import('./components/Onboarding').then((m) => m.Onboarding));
+export const GlassSetup = split(() => import('./components/SetupGlass').then((m) => m.GlassSetup));
+export const GlassWelcome = split(() => import('./components/SetupGlass').then((m) => m.GlassWelcome));
 export const ClientApp = split(() => import('./components/ClientApp').then((m) => m.ClientApp));
 export const SharedHome = split(() => import('./components/SharedHome').then((m) => m.SharedHome));
 export const DriveView = split(() => import('./components/DriveView').then((m) => m.DriveView));

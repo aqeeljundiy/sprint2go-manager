@@ -50,9 +50,9 @@ export function SourceMark({ source, size: asked = 22 }: { source: CalendarSourc
 const COLORS = ['#4285f4', '#0078d4', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#0ea5e9', '#dc2626'];
 
 /** Where each calendar app keeps its private link. */
-type HowTo = 'google' | 'outlook' | 'apple';
+export type HowTo = 'google' | 'outlook' | 'apple';
 // The apps' own menu names stay as they show them (in English), in quotes.
-const HOW_TO: Record<HowTo, { name: string; steps: () => string[] }> = {
+export const HOW_TO: Record<HowTo, { name: string; steps: () => string[] }> = {
   google: {
     name: 'Google',
     steps: () => [

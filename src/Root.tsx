@@ -21,7 +21,8 @@ import './components/chat/chat.css';
 import { clientActions } from './clientActions';
 import { accessFor, afterEnd, clientInbox, portalsFor } from './clientView';
 import { WorkspaceSwitcher } from './components/WorkspaceSwitcher';
-import { ActingBanner, AdminApp, ClientApp, ConnectApp, Onboarding, SharedHome } from './lazy';
+import { ActingBanner, AdminApp, ClientApp, ConnectApp, GlassSetup, GlassWelcome, Onboarding, SharedHome } from './lazy';
+import { setupMark } from './setupMark';
 // The team app is v2 (at / since 15 Nov 2026; built 13 Nov): v1's own screens with the v2 layer on top (src/surface.ts,
 // docs/v1-checklist.md), and the operator console at /admin the same way. v1 is kept as the backup at /v1 and /admin/v1.
 import { appHome, glass } from './surface';
@@ -382,10 +383,30 @@ function NoWorkspace({ email, onBack }: { email: string; onBack: () => void }) {
   );
 }
 
+/**
+ * Clear glass makes the company when step 1 of the setup ends (SetupGlass.tsx). The app then opens and carries on
+ * from step 2, on the mark left in this browser.
+ */
+async function createCompany(me: string, w: Workspace): Promise<{ id?: string; error?: string }> {
+  const r = await fetch('/api/workspace', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workspace: w, users: [] }) }).catch(() => null);
+  if (!r) return { error: t('Couldn’t reach the server. Check your connection and try again.') };
+  const d = (await r.json().catch(() => ({}))) as { id?: string; error?: string };
+  if (!r.ok) return { error: d.error ? t(d.error) : t('Couldn’t create the workspace. Try again.') };
+  setupMark.set(me, d.id ?? w.id, 1);
+  location.replace(appHome);
+  return { id: d.id ?? w.id };
+}
+
+/** The setup on its own page, before there is a company (nothing to invite into or patch yet: step 1 only). */
+const SetupPage = ({ me, existingEmails, onClose }: { me: User; existingEmails: string[]; onClose: () => void }) => (
+  <GlassSetup me={me} existingEmails={existingEmails} onCreate={(w) => createCompany(me.id, w)} onPatch={() => {}} onInvite={async () => null} onPlans={() => {}} onClose={onClose} onDone={() => location.replace(appHome)} />
+);
+
 /** A brand-new account with no company and nothing shared with them yet: set up their company. */
 function FirstRun({ me, existingEmails }: { me: User; existingEmails: string[] }) {
   useSettings(me);
-  const [open, setOpen] = useState(true);
+  // Clear glass: the welcome card comes first and the setup opens from it (board 08.14).
+  const [open, setOpen] = useState(!glass);
   const demo = useDemoState();
   const [opening, setOpening] = useState<string | null>(null); // null, 'busy', or why it didn't open
   useEffect(() => void (document.title = product.name), []); // back here from the demo company: its name goes
@@ -397,6 +418,19 @@ function FirstRun({ me, existingEmails }: { me: User; existingEmails: string[] }
     setOpen(false);
     await reloadAll().catch(() => {});
   };
+  if (glass)
+    return open ? (
+      <SetupPage me={me} existingEmails={existingEmails} onClose={() => setOpen(false)} />
+    ) : (
+      <GlassWelcome
+        me={me}
+        demo={demo?.allowed && demo.state !== 'on' ? { label: demo.state === 'hidden' ? t('Show the demo company') : t('Look around a demo company first') } : null}
+        opening={opening}
+        onSetUp={() => setOpen(true)}
+        onDemo={() => void lookAround()}
+        onSignOut={() => void signOut()}
+      />
+    );
   return (
     <div className="signin">
       <div className="signin-card">
@@ -475,7 +509,11 @@ function ClientRoot({ me }: { me: User }) {
   useAppLanguage(settings.language, undefined); // a guest's own pick, else their device's (never the inviting company's default)
   if (!portal || !ws || !client) return <FirstRun me={me} existingEmails={users.map((u) => u.email.toLowerCase())} />;
   const start = (
-    starting && (
+    starting && glass ? (
+      <div className="gx-setup-layer">
+        <SetupPage me={me} existingEmails={users.map((u) => u.email.toLowerCase())} onClose={() => setStarting(false)} />
+      </div>
+    ) : starting && (
       <Onboarding
         me={me}
         existingEmails={users.map((u) => u.email.toLowerCase())}

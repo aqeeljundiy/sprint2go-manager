@@ -428,6 +428,7 @@ export interface Workspace {
   permissions?: Partial<MemberPermissions>;
   whiteLabel?: WhiteLabel; // an agency running the app under its own brand
   industry?: Industry; // what the company does: picks the starter tables and brief templates
+  size?: CompanySize; // how many people work there, from the setup (Clear glass, board 08.15)
   holidays?: { country: string }; // public holidays in everyone's calendar (src/data/holidays.ts)
   /** Where the company is (an IANA name, Settings, General): when scheduled summaries are written, and the clock for
    *  digests and table rules when a person's own isn't known. Missing: Asia/Jakarta (src/jobTimes.ts). */
@@ -478,6 +479,8 @@ export interface DomainCheck {
   liveAt?: string;
 }
 
+/** How many people work at a company, as the setup asks it. */
+export type CompanySize = '1' | '2-5' | '6-10' | '11-30' | '31-80' | '80+';
 export type Industry = 'agency' | 'ecommerce' | 'consulting' | 'software' | 'events' | 'other';
 /** Shown with t(name) and t(hint) (docs/i18n.md). */
 export const INDUSTRIES: { id: Industry; name: string; hint: string }[] = [

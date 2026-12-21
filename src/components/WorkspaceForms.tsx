@@ -15,7 +15,7 @@ import { t, tn } from '../i18n';
 
 const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 
-const WORKSPACE_EMOJIS = ['🚀', '⚡', '🌿', '🎨', '💼', '🏢', '🔥', '✨', '🎯', '📦', '🧠', '🌍'];
+export const WORKSPACE_EMOJIS = ['🚀', '⚡', '🌿', '🎨', '💼', '🏢', '🔥', '✨', '🎯', '📦', '🧠', '🌍'];
 
 /** Logo picker + emoji icon + brand colour, shared by "new workspace" and settings. */
 export function BrandFields({

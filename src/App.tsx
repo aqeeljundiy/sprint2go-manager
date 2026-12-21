@@ -1,6 +1,8 @@
 import { TabDefaultsCtx } from './components/ui/TabBar';
 import { teamV2, glass } from './surface';
-import { Assistant, BlockDialog, BrainDump, CalendarView, ClientApp, ConnectCalendar, DriveView, EndClientDialog, EventEditor, MeetSidebar, MeetView, NewTeamDialog, NoteEditor, NotesList, QuickNote, Onboarding, SendBotDialog, SettingsPage, ShareDialog, SharedHome, SharedPage, TableScreen, TeamPage, TeamsHome, TeamsSidebar, TemplateDialog, TrackingDashboard, VaultSidebar, VaultView } from './lazy';
+import { setupMark } from './setupMark';
+import { Layer } from './components/ui/Layer';
+import { Assistant, BlockDialog, BrainDump, CalendarView, ClientApp, ConnectCalendar, DriveView, EndClientDialog, EventEditor, MeetSidebar, MeetView, NewTeamDialog, NoteEditor, NotesList, QuickNote, Onboarding, GlassSetup, SendBotDialog, SettingsPage, ShareDialog, SharedHome, SharedPage, TableScreen, TeamPage, TeamsHome, TeamsSidebar, TemplateDialog, TrackingDashboard, VaultSidebar, VaultView } from './lazy';
 import { NewTableDialog, TablesHome, TablesSidebar, makeTable } from './components/tables/TablesApp';
 import type { TeamActions } from './components/teams/TeamsApp';
 import type { TemplateId } from './components/tables/fields';
@@ -398,6 +400,8 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   }, [ws.id, ws.ai]);
   const [activeAccount, setActiveAccount] = useState<string>('all');
   const [newWs, setNewWs] = useState(false);
+  // Clear glass: the company setup carries on from where it stopped (made at step 1, SetupGlass.tsx).
+  const [setupAt, setSetupAt] = useState(() => (glass ? setupMark.get(user.id) : null));
   const [newAcct, setNewAcct] = useState(false);
   const [removeAcct, setRemoveAcct] = useState<Account | null>(null); // asking what happens to its mail
   // Throwaway addresses: the dialog (new or editing one) and the little menu on each.
@@ -431,6 +435,22 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   }, [ws, portalKey]); // also when coming back from a client portal (it uses the other company's brand)
 
   const patchWorkspace = (id: string, patch: Partial<Workspace>) => setWorkspaces((list) => list.map((w) => (w.id === id ? { ...w, ...patch } : w)));
+  /** A new company from inside the app: saved, with starter tables for what it does and a #general channel. */
+  const addCompany = (w: Workspace, newUsers: User[]) => {
+    setWorkspaces((list) => [...list, w]);
+    // Starter tables for what the company does, so Tables isn't empty on day one (named in the maker's language).
+    const starters: Record<string, { name: string; template: TemplateId }[]> = {
+      agency: [{ name: t('Leads'), template: 'leads' }, { name: t('Content pipeline'), template: 'pipeline' }],
+      ecommerce: [{ name: t('Customers'), template: 'leads' }, { name: t('Product launches'), template: 'pipeline' }],
+      consulting: [{ name: t('Prospects'), template: 'leads' }, { name: t('Engagements'), template: 'tracker' }],
+      software: [{ name: t('Roadmap'), template: 'pipeline' }, { name: t('Bugs'), template: 'tracker' }],
+      events: [{ name: t('Sponsors'), template: 'leads' }, { name: t('Vendors'), template: 'tracker' }],
+    };
+    const made = (starters[w.industry ?? ''] ?? []).map((d) => makeTable(d, w.id, user.id));
+    if (made.length) setTables((ts) => [...ts, ...made]);
+    // Every company starts with a #general channel for the whole team.
+    setChannels((cs) => [...cs, { id: uid(), workspaceId: w.id, kind: 'channel', name: 'general', members: [...w.members.map((m) => m.userId), ...newUsers.map((u) => u.id).filter((id) => !w.members.some((m) => m.userId === id))], topic: 'Everyone at ' + w.name }]);
+  };
   const mobile = useMedia(PHONE);
 
   // Shell
@@ -6517,7 +6537,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
           onClose={closeCompose}
         />
       )}
-      {previewOnboarding && <Onboarding preview me={user} existingEmails={[]} onCreate={() => {}} onClose={() => (setPreviewOnboarding(false), new URLSearchParams(location.search).has('preview') && history.replaceState(null, '', location.pathname))} />}
+      {previewOnboarding && !glass && <Onboarding preview me={user} existingEmails={[]} onCreate={() => {}} onClose={() => (setPreviewOnboarding(false), new URLSearchParams(location.search).has('preview') && history.replaceState(null, '', location.pathname))} />}
       {tempDialog && (
         <TempAddressDialog
           ws={ws}
@@ -6557,26 +6577,46 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
         </Popover>
       )}
       {resettingDemo && inSandbox && <ResetDemoDialog onReset={resetDemo} onClose={() => setResettingDemo(false)} />}
-      {newWs && (
+      {glass && (newWs || previewOnboarding || (setupAt && allWorkspaces.some((w) => w.id === setupAt.ws))) && (
+        <Layer>
+          <div className="gx-setup-layer">
+            <GlassSetup
+              me={user}
+              preview={previewOnboarding && !newWs && !setupAt}
+              existingEmails={allUsers.map((u) => u.email.toLowerCase())}
+              people={allUsers}
+              workspace={setupAt ? allWorkspaces.find((w) => w.id === setupAt.ws) : undefined}
+              start={setupAt?.step ?? 0}
+              onCreate={async (w) => {
+                addCompany(w, []);
+                setSetupAt({ ws: w.id, step: 1 });
+                setNewWs(false);
+                return { id: w.id };
+              }}
+              onPatch={patchWorkspace}
+              onInvite={inviteUser}
+              onPlans={() => (setupMark.clear(user.id), setSetupAt(null), setNewWs(false), setPreviewOnboarding(false), setSettingsSection('billing'), go('settings'))}
+              onClose={() => (setupMark.clear(user.id), setSetupAt(null), setNewWs(false), setPreviewOnboarding(false))}
+              onDone={() => {
+                const made = setupAt && allWorkspaces.find((w) => w.id === setupAt.ws);
+                setupMark.clear(user.id);
+                setSetupAt(null);
+                setNewWs(false);
+                setPreviewOnboarding(false);
+                if (made) (switchWorkspace(made.id), go('home'), showToast({ text: t('{name} is ready', { name: made.name }) }));
+              }}
+            />
+          </div>
+        </Layer>
+      )}
+      {newWs && !glass && (
         <Onboarding
           me={user}
           existingEmails={allUsers.map((u) => u.email.toLowerCase())}
           onClose={() => setNewWs(false)}
           onCreate={(w, newUsers) => {
             newUsers.forEach(onInvite);
-            setWorkspaces((list) => [...list, w]);
-            // Starter tables for what the company does, so Tables isn't empty on day one (named in the maker's language).
-            const starters: Record<string, { name: string; template: TemplateId }[]> = {
-              agency: [{ name: t('Leads'), template: 'leads' }, { name: t('Content pipeline'), template: 'pipeline' }],
-              ecommerce: [{ name: t('Customers'), template: 'leads' }, { name: t('Product launches'), template: 'pipeline' }],
-              consulting: [{ name: t('Prospects'), template: 'leads' }, { name: t('Engagements'), template: 'tracker' }],
-              software: [{ name: t('Roadmap'), template: 'pipeline' }, { name: t('Bugs'), template: 'tracker' }],
-              events: [{ name: t('Sponsors'), template: 'leads' }, { name: t('Vendors'), template: 'tracker' }],
-            };
-            const made = (starters[w.industry ?? ''] ?? []).map((d) => makeTable(d, w.id, user.id));
-            if (made.length) setTables((ts) => [...ts, ...made]);
-            // Every company starts with a #general channel for the whole team.
-            setChannels((cs) => [...cs, { id: uid(), workspaceId: w.id, kind: 'channel', name: 'general', members: w.members.map((m) => m.userId), topic: 'Everyone at ' + w.name }]);
+            addCompany(w, newUsers);
             setNewWs(false);
             setWsId(w.id);
             setActiveAccount('all');

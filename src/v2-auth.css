@@ -792,3 +792,1004 @@
 .gx-top .s2g-mark rect {
   fill: var(--brand);
 }
+
+/* ==========================================================================
+   The company setup (boards 08.14 to 08.22, src/components/SetupGlass.tsx): the step list on the left, the step on
+   the right, one button row at the bottom. On a phone: one step per screen, a progress bar, the button at the bottom.
+   ========================================================================== */
+
+/* Inside the app it covers everything (the company is made at step 1, the app opens behind it). */
+.gx-setup-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  overflow: auto;
+  background: var(--bg);
+  animation: gx-fade var(--dur-in) var(--ease-out-motion) backwards;
+}
+@keyframes gx-fade {
+  from {
+    opacity: 0;
+  }
+}
+.gx-ticks {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gx-ticks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text);
+}
+.gx-ticks svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ok);
+}
+.gx-card .gx-ticks + .gx-push {
+  margin-top: 24px;
+}
+p.gx-rule {
+  margin: 20px 0 0;
+}
+
+.gx-setup {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  width: min(100%, 1080px);
+  min-height: min(640px, calc(100dvh - 160px));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-lg);
+  animation: gx-in var(--dur-in) var(--ease-out-motion) backwards;
+}
+
+/* ---------- the step list ---------- */
+.gx-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 24px 16px;
+  border-right: 1px solid var(--line);
+}
+.gx-steps h2 {
+  margin: 0;
+  padding: 0 8px;
+  font: 700 15px/20px var(--font);
+  color: var(--text);
+}
+.gx-steps > .gx-hint {
+  padding: 0 8px;
+}
+.gx-steps ol {
+  display: grid;
+  gap: 2px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gx-steps li button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: 500 14px var(--font);
+  color: var(--text-2);
+  text-align: left;
+  transition: background 0.15s, color 0.15s;
+}
+.gx-steps li button:not(:disabled) {
+  cursor: pointer;
+}
+.gx-steps li button:not(:disabled):hover {
+  background: var(--hover);
+}
+.gx-steps li button:disabled {
+  opacity: 1;
+}
+.gx-steps li b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+.gx-steps li span {
+  flex: 1;
+}
+.gx-steps li small {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.gx-steps li.on button {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+.gx-steps li.on b {
+  border-color: var(--text);
+}
+.gx-steps li.done button {
+  color: var(--text);
+}
+.gx-steps li.done b {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--on-accent-fill);
+}
+.gx-steps .gx-note {
+  margin: 16px 8px 0;
+}
+.gx-trial {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: auto 0 0;
+  padding: 16px 8px 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--text-2);
+}
+.gx-trial svg {
+  flex: none;
+  color: var(--ai);
+}
+
+/* ---------- the step ---------- */
+.gx-step {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 28px 32px 24px;
+}
+.gx-step > .smooth-height,
+.gx-step > div:not(.gx-phonebar):not(.gx-progress) {
+  min-width: 0;
+}
+.gx-kicker {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.gx-step h1 {
+  margin: 0;
+  font: 700 24px/32px var(--font);
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.gx-phonebar,
+.gx-progress {
+  display: none;
+}
+.gx-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  margin-top: 24px;
+}
+.gx-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.gx-split > .gx-col + .gx-col {
+  padding-left: 32px;
+  border-left: 1px solid var(--line);
+}
+.gx-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.gx-col > .gx-label:not(:first-child) {
+  margin-top: 8px;
+}
+.gx-guide h3 {
+  margin: 0;
+  font: 600 15px/20px var(--font);
+  color: var(--text);
+}
+.gx-guide > .gx-hint {
+  margin-top: -8px;
+}
+.gx-step-err {
+  margin-top: 16px;
+}
+.gx-step-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 24px;
+}
+.gx-step-foot .spacer {
+  flex: 1;
+}
+.gx-step-foot .ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gx-step-foot .primary-btn {
+  min-height: 36px;
+  padding: 0 18px;
+  border-radius: 999px;
+}
+
+/* chips: the company size */
+.gx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gx-chips button {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--surface);
+  font: 500 13px var(--font);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.gx-chips button:hover {
+  background: var(--hover);
+}
+.gx-chips button.on {
+  border-color: var(--text);
+  color: var(--text);
+  box-shadow: inset 0 0 0 0.5px var(--text);
+}
+/* what the company does */
+.gx-industries {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+}
+.gx-industries button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: 500 13.5px/18px var(--font);
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.gx-industries button:hover {
+  background: var(--hover);
+}
+.gx-industries button.on {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+.gx-industries svg {
+  flex: none;
+}
+.gx-industries span {
+  flex: 1;
+}
+/* a checkbox with a title and a line */
+.gx-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+.gx-check strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.gx-check small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--text-3);
+}
+.gx-box-tick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1px solid var(--field-stroke);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--on-accent-fill);
+  transition: background 0.15s, border-color 0.15s;
+}
+.gx-check.on .gx-box-tick {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+}
+.gx-check:focus-visible {
+  outline: none;
+}
+.gx-check:focus-visible .gx-box-tick {
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+/* logo and colour, small */
+.gx-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gx-brand-logo {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+}
+.gx-brand-logo:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.gx-emojis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 8px;
+}
+.gx-emojis button,
+.gx-emojis input {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.gx-emojis button:hover,
+.gx-emojis button.on {
+  background: var(--surface-2);
+}
+.gx-emojis input {
+  border: 1px solid var(--field-stroke);
+  cursor: text;
+}
+.gx-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.gx-swatches button,
+.gx-swatch-custom {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: box-shadow 0.15s;
+}
+.gx-swatches button.on,
+.gx-swatch-custom.on {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
+}
+.gx-swatches button:focus-visible,
+.gx-swatch-custom:focus-within {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
+}
+.gx-swatch-custom {
+  border: 1px dashed var(--line-2);
+  color: var(--text-2);
+}
+.gx-swatch-custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.gx-ticks li,
+.gx-check small {
+  text-wrap: pretty;
+}
+
+/* the email guide inside the setup card: no box of its own, step names wrap instead of being cut */
+.gx-guide .esg-steps {
+  flex-wrap: wrap;
+  gap: 4px;
+  overflow: visible;
+}
+.gx-guide .esg-steps button {
+  flex: none;
+  padding: 4px 10px 4px 4px;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+}
+.gx-guide .esg-steps button:hover {
+  background: var(--hover);
+}
+.gx-guide .esg-steps button.on {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.gx-guide .esg-steps button.done b {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.gx-guide .esg-card {
+  min-height: 176px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* apps with their switches */
+.gx-apps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 32px;
+  margin-top: 24px;
+}
+.gx-app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 14px;
+  color: var(--text);
+}
+.gx-app > svg {
+  flex: none;
+  color: var(--text-2);
+}
+.gx-app > span {
+  flex: 1;
+  min-width: 0;
+}
+.gx-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.gx-meet {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.gx-meet .gx-col {
+  gap: 12px;
+}
+
+/* radio lists */
+.gx-radios {
+  display: grid;
+  gap: 2px;
+}
+.gx-radio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: 500 14px var(--font);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.gx-radio:hover {
+  background: var(--hover);
+}
+.gx-radio.on {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.gx-radio > svg {
+  flex: none;
+  color: var(--text-2);
+}
+.gx-radio-text {
+  flex: 1;
+  min-width: 0;
+}
+.gx-dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--field-stroke);
+  border-radius: 50%;
+  background: var(--surface);
+  transition: border-width 0.15s, border-color 0.15s;
+}
+.gx-radio.on .gx-dot {
+  border-width: 5px;
+  border-color: var(--accent-fill);
+}
+.gx-radio:focus-visible,
+.gx-industries button:focus-visible,
+.gx-chips button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.gx-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--hover);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.gx-tag.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.gx-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ok);
+}
+.gx-row-end {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gx-row-end .ghost-btn {
+  flex: none;
+}
+.gx-guide .segmented {
+  align-self: flex-start;
+}
+/* how to find a calendar's private link */
+.gx-howto {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gx-howto li {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-2);
+}
+.gx-howto b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  font-size: 11px;
+  color: var(--text);
+}
+
+/* the team */
+.gx-team {
+  display: flex;
+  flex-direction: column;
+  margin-top: 24px;
+}
+.gx-team-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) 128px minmax(152px, auto);
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+  color: var(--text);
+}
+.gx-team-row.mix {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) 112px 140px minmax(152px, auto);
+}
+.gx-team-head {
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.gx-team-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.gx-team-who strong {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gx-team-mail {
+  overflow: hidden;
+  color: var(--text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gx-team-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.gx-team-link > .icon-btn {
+  margin-left: auto;
+}
+.gx-team-link .ghost-btn,
+.gx-team-new .ghost-btn,
+.gx-team-foot .ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gx-team-new {
+  padding: 8px 0;
+  border-bottom: 0;
+}
+.gx-team-new input {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--field-stroke);
+  border-radius: 10px;
+  background: var(--surface);
+  font: 400 13.5px var(--font);
+  color: var(--text);
+}
+.gx-team-new input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.gx-team-new input[aria-invalid] {
+  border-color: var(--danger);
+}
+.gx-team-new > .ghost-btn {
+  justify-self: end;
+}
+.gx-team > .gx-err,
+.gx-team > .gx-hint {
+  margin-top: 4px;
+}
+.gx-team-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.gx-team-foot .gx-hint {
+  margin-left: auto;
+  text-align: right;
+}
+
+/* a person's role in their row: a plain pick, not a framed box inside the card */
+.gx-team-row:not(.gx-team-new) > .sel {
+  padding-left: 8px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.gx-team-own,
+.gx-team-head > :nth-child(3) {
+  padding-left: 8px;
+}
+.gx-team-row:not(.gx-team-new) > .sel:hover,
+.gx-team-row:not(.gx-team-new) > .sel.open {
+  background: var(--hover);
+}
+
+/* the plan */
+.gx-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--warn-soft);
+  color: var(--text);
+}
+.gx-warn > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.gx-warn strong {
+  display: block;
+  font-size: 13.5px;
+}
+.gx-warn small {
+  display: block;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--text-2);
+}
+.gx-timeline {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gx-timeline li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 0 0 20px 28px;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--text-2);
+}
+.gx-timeline li::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 3px;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.gx-timeline li.on::before {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+}
+.gx-timeline li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 20px;
+  bottom: 2px;
+  left: 8px;
+  width: 1px;
+  background: var(--line);
+}
+.gx-timeline strong {
+  font-weight: 600;
+  color: var(--text);
+}
+.gx-guide .gx-ticks {
+  margin-top: 0;
+}
+
+@media (max-width: 1099px) {
+  .gx-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .gx-split > .gx-col + .gx-col {
+    padding: 24px 0 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .gx-apps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 899px) {
+  .gx-setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gx-steps {
+    display: none;
+  }
+  .gx-phonebar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: -8px 0 8px -8px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .gx-phonebar > span {
+    flex: 1;
+  }
+  .gx-phonebar .gx-back {
+    margin: 0;
+  }
+  .gx-progress {
+    display: block;
+    height: 4px;
+    margin-bottom: 24px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .gx-progress span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent-fill);
+    transition: width 0.25s var(--ease-out-motion);
+  }
+  .gx-kicker,
+  .gx-step-back {
+    display: none;
+  }
+  .gx-team-row,
+  .gx-team-row.mix {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'who link' 'mail role';
+    gap: 2px 12px;
+    padding: 10px 0;
+  }
+  .gx-team-head {
+    display: none;
+  }
+  .gx-team-who {
+    grid-area: who;
+  }
+  .gx-team-mail {
+    grid-area: mail;
+    font-size: 12.5px;
+  }
+  .gx-team-row > :nth-child(3) {
+    grid-area: role;
+    justify-self: end;
+  }
+  .gx-team-row.mix > :nth-child(4) {
+    display: none;
+  }
+  .gx-team-link {
+    grid-area: link;
+  }
+  .gx-team-new,
+  .gx-team-new.mix {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+    gap: 8px;
+  }
+  .gx-team-new > * {
+    grid-area: auto !important;
+    justify-self: stretch !important;
+  }
+}
+@media (max-width: 767px) {
+  .gx-setup-layer {
+    background: var(--surface);
+  }
+  .gx-setup {
+    flex: 1;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .gx-main:has(.gx-setup) {
+    display: flex;
+    flex-direction: column;
+  }
+  .gx-step {
+    padding: 0;
+  }
+  .gx-step h1 {
+    font-size: var(--fs-display);
+    line-height: 30px;
+  }
+  .gx-apps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gx-step-foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .gx-step-foot .spacer,
+  .gx-step-foot .gx-skip {
+    display: none;
+  }
+  .gx-step-foot .gx-plans {
+    justify-content: center;
+    min-height: 44px;
+  }
+  .gx-step-foot .primary-btn {
+    min-height: 44px;
+  }
+  .gx-chips button,
+  .gx-industries button,
+  .gx-radio,
+  .gx-team-new input {
+    min-height: 44px;
+  }
+  .gx-team-new input {
+    font-size: var(--fs-field);
+  }
+  .gx-swatches {
+    gap: 12px;
+  }
+  .gx-swatches button,
+  .gx-swatch-custom {
+    width: 32px;
+    height: 32px;
+  }
+  .gx-swatches button::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+  .gx-emojis button,
+  .gx-emojis input {
+    width: 44px;
+    height: 44px;
+  }
+  .gx-phonebar .link-btn {
+    position: relative;
+  }
+  .gx-team-foot .gx-hint {
+    margin-left: 0;
+    text-align: left;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gx-setup-layer,
+  .gx-setup {
+    animation: none;
+  }
+  .gx-steps li button,
+  .gx-steps li b,
+  .gx-radio,
+  .gx-dot,
+  .gx-progress span,
+  .gx-chips button,
+  .gx-industries button {
+    transition: none;
+  }
+}
