@@ -2418,6 +2418,16 @@ html.s2glass[data-page='landing'] :focus-visible {
   min-height: 0;
   overflow: hidden;
 }
+/* In the story's fixed-height window a row that would only half fit wraps into a hidden second column,
+   so the list always ends on a whole row. */
+.gl-story-stage .gl-win-main > .gl-list {
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-content: flex-start;
+}
+.gl-story-stage .gl-win-main > .gl-list > * {
+  width: 100%;
+}
 .gl-list {
   display: flex;
   flex-direction: column;
