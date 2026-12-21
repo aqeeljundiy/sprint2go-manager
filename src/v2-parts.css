@@ -535,3 +535,33 @@
     margin-inline-end: calc((var(--sb-icon) - var(--sb-glyph, var(--sb-icon))) / 2 + var(--sp-2));
   }
 }
+
+/* Desktop sidebars, the two controls above Chat's rows: the search box and the view picker run edge to edge with the
+   rows (they were inset 8 on both sides), 36 high, with their icon in the 18 px column and their words on +38. And
+   an empty screen's two actions (New task, See Upcoming) sit 16 apart: a text link next to a filled button read as
+   touching at 8. */
+@media (min-width: 768px) {
+  :root.s2glass .sidebar:not(.collapsed) .chat-search-row {
+    width: 100%;
+    min-height: 36px;
+    margin: 0 0 var(--sp-2);
+    padding: 0 var(--sp-2);
+    gap: var(--sp-3);
+    font-size: 14px;
+  }
+  :root.s2glass .sidebar:not(.collapsed) .view-bar {
+    margin-inline: 0;
+  }
+  :root.s2glass .sidebar:not(.collapsed) .view-bar .sel {
+    min-height: 36px;
+    padding-inline: calc(var(--sp-2) - 1px); /* its 1 px border keeps the icon on the column */
+    gap: var(--sp-3);
+  }
+  :root.s2glass .sidebar:not(.collapsed) :is(.chat-search-row, .view-bar .sel) > svg:first-child {
+    flex: none;
+    margin-inline: calc((var(--sb-icon) - var(--sb-glyph, var(--sb-icon))) / 2);
+  }
+  :root.s2glass .empty-state > .empty-action {
+    column-gap: var(--sp-4);
+  }
+}

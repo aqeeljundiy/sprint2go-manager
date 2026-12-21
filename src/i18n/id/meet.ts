@@ -290,6 +290,7 @@ const id: Record<string, string> = {
   'The meeting refused to let the bot in': 'Rapat menolak bot masuk',
   'The meeting ended before the bot was let in': 'Rapat sudah selesai sebelum bot diizinkan masuk',
   'Nobody let the bot in': 'Tidak ada yang mengizinkan bot masuk',
+  'Couldn’t open the meeting link': 'Tautan rapat tidak bisa dibuka',
   // Meet in App.tsx: toasts
   'Notes ready for “{title}”': 'Notulen “{title}” sudah siap',
   'Meetings with {names} will be filed here': 'Rapat dengan {names} akan masuk ke folder ini',

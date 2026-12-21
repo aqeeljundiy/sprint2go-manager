@@ -154,6 +154,10 @@ const KEEP_LABEL = { video: mark('Video, audio and notes'), audio: mark('Audio a
 export const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
 const sizeOf = (mb: number) => (mb >= 1000 ? `${fmtNumber(mb / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} GB` : mb < 1 ? t('Under 1 MB') : `${fmtNumber(Math.round(mb))} MB`);
 /** A log line's time with seconds: "14:30:05" / "14.30.05". */
+/** What went wrong, in words people read: the recorder's own messages pass through; a raw browser or network error
+ * (page.goto: net::ERR_ABORTED at https://...) becomes one plain line, with the raw text kept for the tooltip. */
+const errorText = (e: string) =>
+  /::|ERR_|https?:\/\/|\bError\b|Timeout|\bat\s+\S+:\d/.test(e) ? t('Couldn’t open the meeting link') : t(e);
 const logTime = (at: string) => fmtDate(at, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 /** "45 min", "1 h 20 min" / "45 menit", "1 jam 20 menit". */
 const hoursOf = (min: number) => {
@@ -428,7 +432,7 @@ function MeetingRows({ list, clients, tasks, onOpen, onFile, showStatusDone = fa
                 {fullDate(m.at)}
                 {m.type ? ` · ${TYPE_LABEL[m.type]}` : ''}
                 {open ? ` · ${tn(open, '{n} open task', '{n} open tasks')}` : ''}
-                {m.error && <span className="m-err"> · {t(m.error)}</span>}
+                {m.error && <span className="m-err" title={m.error}> · {errorText(m.error)}</span>}
               </small>
             </span>
             {c && (
@@ -1132,7 +1136,7 @@ function MeetingPage(p: MeetProps & { m: Meeting }) {
         <h2 className={`m-title${m.title?.trim() ? '' : ' m-untitled'}`}>{meetingTitle(m)}</h2>
         <p className="m-sub">
           {fullDate(m.at)} · {m.platform === 'zoom' ? 'Zoom' : 'Google Meet'}
-          {m.error && <span className="m-err"> · {t(m.error)}</span>}
+          {m.error && <span className="m-err" title={m.error}> · {errorText(m.error)}</span>}
           {m.attendees.length ? ` · ${tn(m.attendees.length, '{n} invited', '{n} invited')}` : ''}
         </p>
         {live && <MeetSteps m={m} />}
