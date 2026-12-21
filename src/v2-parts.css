@@ -565,3 +565,9 @@
     column-gap: var(--sp-4);
   }
 }
+
+/* Meetings: a section heading after a list (Meetings under Your next calls) keeps the 24 above that every section
+   heading has; it sat 4 under the last call. */
+:root.s2glass .m-rows + .d-heading {
+  margin-top: var(--sp-6);
+}
