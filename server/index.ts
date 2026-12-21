@@ -4,7 +4,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createReadStream, createWriteStream, existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { once } from 'node:events';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, posix } from 'node:path';
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -1078,7 +1078,7 @@ function siteRedirect(req: IncomingMessage, res: ServerResponse, p: string) {
   if (host !== SITE_HOST) return false;
   const landingFile = /^\/(assets\/|favicon|apple-touch-icon|icon-|manifest\.webmanifest|robots\.txt|sw\.js$)/.test(p);
   // /api/caps too: the landing page reads it (invite-only hides "Start free"; the desktop download links).
-  if (p === '/' || p === '/welcome' || landingFile || p === '/api/pricing' || p === '/api/health' || p === '/api/caps') return false;
+  if (p === '/' || p === '/welcome' || p === '/v2' || p === '/v2/welcome' || landingFile || p === '/api/pricing' || p === '/api/health' || p === '/api/caps') return false;
   return to(`${PUBLIC_URL}${req.url ?? '/'}`);
 }
 const BOT_LIVE = new Set(['queued', 'joining', 'waiting_room', 'recording', 'stopping', 'processing']);
@@ -1289,7 +1289,8 @@ function oldV2Address(p: string): string | null {
   return null;
 }
 function serveStatic(req: IncomingMessage, res: ServerResponse, site = false) {
-  const path = normalize(decodeURIComponent((req.url ?? '/').split('?')[0])).replace(/^(\.\.[/\\])+/, '');
+  // posix: the same on Linux, and on Windows the routes below still see '/welcome', not '\\welcome'.
+  const path = posix.normalize(decodeURIComponent((req.url ?? '/').split('?')[0])).replace(/^(\.\.[/\\])+/, '');
   let file = join(DIST, path);
   // The marketing site has no service worker. One left from when the app lived at this address removes itself.
   if (site && path === '/sw.js') {
@@ -1340,11 +1341,13 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, site = false) {
     if (path === '/backlog' || path === '/backlog/') file = join(DIST, 'backlog', 'index.html');
   }
   // With a separate marketing site, the app's own address opens on sign-in, not the landing page.
-  if (((path === '/' && (site || (!SITE_HOST && !signedIn))) || path === '/welcome') && !branded) {
+  // Clear glass (/v2) has its own landing page, on the same rule; /v2/welcome always shows it.
+  const glassFront = (path === '/v2' && (site || (!SITE_HOST && !signedIn))) || path === '/v2/welcome';
+  if ((((path === '/' && (site || (!SITE_HOST && !signedIn))) || path === '/welcome') || glassFront) && !branded) {
     file = join(DIST, 'landing.html');
     // Counted here (no tracking script): where visitors came from, kept in a first-party cookie until they sign up.
     const source = visitSource(req);
-    if (path === '/' && req.method === 'GET') platform.countView('/', source);
+    if ((path === '/' || path === '/v2') && req.method === 'GET') platform.countView(path, source);
     // Shared with the app's address (app.sprint2go.com) so sign-ups there know where the visit came from.
     if (source !== 'direct' && !cookie(req, 's2g_src')) res.setHeader('set-cookie', `s2g_src=${source}; Path=/; Max-Age=${30 * 86400}; SameSite=Lax${SITE_DOMAIN ? `; Domain=${SITE_DOMAIN}` : ''}`);
   }

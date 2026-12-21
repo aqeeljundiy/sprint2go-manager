@@ -285,6 +285,9 @@
   --r-card: 16px;
   --r-control: 10px;
 }
+:root.s2glass[data-page='landing'] {
+  --brand: #0158cb; /* the landing page's one blue: Start free trial, links, the mark (boards 10) */
+}
 :root.s2glass[data-theme='dark'] {
   --ink: #eef1f6;
   --bg: #0e1117;

@@ -8,8 +8,13 @@ Started 21 December 2026 on branch `v2-clear-glass`. The spec is the ElkiyaCraft
 Clear glass lives at **/v2** while it is tried out (from 21 Dec 2026). The app at / and v1 at /v1 stay exactly as they
 are. /v2 is the app at / (`teamV2`, `html.s2v2`) with one more layer on top: `glass` in `src/surface.ts` (true only
 under /v2) adds `html.s2glass`, keeps every link under /v2 (`routeBase` in `src/tryOut.ts`, `appHome`), and the server
-no longer sends /v2 to / (`oldV2Address` in server/index.ts; /admin/v2 still goes to /admin). Every feature and its
-logic stays.
+no longer sends /v2 to / (`oldV2Address` in server/index.ts). Every feature and its logic stays.
+
+- The console: /admin/v2 (`adminGlass` in `src/surface.ts`), styles in `src/v2-admin.css`, the rail and the group
+  sidebars in `src/admin/GlassShell.tsx`. /admin and /admin/v1 stay as they are.
+- The landing page: /v2 for people signed out (on the marketing site, sprint2go.com/v2), and /v2/welcome always.
+  `src/landing/glass/` (GlassLanding.tsx, copy.ts in English and Indonesian, glass.css); `src/landing/main.tsx`
+  picks it by address. The page at / stays. Its Start free trial goes to /v2/signup, which opens sign-up on Clear glass.
 
 - Tokens: `src/tokens.css`, the `:root.s2glass` block at the end (light and dark). Nowhere else.
 - Styles that only Clear glass sees: `src/v2-glass.css`, `v2-parts.css`, `v2-apps.css`, `v2-phone.css`, every rule
@@ -101,3 +106,14 @@ Each phase: build, check at 375, 768, 1024 and 1440 in light and dark against th
 
 The 14 questions on board 11.2 (prices, notetaker hours, the trial's end, guests, Projects on the rail and more). Until they
 are answered, the code keeps today's behaviour and the boards' placeholders stay out of the live app.
+- Phase 8, the console at /admin/v2: the top bar, a rail of six groups (Today, Support, Customers, Business, System,
+  Team) and each group's sidebar with every page and tab of the console, so nothing moved out of reach. Pages sit on
+  the window's ground with white cards. A list's views fit their row: the chips that fit, the rest under More.
+  Phones keep the console's own menu. Checked on 28 pages at 1440, 1024, 768 and 375, light and dark.
+- Phase 9, the landing page at /v2 (boards 10.1 to 10.13): hero with the Meetings picture, proof, notetaker, apps,
+  AI, clients, email, pricing (AI included or own keys, monthly or yearly; one plan at a time on phones), FAQ, the
+  final call and the footer; the phone menu sheet and the 14 days free bar. Prices, add-ons and notetaker hours come
+  from `src/data/pricing.ts`. Left out until they exist: privacy, terms and a contact route (no pages or address yet).
+- Not yet: Phase 7, the sign-in and sign-up boards (08). Sign-up at /v2/signup still says "Free for up to 5 people"
+  where the boards say the 14-day Studio trial.
+

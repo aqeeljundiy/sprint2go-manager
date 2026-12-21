@@ -24,7 +24,7 @@ import { WorkspaceSwitcher } from './components/WorkspaceSwitcher';
 import { ActingBanner, AdminApp, ClientApp, ConnectApp, Onboarding, SharedHome } from './lazy';
 // The team app is v2 (at / since 15 Nov 2026; built 13 Nov): v1's own screens with the v2 layer on top (src/surface.ts,
 // docs/v1-checklist.md), and the operator console at /admin the same way. v1 is kept as the backup at /v1 and /admin/v1.
-import { appHome } from './surface';
+import { appHome, glass } from './surface';
 import { setPhotos } from './photos';
 import { Wordmark } from './components/Logo';
 import { AcceptInvite, SignIn, SignUp } from './components/SignIn';
@@ -72,7 +72,7 @@ export default function Root() {
     if ((mode === 'signed-out' || mode === 'ready') && !trying) void loadSignedIn().then(setOthers);
   }, [mode]);
   const invite = new URLSearchParams(location.search).get('invite');
-  const [signingUp, setSigningUp] = useState(() => location.pathname === '/signup');
+  const [signingUp, setSigningUp] = useState(() => location.pathname === `${glass ? '/v2' : ''}/signup`);
   const admin = location.pathname.startsWith('/admin'); // the operator backend: its own screens, its own API
   const connecting = location.pathname === '/oauth/authorize'; // an AI app asks to connect (ConnectApp.tsx)
 
@@ -125,11 +125,11 @@ export default function Root() {
 
   if (invite) return <AcceptInvite token={invite} onDone={() => location.replace(appHome)} />;
   if (mode === 'probing') return <div className="boot" />;
-  if (mode === 'signed-out' && signingUp && caps.signups) return <SignUp onDone={() => location.replace(appHome)} onSignIn={() => (setSigningUp(false), history.replaceState(null, '', '/signin'))} />;
+  if (mode === 'signed-out' && signingUp && caps.signups) return <SignUp onDone={() => location.replace(appHome)} onSignIn={() => (setSigningUp(false), history.replaceState(null, '', `${glass ? '/v2' : ''}/signin`))} />;
   if (mode === 'signed-out')
     return (
       <SignIn
-        onCreate={connecting || !caps.signups ? undefined : () => (setSigningUp(true), history.replaceState(null, '', '/signup'))}
+        onCreate={connecting || !caps.signups ? undefined : () => (setSigningUp(true), history.replaceState(null, '', `${glass ? '/v2' : ''}/signup`))}
         sub={connecting ? t('An AI app wants to connect to your sprint2go. Sign in first; you choose what it can reach next.') : undefined}
         users={[]}
         signedIn={others.map(asUser)}
