@@ -1836,6 +1836,7 @@
     margin: 0 var(--gutter);
   }
   .ad-month .md-chips {
+    gap: var(--sp-1);
     padding: 0 0 0 var(--gutter);
     scroll-padding-inline: var(--gutter);
     -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent 100%);
