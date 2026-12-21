@@ -405,3 +405,123 @@
     margin-inline: calc(var(--sp-1) + 1px); /* 5 + 10 + 5: the dot centred in the row's 20 px icon slot */
   }
 }
+
+/* Tablet tabs and desktop sidebar icons */
+/* Chat's channel tabs at 768: six tabs and Arrange need 515 px and the bar has 398, so the bar scrolls and About was
+   cut at the right edge with no sign of more. Where the browser has scroll-driven animations, each edge fades over
+   32 px only while there is more to scroll that way: no fade when everything fits (the timeline is inactive then),
+   the right edge only at the start, the left edge only at the end. The bar's hairline is kept out of the fade by a
+   second, solid mask layer on its bottom 1 px. Other browsers keep chat.css's fixed 16 px fade on the right. Focus
+   moving with Tab stops a tab 32 px from either edge. The fade follows the scroll, it does not play by itself. The
+   sliding highlight is a child of the bar and scrolls with the tabs (src/slidingTabs.ts), so it is untouched. */
+@property --chan-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --chan-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes chan-tabs-edges {
+  from {
+    --chan-fade-start: 0px;
+    --chan-fade-end: 32px;
+  }
+  10% {
+    --chan-fade-start: 32px;
+  }
+  90% {
+    --chan-fade-end: 32px;
+  }
+  to {
+    --chan-fade-start: 32px;
+    --chan-fade-end: 0px;
+  }
+}
+@media (min-width: 768px) {
+  :root.s2glass .chan-tabs {
+    scroll-padding-inline: var(--sp-8);
+  }
+}
+@supports (animation-timeline: scroll()) {
+  @media (min-width: 768px) {
+    :root.s2glass .chan-tabs {
+      mask-image: linear-gradient(to right, transparent, #000 var(--chan-fade-start), #000 calc(100% - var(--chan-fade-end)), transparent), linear-gradient(#000, #000);
+      mask-size: 100% 100%, 100% 1px;
+      mask-position: 0 0, 0 100%;
+      mask-repeat: no-repeat;
+      animation: chan-tabs-edges linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+}
+
+/* Every row of a desktop sidebar (Mail, Chat, Tasks, Projects, Notes, Meetings, Drive, Teams, and Calendar and Vault,
+   which share the rows) puts its icon in one 18 px column at +8, so every label starts at +38 (8 padding, 18, the
+   12 gap). Icons were drawn at 18, 17, 16 and 15 (labels at +38, +37, +36, +35): a smaller glyph keeps its size and is
+   centred in the column by its side margins, read from the width lucide writes on the svg. Dots are 10 px with 4 on
+   each side (Mail's 9 px project dot, Notes' 9 px project dot), Teams' 14 px square has 2 on each side, the 20 px
+   project tile becomes 18, and 20 px people pictures (Chat's DMs and groups, Calendar's teammates) reach 1 px past
+   both sides of the column. A heading that folds (Chat's sections, Mail's More, Tasks' More views) puts its chevron
+   in the same column and its name at +38: 8 padding, the column, 8 more and the 4 gap. The folded 68 px sidebar keeps
+   its centred squares, and Mail's labels keep their own fold and dot columns. Phones and v1 do not change. */
+@media (min-width: 768px) {
+  :root.s2glass .sidebar:not(.collapsed) {
+    --sb-icon: 18px;
+  }
+  :root.s2glass .sidebar svg[width='11'] {
+    --sb-glyph: 11px;
+  }
+  :root.s2glass .sidebar svg[width='12'] {
+    --sb-glyph: 12px;
+  }
+  :root.s2glass .sidebar svg[width='13'] {
+    --sb-glyph: 13px;
+  }
+  :root.s2glass .sidebar svg[width='14'] {
+    --sb-glyph: 14px;
+  }
+  :root.s2glass .sidebar svg[width='15'] {
+    --sb-glyph: 15px;
+  }
+  :root.s2glass .sidebar svg[width='16'] {
+    --sb-glyph: 16px;
+  }
+  :root.s2glass .sidebar svg[width='17'] {
+    --sb-glyph: 17px;
+  }
+  /* Centring, not spacing: an odd glyph gets half a pixel on each side. */
+  :root.s2glass .sidebar:not(.collapsed) :is(.nav-item, .nav-item > .saved-open) > svg:first-child {
+    flex: none;
+    margin-inline: calc((var(--sb-icon) - var(--sb-glyph, var(--sb-icon))) / 2);
+  }
+  :root.s2glass .sidebar:not(.collapsed) .nav-item > :is(.dot, .sel-dot):first-child {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin-inline: var(--sp-1);
+    border-radius: 50%;
+  }
+  :root.s2glass .sidebar:not(.collapsed) .nav-item > .team-square:first-child {
+    margin-inline: calc((var(--sb-icon) - 14px) / 2);
+  }
+  :root.s2glass .sidebar:not(.collapsed) .nav-item > .client-dot:first-child {
+    width: var(--sb-icon);
+    height: var(--sb-icon);
+    border-radius: 6px;
+  }
+  :root.s2glass .sidebar:not(.collapsed) .nav-item > :is(.dm-av, .group-av, .avatar):first-child {
+    margin-inline: calc((var(--sb-icon) - 20px) / 2);
+  }
+  :root.s2glass .sidebar:not(.collapsed) :is(.chat-section .sec-head, .nav-more-head) {
+    gap: var(--sp-1);
+    padding-inline: var(--sp-2);
+  }
+  :root.s2glass .sidebar:not(.collapsed) :is(.chat-section .sec-head, .nav-more-head) > .rot-chev:first-child {
+    flex: none;
+    margin-inline-start: calc((var(--sb-icon) - var(--sb-glyph, var(--sb-icon))) / 2);
+    margin-inline-end: calc((var(--sb-icon) - var(--sb-glyph, var(--sb-icon))) / 2 + var(--sp-2));
+  }
+}

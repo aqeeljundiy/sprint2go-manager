@@ -992,3 +992,29 @@
     }
   }
 }
+
+/* Home top bar taps */
+/* Search, Ask AI and the bell were 40 wide, under the 44 px rule: they are 44 x 44 now. The bell's dot moves with the
+   glyph (12 from the button's edge, as 10 was at 40). You were 36 wide: the button is 44 now and reaches 8 into the
+   right gutter, so the avatar stays on the 16 px edge and the company name keeps its room. At 375 with Ask AI on, the
+   name has 375 - 32 - 3 x 44 - 36 - 64 = 111 px; at 390, 126 px. The More screen's search button is the same button,
+   so it ends on the 16 px edge too (4 padding + 12 inside).
+   A classic scrollbar (a desktop browser narrowed, device emulation) took 10 px from the right of Home's scroller only,
+   so cards sat 16 from the left and 26 from the right. The gutter is now kept on both edges; phones draw overlay
+   scrollbars that take no room, so on them nothing moves. */
+@media (max-width: 767px) {
+  :root.s2glass .st-btn {
+    width: var(--tap);
+  }
+  :root.s2glass .st-dot {
+    right: var(--sp-3);
+  }
+  :root.s2glass .st-me {
+    width: var(--tap);
+    margin-right: calc(-1 * var(--sp-2));
+    padding-right: var(--sp-2);
+  }
+  :root.s2glass .launcher.start :is(.home-scroll, .st-more) {
+    scrollbar-gutter: stable both-edges;
+  }
+}
