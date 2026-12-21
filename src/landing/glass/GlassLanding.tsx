@@ -115,12 +115,16 @@ function LangSwitch() {
   return <Seg label={c.nav.lang} value={lang} options={[['en', 'EN'], ['id', 'ID']]} onPick={setLang} />;
 }
 
-function StartButton({ big, href = SIGNUP, block, quiet }: { big?: boolean; href?: string; block?: boolean; quiet?: boolean }) {
+/** Invite-only (caps.signups off): every Start free trial becomes Sign in, like the page at /. */
+function useStart(href: string = SIGNUP): [string, string] {
   const { c } = useCopy();
-  if (!signupsOpen()) return null;
+  return signupsOpen() ? [href, c.cta.start] : [SIGNIN, c.nav.signin];
+}
+function StartButton({ big, href = SIGNUP, block, quiet }: { big?: boolean; href?: string; block?: boolean; quiet?: boolean }) {
+  const [to, label] = useStart(href);
   return (
-    <a className={`gl-btn ${quiet ? 'quiet' : 'blue'}${big ? ' big' : ''}${block ? ' block' : ''}`} href={href}>
-      {c.cta.start}
+    <a className={`gl-btn ${quiet ? 'quiet' : 'blue'}${big ? ' big' : ''}${block ? ' block' : ''}`} href={to}>
+      {label}
       {!quiet && <ArrowRight size={16} aria-hidden="true" />}
     </a>
   );
@@ -181,9 +185,11 @@ function Nav() {
             <a className="gl-signin" href={SIGNIN}>
               {c.nav.signin}
             </a>
-            <span className="gl-desk">
-              <StartButton />
-            </span>
+            {signupsOpen() && (
+              <span className="gl-desk">
+                <StartButton />
+              </span>
+            )}
             <button type="button" className="gl-menu-btn" aria-label={c.nav.open} aria-expanded={menu === 'open'} onClick={() => setMenu('open')}>
               <Menu size={20} />
             </button>
@@ -211,8 +217,9 @@ function Nav() {
             <LangSwitch />
           </div>
           <div className="gl-sheet-foot">
-            <StartButton block big />
-            <a className="gl-btn white block big" href={SIGNIN}>
+            {/* Invite-only: Sign in is the one button, in blue. */}
+            {signupsOpen() && <StartButton block big />}
+            <a className={`gl-btn ${signupsOpen() ? 'white' : 'blue'} block big`} href={SIGNIN}>
               {c.nav.signin}
             </a>
           </div>
