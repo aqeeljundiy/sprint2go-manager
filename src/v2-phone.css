@@ -760,6 +760,120 @@
     display: none;
   }
 
+  /* Drawer rows, every app */
+  /* The title opens the app's sidebar as a 304 px drawer. One grid in every drawer but Mail's (its own drawer) and
+     Calendar's (calendar.css): a row is 288 wide from x 8 (8 margin each side), 48 tall, padding 8 12 8 8, so the
+     20 px icon column sits at x 16 and the label column at x 48 (16 + 20 + 12 gap). Rows touch (no 1 px gap), the
+     hover and the current row's fill have corners. A section heading is 12/600 in --text-3 with its words on the
+     label column (x 48): a plain heading pads 40 in from the row edge, a heading that folds (Chat's sections, Tasks'
+     More views) puts its chevron in the icon column instead. Headings are as wide as the rows, 24 above, 44 tall. */
+
+  /* The drawer's frame (every drawer): .sb-scroll ran from x -8 to 312, so each drawer scrolled sideways by 8, and a
+     scrollbar took its width out of the rows (Chat's rows were 278). Phones scroll by touch: no scrollbar to show. */
+  :root.s2glass.phone-sidebar .sidebar .sb-scroll {
+    margin: 0;
+    padding: 0 0 var(--sp-2);
+    scrollbar-width: none;
+  }
+  :root.s2glass.phone-sidebar .sidebar .sb-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  /* The company switcher on top (every drawer): a 48 row on the rows' 8 px edge, the 32 logo in the x 16 column. */
+  :root.s2glass.phone-sidebar .sidebar .sb-mobile-top {
+    padding: var(--sp-1) var(--sp-2);
+  }
+  :root.s2glass.phone-sidebar .sidebar .ws-current {
+    min-height: var(--row-1);
+    gap: var(--sp-3);
+    padding: var(--sp-2);
+    border-radius: var(--r-control);
+  }
+
+  /* The rows. */
+  :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar .nav {
+    gap: 0;
+    padding-inline: 0; /* Drive's lists had 8 on the right, so its rows were 280 */
+  }
+  :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar .nav-item {
+    min-height: var(--row-1);
+    gap: var(--sp-3);
+    margin: 0 var(--sp-2);
+    padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);
+    border-radius: var(--r-control);
+    font-size: var(--fs-body);
+    font-weight: 500; /* system: the drawer's rows are 500 (.nav-item in styles.css) */
+    line-height: var(--lh-body);
+  }
+  /* Every row's icon is 20 (Unfiled, Meet settings and All teams drew 16, so their labels started at x 44). */
+  :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar .nav-item > svg:first-child {
+    flex: none;
+    width: var(--icon-m);
+    height: var(--icon-m);
+  }
+  /* A team's colour square: 16, like an icon's drawing, centred in the 20 icon column (it was 14 at x 18, label x 46). */
+  :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar .nav-item > .team-square:first-child {
+    width: var(--icon-s);
+    height: var(--icon-s);
+    margin-inline: calc((var(--icon-m) - var(--icon-s)) / 2);
+  }
+  /* A row's "..." sits inside the row, 4 from its right edge (it hung 2 past it). */
+  :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar :is(.nav-row, .sec-head-row) > .nav-more {
+    right: var(--sp-3);
+  }
+
+  /* Section headings: one rule. */
+  :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar :is(.nav-heading, .nav-more-head) {
+    box-sizing: border-box;
+    width: calc(100% - 2 * var(--sp-2));
+    margin: 0 var(--sp-2);
+    padding: var(--sp-6) var(--sp-3) var(--sp-1) calc(var(--sp-2) + var(--icon-m) + var(--sp-3));
+    color: var(--text-3);
+    font: var(--t-chip);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  /* A heading that folds: 44 to tap, the chevron (16, centred in the 20 icon column) at x 16, the name at x 48. */
+  :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar :is(.sec-head, .nav-more-head) {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    min-height: var(--tap);
+    padding-left: var(--sp-2);
+    border-radius: var(--r-control);
+  }
+  :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar :is(.sec-head, .nav-more-head) > .rot-chev {
+    flex: none;
+    width: var(--icon-m);
+    height: var(--icon-s);
+  }
+
+  /* Type chips (Projects, and Tasks without the Projects app): on the 16 px gutter, soft fills instead of bordered
+     pills (no box inside a box), the current one in the selected tint like the current row. 32 to see; the ::after in
+     mobile/projects.css makes each 44 to tap, and the rows of chips sit 12 apart so those areas never overlap. */
+  :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar .type-chips {
+    gap: var(--sp-3) var(--sp-2);
+    padding: var(--sp-1) var(--gutter) var(--sp-2);
+  }
+  :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar .type-chips button {
+    min-height: 32px;
+    padding: 0 var(--sp-3);
+    border: 0;
+    border-radius: var(--r-pill);
+    background: var(--hover);
+    color: var(--text-2);
+    font: var(--t-chip);
+  }
+  :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar .type-chips button.on {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+  @media (hover: none) {
+    :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar .nav-more-head:hover {
+      background: none;
+      color: var(--text-3);
+    }
+  }
+
   /* Chat drawer rows */
   /* Chat's sidebar as the phone drawer (the title opens it): every row on the grid of the rows at the top (Activity
      to Saved). Rows sit 8 in with 8 padding, so the icon column is 20 wide at x 16 and the label column starts at
@@ -770,18 +884,8 @@
     width: var(--icon-m);
     height: var(--icon-m);
   }
-  /* Section labels (Other, Direct messages): the fold chevron in the icon column, the name in the label column. The
-     words keep the drawer's label style (12/600 in --text-3, 24 above, as Meetings' Folders and Projects' Projects). */
-  :root.s2glass.phone-sidebar .sidebar .chat-section .sec-head {
-    min-height: var(--tap);
-    gap: var(--sp-3);
-    padding: var(--sp-6) var(--sp-3) var(--sp-1) var(--gutter);
-  }
-  :root.s2glass.phone-sidebar .sidebar .chat-section .sec-head > .rot-chev {
-    flex: none;
-    width: var(--icon-m); /* the 16 chevron centred in the 20 icon column */
-    height: var(--icon-s);
-  }
+  /* Section labels (Other, Direct messages) follow "Section headings: one rule" in the block above: the fold chevron
+     in the icon column, the name in the label column, as wide as the rows (they were 294 from x 0). */
   :root.s2glass.phone-sidebar .sidebar .chat-section .sec-rename {
     width: calc(100% - var(--sp-4));
     min-height: var(--tap);
@@ -825,12 +929,17 @@
   :root.s2glass.phone-sidebar .sidebar .view-bar .sel-text {
     flex: 1;
   }
-  /* Search messages, at the top: a field, 44 high, on the same columns. */
+  /* Search messages, at the top: a field, 44 high, on the same columns (288 from x 8, icon x 16, words x 48). The
+     words are --text-2: --text-3 on the field's fill was 4.2:1. */
   :root.s2glass.phone-sidebar .sidebar .chat-search-row {
     min-height: var(--tap);
     gap: var(--sp-3);
     padding: 0 var(--sp-3) 0 var(--sp-2);
+    color: var(--text-2);
     font-size: var(--fs-body);
+  }
+  :root.s2glass.phone-sidebar .sidebar .chat-search-row:hover {
+    color: var(--text);
   }
   :root.s2glass.phone-sidebar .sidebar .chat-search-row > svg {
     flex: none;
@@ -878,7 +987,7 @@
     :root.s2glass .launcher.start .st-view {
       animation: none;
     }
-    :root.s2glass.phone-sidebar .sidebar .view-bar .sel {
+    :root.s2glass.phone-sidebar .sidebar :is(.view-bar .sel, .ws-current, .nav-more-head, .type-chips button) {
       transition: none;
     }
   }
