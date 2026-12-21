@@ -622,7 +622,7 @@ const id: Record<string, string> = {
   "With their mailbox. Type another address if they’d rather sign in with one they already use.": "Dengan kotak surat mereka. Ketik alamat lain jika mereka lebih suka masuk dengan alamat yang sudah mereka pakai.",
   "their email address": "alamat email mereka",
   // Personal/workspace settings split, desktop scale, workspace emoji, personal mailboxes on member rows
-  '125% is the default on desktop. Adjust here without changing your browser zoom.': '125% adalah bawaan di desktop. Atur di sini tanpa mengubah zoom browser Anda.',
+  '{n}% is the default on a computer. Adjust here without changing your browser zoom.': '{n}% adalah bawaan di komputer. Atur di sini tanpa mengubah zoom browser Anda.',
   'Add a mailbox to {company}': 'Tambah kotak surat ke {company}',
   'Add a shared inbox or mailbox': 'Tambah kotak masuk bersama atau kotak surat',
   'Apps & AI': 'Aplikasi & AI',

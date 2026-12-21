@@ -124,7 +124,7 @@ export function externalEvents(cal: CalendarDef): CalEvent[] {
 
 /* ---------- Public holidays (a company setting; the server replaces these with the real list) ---------- */
 
-const HOLIDAY_CALENDARS: CalendarDef[] = ['pnp', 'elk'].map((ws) => ({ id: `hol-${ws}`, name: 'Holidays in Indonesia', color: '#dc2626', source: 'holidays', workspaceId: ws, readOnly: true, share: 'details', country: 'ID' }));
+const HOLIDAY_CALENDARS: CalendarDef[] = ['pnp', 'elk'].map((ws) => ({ id: `hol-${ws}`, name: 'Holidays in Indonesia', color: '#64748b', source: 'holidays', workspaceId: ws, readOnly: true, share: 'details', country: 'ID' }));
 const HOLIDAYS: [string, string][] = [
   ['2026-08-17', 'Indonesian Independence Day'],
   ['2026-08-25', 'Maulid Nabi Muhammad'],

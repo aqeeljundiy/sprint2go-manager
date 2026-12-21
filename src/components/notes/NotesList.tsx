@@ -79,6 +79,7 @@ export function NotesList({
   onOpen,
   onNew,
   phone,
+  part,
 }: {
   notes: Note[]; // the company's notes this person sees, Recently deleted included
   api: NotesApi;
@@ -88,6 +89,8 @@ export function NotesList({
   onOpen: (id: string, find?: string) => void;
   onNew: () => void;
   phone: boolean;
+  /** v2 on a computer shows Notes in three columns: 'places' fills the sidebar, 'list' is the column next to the note. Unset: v1's one sidebar. */
+  part?: 'places' | 'list';
 }) {
   useCreateAction('notes', { label: t('New note'), icon: SquarePen, run: onNew });
   const me = api.me;
@@ -97,6 +100,13 @@ export function NotesList({
   const [searching, setSearching] = useState(false);
   const [deskFocus, setDeskFocus] = useState(false);
   const [trash, setTrash] = useState(false);
+  // On v2 the places and the list are two columns (two of these): Recently deleted opens and closes in both at once.
+  const showTrash = (on: boolean) => dispatchEvent(new CustomEvent('s2g:notes-trash', { detail: on }));
+  useEffect(() => {
+    const on = (e: Event) => setTrash(!!(e as CustomEvent<boolean>).detail);
+    addEventListener('s2g:notes-trash', on);
+    return () => removeEventListener('s2g:notes-trash', on);
+  }, []);
   const live = useMemo(() => notes.filter((n) => !n.deletedAt), [notes]);
   const deleted = useMemo(() => notes.filter((n) => n.deletedAt && (n.ownerId === me || n.deletedBy === me)).sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? '')), [notes, me]);
   const query = q.trim();
@@ -130,7 +140,7 @@ export function NotesList({
         ...withNotes.map((c) => ({ value: `client:${c.id}`, label: c.name, group: `${term.Many}`, icon: <Dot color={c.color} /> })),
         ...(deleted.length ? [{ value: 'trash', label: t('Recently deleted'), group: t('More'), icon: <Trash2 size={15} /> }] : []),
       ],
-      onChange: (v) => (v === 'trash' ? setTrash(true) : onFilter(v as NotesFilter)),
+      onChange: (v) => (v === 'trash' ? showTrash(true) : onFilter(v as NotesFilter)),
     },
   );
   const mixed = filter === 'all' || filter === 'shared';
@@ -160,7 +170,7 @@ export function NotesList({
         ))}
       {/* Recently deleted is in the Show menu too; the link at the bottom only while it's in easy reach. */}
       {deleted.length > 0 && !looking && shown.length <= 8 && (
-        <button type="button" className="nl-trash" onClick={() => setTrash(true)}>
+        <button type="button" className="nl-trash" onClick={() => showTrash(true)}>
           <Trash2 size={17} />
           <span>{t('Recently deleted')}</span>
           <ChevronRight size={16} />
@@ -194,48 +204,108 @@ export function NotesList({
     addEventListener('s2g:notes-search', on);
     return () => removeEventListener('s2g:notes-search', on);
   }, []);
+  const compose = (
+    <button className="compose-btn" onClick={onNew} title={t('New note')}>
+      <Plus size={16} />
+      <span className="sb-label">{t('New note')}</span>
+    </button>
+  );
+  const searchBox = (
+    <>
+      <label className="notes-search sb-label">
+        <Search size={14} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setDeskFocus(true)} onBlur={() => setDeskFocus(false)} placeholder={facet ? t('Search in {place}', { place: facets.find((x) => same(facet, x.f))?.label ?? '' }) : t('Search notes')} aria-label={t('Search notes')} />
+        {(q || facet) && (
+          <button type="button" className="icon-btn sm" onClick={() => (setQ(''), setFacet(null))} aria-label={t('Clear the search')}>
+            <X size={14} />
+          </button>
+        )}
+      </label>
+      {/* The same ways to narrow a search as on the phone, while the field has focus and nothing is typed. */}
+      <div className={`fold sb-label${(deskFocus && !query) || facet ? ' open' : ''}`}>
+        <div>
+          <div className="nl-facets notes-facets" aria-label={t('Narrow the search')}>
+            {facets.map((x) => (
+              <button key={x.label + x.f.kind} type="button" className={`nl-chip${same(facet, x.f) ? ' on' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => setFacet(same(facet, x.f) ? null : x.f)}>
+                {x.icon}
+                {x.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+  const places: [NotesFilter, string, React.ReactNode][] = [
+    ['all', t('All notes'), <SquarePen key="i" size={17} />],
+    ['private', t('Only me'), <Lock key="i" size={17} />],
+    ['shared', t('Shared with me'), <Users key="i" size={17} />],
+    ...withNotes.map((c) => [`client:${c.id}` as NotesFilter, c.name, <Dot key="i" color={c.color} />] as [NotesFilter, string, React.ReactNode]),
+  ];
+
+  // v2, the first column (board 06.70): one row for every place, each project with notes, then Recently deleted.
+  if (!phone && part === 'places')
+    return (
+      <>
+        {compose}
+        <nav className="nav notes-places sb-label" aria-label={t('Which notes')}>
+          {places.map(([value, label, icon]) => (
+            <button key={value} type="button" className={`nav-item${filter === value && !trash ? ' active' : ''}`} onClick={() => (showTrash(false), onFilter(value))}>
+              {icon}
+              <span className="sb-label">{label}</span>
+              <span className="count">{live.filter((n) => inFilter(n, value, me)).length || ''}</span>
+            </button>
+          ))}
+          {deleted.length > 0 && (
+            <button type="button" className={`nav-item${trash ? ' active' : ''}`} onClick={() => showTrash(true)}>
+              <Trash2 size={17} />
+              <span className="sb-label">{t('Recently deleted')}</span>
+              <span className="count">{deleted.length}</span>
+            </button>
+          )}
+        </nav>
+      </>
+    );
+
+  // v2, the middle column: the place's name, the search, and its notes (or Recently deleted).
+  if (!phone && part === 'list')
+    return (
+      <aside className="notes-listcol" aria-label={t('Notes')}>
+        <header className="nlc-head">
+          <h2>{trash ? t('Recently deleted') : (places.find(([v]) => v === filter)?.[1] ?? t('All notes'))}</h2>
+        </header>
+        {!trash && <div className="nlc-search">{searchBox}</div>}
+        <div className="nlc-scroll">
+          {trash ? (
+            trashView
+          ) : (
+            <nav className="nav notes-nav" aria-label={t('Notes')}>
+              {list}
+            </nav>
+          )}
+        </div>
+        {sheets}
+      </aside>
+    );
+
   if (!phone)
     return (
       <>
-        <button className="compose-btn" onClick={onNew} title={t('New note')}>
-          <Plus size={16} />
-          <span className="sb-label">{t('New note')}</span>
-        </button>
+        {compose}
         {trash ? (
           <>
-            <button type="button" className="nl-back sb-label" onClick={() => setTrash(false)}>
+            <button type="button" className="nl-back sb-label" onClick={() => showTrash(false)}>
               <ChevronRight size={15} className="flip" /> {t('All notes')}
             </button>
             {trashView}
           </>
         ) : (
           <>
-            <label className="notes-search sb-label">
-              <Search size={14} />
-              <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setDeskFocus(true)} onBlur={() => setDeskFocus(false)} placeholder={facet ? t('Search in {place}', { place: facets.find((x) => same(facet, x.f))?.label ?? '' }) : t('Search notes')} aria-label={t('Search notes')} />
-              {(q || facet) && (
-                <button type="button" className="icon-btn sm" onClick={() => (setQ(''), setFacet(null))} aria-label={t('Clear the search')}>
-                  <X size={14} />
-                </button>
-              )}
-            </label>
-            {/* The same ways to narrow a search as on the phone, while the field has focus and nothing is typed. */}
-            <div className={`fold sb-label${(deskFocus && !query) || facet ? ' open' : ''}`}>
-              <div>
-                <div className="nl-facets notes-facets" aria-label={t('Narrow the search')}>
-                  {facets.map((x) => (
-                    <button key={x.label + x.f.kind} type="button" className={`nl-chip${same(facet, x.f) ? ' on' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => setFacet(same(facet, x.f) ? null : x.f)}>
-                      {x.icon}
-                      {x.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+            {searchBox}
             <div className="notes-filters sb-label">
               <Select<string>
                 value={filter}
-                onChange={(v) => (v === 'trash' ? setTrash(true) : onFilter(v as NotesFilter))}
+                onChange={(v) => (v === 'trash' ? showTrash(true) : onFilter(v as NotesFilter))}
                 label={t('Show')}
                 className="sel-flat"
                 options={[
@@ -317,7 +387,7 @@ export function NotesList({
         </label>
       </div>
       {trash && (
-        <PushScreen title={t('Recently deleted')} backLabel={t('Notes')} onBack={() => setTrash(false)}>
+        <PushScreen title={t('Recently deleted')} backLabel={t('Notes')} onBack={() => showTrash(false)}>
           {trashView}
         </PushScreen>
       )}

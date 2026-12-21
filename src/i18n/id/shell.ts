@@ -447,6 +447,8 @@ const id: Record<string, string> = {
   'Profile updated': 'Profil diperbarui',
   '{name} can open {company} again': '{name} bisa membuka {company} lagi',
   '{name} is suspended in {company}': '{name} ditangguhkan di {company}',
+  // The v2 top bar on a computer (src/components/DeskTopBar.tsx)
+  'Search mail, people and files': 'Cari email, orang, dan file',
 };
 
 export default id;

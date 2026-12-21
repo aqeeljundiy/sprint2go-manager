@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { setStored, store, useStored } from './store';
 import { server } from './sync';
 import type { Lang } from './i18n';
+import { v2 } from './surface';
 
 export type ThemePref = 'light' | 'dark' | 'system';
 export type Density = 'comfortable' | 'compact';
 export type UiScale = 100 | 115 | 125 | 130;
-export const DEFAULT_SCALE: UiScale = 125;
+/** v2 is drawn at 100% (the boards); v1, the backup at /v1, keeps its 125%. A size someone picked always wins. */
+export const DEFAULT_SCALE: UiScale = v2 ? 100 : 125;
 
 export interface Settings {
   name: string;
@@ -22,7 +24,7 @@ export interface Settings {
   theme: ThemePref;
   accent: string;
   density: Density;
-  scale?: UiScale; // desktop UI zoom: 100, 110 or 125
+  scale?: UiScale; // desktop UI zoom: 100, 115, 125 or 130; unset means DEFAULT_SCALE
   undoSend: number; // seconds
   // What alerts this person's phones and computers when they're away (the server reads these: server/notifyPush.ts).
   notifyMessages: boolean; // direct messages, mentions, replies

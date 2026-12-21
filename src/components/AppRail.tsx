@@ -55,7 +55,14 @@ interface Props {
   hidden?: AppId[];
   onHide?: (id: AppId) => void;
   onShow?: (id: AppId) => void;
+  /** v2 on a computer (board 04.1): a top bar holds the company, search, Ask AI, the bell and you, so the rail is only
+   *  apps: six with their names, then More with the rest. */
+  top?: boolean;
 }
+
+/** v2's default rail when the person and the company haven't set an order: the daily apps first (board 04.1). */
+const V2_ORDER: AppId[] = ['home', 'mail', 'chat', 'calendar', 'tasks', 'meet', 'projects', 'notes', 'drive', 'tables', 'vault', 'teams'];
+const V2_PINNED = 6;
 
 /** The apps in this person's order (drag them in the rail, or use Settings → Your apps), else the company's. */
 export function useAppOrder() {
@@ -67,7 +74,9 @@ export function useAppOrder() {
 
 /** The far-left column: one icon per app, like Slack or Teams. Drag an app to move it. */
 export function AppRail(p: Props) {
-  const { arranged, setOrder } = useAppOrder();
+  const { arranged: arrangedBy, setOrder, mine, shared } = useAppOrder();
+  const v2Default = p.top && !mine && !shared.defaults.rail;
+  const arranged = (list: typeof APPS) => (v2Default ? [...list].sort((a, b) => V2_ORDER.indexOf(a.id) - V2_ORDER.indexOf(b.id)) : arrangedBy(list));
   const on = APPS.filter((a) => p.enabled.includes(a.id));
   const pinned = (p.pinned ?? []).map((id) => on.find((a) => a.id === id)).filter((a): a is (typeof APPS)[number] => !!a);
   const apps = [...pinned, ...arranged(on.filter((a) => !pinned.includes(a)))];
@@ -106,9 +115,9 @@ export function AppRail(p: Props) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const slots = fit - (hiddenApps.length ? 1 : 0);
+  const slots = Math.min(p.top ? V2_PINNED + 1 : Infinity, fit || Infinity) - (hiddenApps.length ? 1 : 0);
   let shown = apps;
-  if (fit > 0 && apps.length > slots) {
+  if ((fit > 0 || p.top) && apps.length > slots) {
     const keep = Math.max(1, slots - 1);
     shown = apps.slice(0, keep);
     const cur = apps.find((a) => a.id === p.current);
@@ -133,8 +142,8 @@ export function AppRail(p: Props) {
     setOver(null);
   };
   return (
-    <nav className="rail" aria-label={t('Apps')}>
-      <div className="rail-ws">{p.workspace}</div>
+    <nav className={`rail${p.top ? ' rail-v2' : ''}`} aria-label={t('Apps')}>
+      {!p.top && <div className="rail-ws">{p.workspace}</div>}
       <div className="rail-apps" ref={appsRef}>
         {shown.map(({ id, name, icon: Icon }, i) => (
           <Fragment key={id}>
@@ -162,6 +171,7 @@ export function AppRail(p: Props) {
               <Icon size={19} />
               {p.badges[id] ? <i>{p.badges[id]! > 99 ? '99+' : p.badges[id]}</i> : null}
             </span>
+            {p.top && <span className="rail-label">{name}</span>}
           </button>
           </Fragment>
         ))}
@@ -170,6 +180,7 @@ export function AppRail(p: Props) {
             <span className="rail-icon">
               <MoreHorizontal size={18} />
             </span>
+            {p.top && <span className="rail-label">{t('More')}</span>}
           </button>
         )}
         {hiddenApps.length > 0 && (
@@ -183,7 +194,7 @@ export function AppRail(p: Props) {
         {moreMenu.menu}
         {overMenu.menu}
       </div>
-      <div className="rail-foot">
+      {!p.top && <div className="rail-foot">
         <button className="rail-tool" onClick={p.onSearch} title={t('Search everything (⌘K)')}>
           <Search size={18} />
         </button>
@@ -198,7 +209,7 @@ export function AppRail(p: Props) {
           {p.noticesOpen && p.notifications}
         </div>
         <div className="rail-account">{p.account}</div>
-      </div>
+      </div>}
     </nav>
   );
 }

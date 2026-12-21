@@ -9,7 +9,7 @@ import { doneSettingsList, takeSettingsList } from './settingsList';
 import { term, brand as product } from '../terms';
 import { Handshake, Ban, Bell, Building2, ChevronDown, ChevronRight, Columns3, CreditCard, HardDrive, KeyRound, KeySquare, Stamp, LayoutGrid, UserPlus, Inbox, Plus, Sparkles, Trash2, Users, Keyboard, Menu, Palette, PenLine, ShieldCheck, UserRound, Video, type LucideIcon, FlaskConical, Send, LifeBuoy, FolderInput, Search, ArrowUpDown, X, ArrowLeft, UserX, UserCheck } from 'lucide-react';
 import { postJson } from './mail/teamsApi';
-import { ACCENTS, type Settings } from '../settings';
+import { ACCENTS, type Settings, DEFAULT_SCALE } from '../settings';
 import { mailState, type MailState } from '../mailStatus';
 import { BackupEmailRow } from './BackupEmail';
 import { tj } from '../i18n/tj';
@@ -920,12 +920,12 @@ export function SettingsPage({ email, settings: s, update, section, onSection, u
                   <h3>{t('Interface scale')}</h3>
                   <div className="segmented">
                     {([100, 115, 125, 130] as const).map((sc) => (
-                      <button key={sc} className={(s.scale ?? 125) === sc ? 'on' : ''} onClick={() => update({ scale: sc })}>
+                      <button key={sc} className={(s.scale ?? DEFAULT_SCALE) === sc ? 'on' : ''} onClick={() => update({ scale: sc })}>
                         {sc}%
                       </button>
                     ))}
                   </div>
-                  <p className="set-hint">{t('125% is the default on desktop. Adjust here without changing your browser zoom.')}</p>
+                  <p className="set-hint">{t('{n}% is the default on a computer. Adjust here without changing your browser zoom.', { n: DEFAULT_SCALE })}</p>
                 </>
               )}
               <h3>{t('Email')}</h3>

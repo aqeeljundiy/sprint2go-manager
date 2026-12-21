@@ -91,6 +91,7 @@ import { AccountMenu, type SettingsSection } from './components/AccountMenu';
 import { DriveSidebar, DRIVE_SECTIONS } from './components/DriveSidebar';
 import { DrivePreview } from './components/DrivePreview';
 import { AppRail, APPS, appWord } from './components/AppRail';
+import { DeskTopBar } from './components/DeskTopBar';
 import { AppSettingsButton, appSettingsLinks } from './components/AppSettings';
 import { Avatar } from './components/Avatar';
 import { Notifications, NoticesScreen } from './components/Notifications';
@@ -3377,7 +3378,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   const demoHolidays = (country: string | null) => {
     const id = holidayCalendarId(ws.id);
     const c = holidayCountry(country ?? undefined);
-    setExtCals((cs) => [...cs.filter((x) => x.id !== id), ...(c ? [{ id, name: t('Holidays in {country}', { country: t(c.name) }), color: '#dc2626', source: 'holidays' as const, workspaceId: ws.id, readOnly: true, share: 'details' as const, country: c.code }] : [])]);
+    setExtCals((cs) => [...cs.filter((x) => x.id !== id), ...(c ? [{ id, name: t('Holidays in {country}', { country: t(c.name) }), color: '#64748b', source: 'holidays' as const, workspaceId: ws.id, readOnly: true, share: 'details' as const, country: c.code }] : [])]);
     if (!c) setEvents((es) => es.filter((e) => e.calendarId !== id));
   };
 
@@ -4888,6 +4889,50 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
     }
   }
 
+  // The company switcher, you and the bell: on the rail's foot on v1, in the top bar on v2 on a computer (board 04.1).
+  const v2Top = teamV2 && !mobile;
+  const railWorkspace = (<WorkspaceSwitcher onHome={myPortals.length > 1 ? () => setPortalKey('*') : undefined}
+            workspaces={workspaces}
+            current={ws}
+            unread={wsUnread}
+            onSwitch={switchWorkspace}
+            portals={portalItems}
+            onPortal={setPortalKey}
+            onAdd={() => setNewWs(true)}
+            onSettings={() => {
+              setSettingsSection('workspace');
+              go('settings');
+            }}
+            loginEmail={user.email}
+            onSwitchLogin={onAddUser}
+            demo={demoEntry}
+            {...switcherAccounts}
+          />);
+  const railAccount = (<div className="account-wrap">
+            <button className={`rail-avatar ${accountOpen || mode === 'settings' ? 'on' : ''}`} onClick={() => setAccountOpen((o) => !o)} title={t('{name} · account & settings', { name: ME.name })}>
+              <Avatar person={ME} size={32} />
+            </button>
+            {accountOpen && (
+          <AccountMenu
+            me={ME}
+            settings={settings}
+            workspaceCount={workspaces.filter((w) => !isSandbox(w)).length}
+            used={usage.mail + usage.drive}
+            quota={usage.quota}
+            onTheme={(theme) => updateSettings({ theme })}
+            onSettings={(s) => {
+              setSettingsSection(s);
+              go('settings');
+            }}
+            onSignOut={onSignOut}
+            others={signedInUsers.filter((u) => u.id !== user.id)}
+            onSwitchUser={onSwitchUser}
+            onAddUser={onAddUser}
+            onClose={() => setAccountOpen(false)}
+          />
+            )}
+          </div>);
+  const railNotices = <Notifications notices={myNotices} onOpen={openNotice} onReadAll={() => setNotices((ns) => ns.map((n) => (n.userId === user.id && n.workspaceId === ws.id ? { ...n, read: true } : n)))} onClose={() => setNoticesOpen(false)} />;
   return (
     <TabDefaultsCtx.Provider value={tabDefaults}>
     <ProjectsCtx.Provider value={projectsCtx}>
@@ -4916,8 +4961,23 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
       }}
     >
     {inSandbox ? <DemoCompanyBar busy={demoBusy} onReset={() => setResettingDemo(true)} onHide={() => void hideDemo()} /> : topBar}
-    <div className={`app mode-${mode} ${readerOpen ? 'reading' : ''} ${collapsed ? 'sb-collapsed' : ''} ${['home', 'settings'].includes(mode) ? 'no-sidebar' : ''} ${inSandbox || topBar ? 'with-demo-bar' : ''}`}>
+    <div className={`app mode-${mode}${v2Top ? ' has-top' : ''} ${readerOpen ? 'reading' : ''} ${collapsed ? 'sb-collapsed' : ''} ${['home', 'settings'].includes(mode) ? 'no-sidebar' : ''} ${inSandbox || topBar ? 'with-demo-bar' : ''}`}>
+      {v2Top && (
+        <DeskTopBar
+          workspace={railWorkspace}
+          account={railAccount}
+          notifications={railNotices}
+          unreadNotices={myNotices.filter((n) => !n.read).length}
+          noticesOpen={noticesOpen}
+          aiOpen={!!askScope}
+          searchLabel={t('Search mail, people and files')}
+          onSearch={() => setPaletteOpen(true)}
+          onAskAI={toggleAsk}
+          onNotices={() => setNoticesOpen((o) => !o)}
+        />
+      )}
       <AppRail
+        top={v2Top}
         current={mode}
         enabled={enabledApps}
         pinned={tablet ? tabApps : undefined}
@@ -4929,52 +4989,9 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
         }}
         onShow={(id) => setMyHidden(myHidden.filter((x) => x !== id))}
         badges={{ mail: accountUnread.all, chat: chatUnreadTotal, tasks: wsTasks.filter((t) => t.userId === user.id && !t.done && t.due && t.due <= localDay()).length }}
-        workspace={
-          <WorkspaceSwitcher onHome={myPortals.length > 1 ? () => setPortalKey('*') : undefined}
-            workspaces={workspaces}
-            current={ws}
-            unread={wsUnread}
-            onSwitch={switchWorkspace}
-            portals={portalItems}
-            onPortal={setPortalKey}
-            onAdd={() => setNewWs(true)}
-            onSettings={() => {
-              setSettingsSection('workspace');
-              go('settings');
-            }}
-            loginEmail={user.email}
-            onSwitchLogin={onAddUser}
-            demo={demoEntry}
-            {...switcherAccounts}
-          />
-        }
-        account={
-          <div className="account-wrap">
-            <button className={`rail-avatar ${accountOpen || mode === 'settings' ? 'on' : ''}`} onClick={() => setAccountOpen((o) => !o)} title={t('{name} · account & settings', { name: ME.name })}>
-              <Avatar person={ME} size={32} />
-            </button>
-            {accountOpen && (
-          <AccountMenu
-            me={ME}
-            settings={settings}
-            workspaceCount={workspaces.filter((w) => !isSandbox(w)).length}
-            used={usage.mail + usage.drive}
-            quota={usage.quota}
-            onTheme={(theme) => updateSettings({ theme })}
-            onSettings={(s) => {
-              setSettingsSection(s);
-              go('settings');
-            }}
-            onSignOut={onSignOut}
-            others={signedInUsers.filter((u) => u.id !== user.id)}
-            onSwitchUser={onSwitchUser}
-            onAddUser={onAddUser}
-            onClose={() => setAccountOpen(false)}
-          />
-            )}
-          </div>
-        }
-        notifications={<Notifications notices={myNotices} onOpen={openNotice} onReadAll={() => setNotices((ns) => ns.map((n) => (n.userId === user.id && n.workspaceId === ws.id ? { ...n, read: true } : n)))} onClose={() => setNoticesOpen(false)} />}
+        workspace={railWorkspace}
+        account={railAccount}
+        notifications={railNotices}
         unreadNotices={myNotices.filter((n) => !n.read).length}
         noticesOpen={noticesOpen}
         aiOpen={!!askScope}
@@ -5135,7 +5152,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
           ) : appMode === 'tables' ? (
             <TablesSidebar tables={wsTables} clients={wsClientsAll} current={currentTable?.id ?? null} onOpen={(id) => (openTable(id), setSidebarOpen(false))} onNew={() => setNewTableFor({})} />
           ) : appMode === 'notes' ? (
-            <NotesList notes={wsNotesAll} api={notesApi} current={noteId} filter={notesFilter} onFilter={setNotesFilter} onOpen={(id, find) => (openNote(id, find), setSidebarOpen(false))} onNew={() => newNote()} phone={false} />
+            <NotesList notes={wsNotesAll} api={notesApi} current={noteId} filter={notesFilter} onFilter={setNotesFilter} onOpen={(id, find) => (openNote(id, find), setSidebarOpen(false))} onNew={() => newNote()} phone={false} part={teamV2 ? 'places' : undefined} />
           ) : null
         }
         accounts={myAccounts}
@@ -6143,6 +6160,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
         {mode === 'notes' && (
           <>
             {mobile && <NotesList notes={wsNotesAll} api={notesApi} current={noteId} filter={notesFilter} onFilter={setNotesFilter} onOpen={(id, find) => openNote(id, find)} onNew={() => newNote()} phone />}
+            {!mobile && teamV2 && <NotesList notes={wsNotesAll} api={notesApi} current={noteId} filter={notesFilter} onFilter={setNotesFilter} onOpen={(id, find) => openNote(id, find)} onNew={() => newNote()} phone={false} part="list" />}
             {(!mobile || noteId) && (
               <NoteEditor
                 note={wsNotesAll.find((n) => n.id === noteId)}

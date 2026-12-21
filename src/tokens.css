@@ -220,3 +220,103 @@
     --tile-ink: 55%;
   }
 }
+
+/* ==========================================================================
+   v2, Clear glass (design/BUILD-V2.md; boards 01.1 to 01.6 in the ElkiyaCraft file 4e08c5dbca6cab02).
+   Only the v2 surfaces (html.s2v2) see these; v1 at /v1 keeps the values above.
+   - One flat near-white ground, never grey, never a gradient. Panels are white, set apart by a hairline and a soft shadow.
+   - Navy ink is the ink and the one primary button (and the create button and switches that are on).
+   - The company colour (blue by default) is a signal, not a surface: unread, links, focus, the logo and AI.
+   - Selected things are a cool grey wash with ink text, not a blue tint.
+   - Red only for what needs you: counts that need you #c0352b, dots #e5484d.
+   ========================================================================== */
+:root.s2v2 {
+  --ink: #0b1633;
+
+  --bg: #f8f9fb;
+  --surface: #ffffff;
+  --surface-2: #f4f6f9; /* quiet fills: wells, chips */
+  --hover: rgba(11, 22, 51, 0.035);
+  --press: rgba(11, 22, 51, 0.07);
+  --selected: #edf1f7;
+  --border: rgba(11, 22, 51, 0.07);
+  --line: rgba(11, 22, 51, 0.06);
+  --line-2: rgba(11, 22, 51, 0.11);
+  --text: #0b1633;
+  --text-2: #46526b;
+  --text-3: #6b7690; /* 4.6:1 on the ground, 4.8:1 on white */
+  --faint: #9aa2b5;
+
+  /* glass: only on things that float over moving content (top bar, rail, tab bar, composer, menus, sheets) */
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-strong: rgba(255, 255, 255, 0.92);
+  --glass-blur: saturate(160%) blur(20px);
+
+  --accent-fill: var(--ink); /* primary buttons and the create button */
+  --accent-fill-hover: #1c2a52;
+  --on-accent-fill: #ffffff;
+  --accent-soft: var(--selected); /* selected rows, tabs and chips */
+  --accent-on-soft: var(--text);
+  --focus: color-mix(in oklab, var(--brand, #0158cb) 35%, transparent);
+
+  --danger: #c0352b;
+  --danger-fill: #c0352b;
+  --danger-soft: rgba(192, 53, 43, 0.09);
+  --warn: #a8540a;
+  --warn-soft: rgba(227, 154, 38, 0.14);
+  --ok: #117a3b;
+  --ok-soft: rgba(17, 122, 59, 0.09);
+  --badge: #c0352b; /* a count that needs you; plain counts are grey text */
+  --dot: #e5484d; /* the small "needs you" dot */
+  --ai: var(--brand, #0158cb);
+  --ai-grad: linear-gradient(var(--ai), var(--ai)); /* flat: no gradients in v2 */
+  --ai-soft: color-mix(in oklab, var(--brand, #0158cb) 8%, transparent);
+
+  --shadow: 0 1px 2px rgba(11, 22, 51, 0.05), 0 2px 8px -2px rgba(11, 22, 51, 0.05);
+  --shadow-lg: 0 16px 40px -8px rgba(11, 22, 51, 0.14), 0 1px 3px rgba(11, 22, 51, 0.06);
+  --shadow-btn: 0 1px 2px rgba(11, 22, 51, 0.12);
+  --shadow-pill: 0 2px 8px -2px rgba(11, 22, 51, 0.1); /* the white pill that marks what is open */
+  --shadow-toast: 0 6px 16px -4px rgba(11, 22, 51, 0.2);
+  --field-stroke: rgba(11, 22, 51, 0.1);
+  --on-badge: #ffffff; /* the figure on a red count, both themes */
+
+  --radius: 24px; /* panels */
+  --r-row: 12px;
+  --r-card: 16px;
+  --r-control: 10px;
+}
+:root.s2v2[data-theme='dark'] {
+  --ink: #eef1f6;
+  --bg: #0e1117;
+  --surface: #161a22;
+  --surface-2: #1b2029;
+  --hover: rgba(255, 255, 255, 0.05);
+  --press: rgba(255, 255, 255, 0.1);
+  --selected: rgba(255, 255, 255, 0.1);
+  --border: rgba(255, 255, 255, 0.08);
+  --line: rgba(255, 255, 255, 0.07);
+  --line-2: rgba(255, 255, 255, 0.14);
+  --text: #eef1f6;
+  --text-2: #b6bfcf;
+  --text-3: #8c96aa;
+  --faint: #5f687a;
+  --glass: rgba(22, 26, 34, 0.72);
+  --glass-strong: rgba(28, 33, 43, 0.95);
+
+  --accent-fill: #eef1f6;
+  --accent-fill-hover: #ffffff;
+  --on-accent-fill: #0b1633;
+  --accent-soft: var(--selected);
+  --accent-on-soft: var(--text);
+  --danger: #ff7b72;
+  --danger-fill: #e5484d;
+  --badge: #e5484d;
+  --dot: #ff6369;
+  --warn: #f5b04d;
+  --ok: #5ccf8a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 16px 40px -8px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-pill: 0 2px 8px -2px rgba(0, 0, 0, 0.5);
+  --shadow-toast: 0 6px 16px -4px rgba(0, 0, 0, 0.6);
+  --field-stroke: rgba(255, 255, 255, 0.12);
+}

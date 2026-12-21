@@ -692,6 +692,8 @@ const id: Record<string, string> = {
   'All mail in the inbox': 'Semua email di kotak masuk',
   'Everything in the inbox, every tab together': 'Semua isi kotak masuk, semua tab sekaligus',
   'Remove from my Mail': 'Hapus dari Mail saya',
+  // The v2 funnel in the list header (MessageList.tsx)
+  'Show only: unread, needs reply, attachments': 'Tampilkan saja: belum dibaca, perlu dibalas, lampiran',
 };
 
 export default id;

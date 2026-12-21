@@ -23,6 +23,7 @@ import { usePhone } from '../mobile/media';
 import { TasksBrowse, type BrowseGroup } from './tasks/TasksBrowse';
 import { t, tn, tx } from '../i18n';
 import { fmtDay } from '../i18n/format';
+import { teamV2 } from '../surface';
 
 /**
  * The Projects app's home: every project, the ones that need something first. Each card says what's wrong (late,
@@ -75,10 +76,13 @@ export function ProjectsHome({ projects, tasks, users, onOpen, onCreate, onMenu,
       .sort()
       .pop();
     const next = open.filter((x) => x.due && x.due >= today).sort((a, b) => a.due!.localeCompare(b.due!))[0];
-    return { late, nobody, guest, open: open.length, last, next, health: latestUpdate(c)?.health };
+    const done = tasks.filter((x) => x.clientId === c.id && x.done && !isBrief(x)).length;
+    return { late, nobody, guest, open: open.length, done, last, next, health: latestUpdate(c)?.health };
   };
   // Name order, once, on every device: cards stay where you left them (Basecamp's way); late work shows on its badge.
   const rows = live.map((c) => ({ c, s: stats(c) })).sort((a, b) => a.c.name.localeCompare(b.c.name));
+  // v2 on a computer (board 06.60): each card has a flat tinted cover and how far along it is.
+  const covers = teamV2 && !phone;
   const save = () => {
     if (!name.trim()) return;
     onCreate?.(name.trim(), type || undefined, domain.trim().replace(/^@/, '') || undefined);
@@ -243,6 +247,11 @@ export function ProjectsHome({ projects, tasks, users, onOpen, onCreate, onMenu,
               const issues = [s.late && tn(s.late, '{n} late', '{n} late'), s.nobody && tn(s.nobody, '{n} not picked up', '{n} not picked up'), s.guest && tn(s.guest, '{n} waiting on {who}', '{n} waiting on {who}', { who: term.who })].filter(Boolean) as string[];
               return (
                 <button key={c.id} className="proj-card" style={{ ['--i' as string]: i }} onClick={() => onOpen(c.id)} {...cardMenu.bind} onContextMenu={(e) => (setHit(c), cardMenu.bind.onContextMenu(e))} onPointerDown={(e) => (setHit(c), cardMenu.bind.onPointerDown?.(e))}>
+                  {covers && (
+                    <span className="proj-cover" style={{ ['--c' as string]: c.color }} aria-hidden>
+                      <ProjectBadge p={c} kind="client-badge" />
+                    </span>
+                  )}
                   <span className="proj-top">
                     <ProjectBadge p={c} kind="client-badge" />
                     <span className="proj-name">
@@ -281,6 +290,14 @@ export function ProjectsHome({ projects, tasks, users, onOpen, onCreate, onMenu,
                       </>
                     )}
                   </span>}
+                  {covers && s.open + s.done > 0 && (
+                    <span className="proj-progress" title={tn(s.done, '{n} of {total} task done', '{n} of {total} tasks done', { total: s.open + s.done })}>
+                      <span className="proj-bar">
+                        <i className={s.late ? 'bad' : ''} style={{ width: `${Math.round((s.done / (s.open + s.done)) * 100)}%` }} />
+                      </span>
+                      <small>{Math.round((s.done / (s.open + s.done)) * 100)}%</small>
+                    </span>
+                  )}
                   <span className="proj-foot">
                     <small>{on('updated') ? (s.last ? t('Updated {when}', { when: relative(s.last) }) : t('No activity yet')) : ''}</small>
                     <ArrowRight size={14} />

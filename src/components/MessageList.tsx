@@ -1,7 +1,7 @@
-import { forwardRef, useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { lastTracked, summarize } from '../tracking';
-import { Archive, Check, Clock, Eye, EyeOff, FileText, Inbox, Mail, MailOpen, Menu, MessageSquare, MoreHorizontal, Paperclip, PenLine, RefreshCw, Search, ShieldAlert, Star, Tag, Trash2, X } from 'lucide-react';
+import { Archive, Check, Clock, Eye, EyeOff, FileText, Inbox, ListFilter, Mail, MailOpen, Menu, MessageSquare, MoreHorizontal, Paperclip, PenLine, RefreshCw, Search, ShieldAlert, Star, Tag, Trash2, X } from 'lucide-react';
 import type { Client, Label, Person, Thread, User } from '../types';
 import { threadHasAttachment } from '../mailAttachments';
 import { lastMessage, listDate, participants, relative, snippet } from '../utils';
@@ -18,6 +18,8 @@ import { useMailSwipes, type SwipeKind } from './mail/MailSettings';
 import { whenWords } from '../mailRules';
 import { TopBar } from '../mobile/TopBar';
 import { MailAvatar, MailSelectBar } from './mail/MailTop';
+import { teamV2 } from '../surface';
+import { usePersisted } from '../settings';
 import { MailSearch } from './mail/MailSearch';
 import { mark, t, tn } from '../i18n';
 // Search options and chips, the Important marker, Move to, mute (components/mail/Sorting.tsx, sorting.ts).
@@ -306,6 +308,12 @@ export const MessageList = forwardRef<HTMLInputElement, Props>(function MessageL
   const labelBtn = useRef<HTMLButtonElement>(null);
   const snoozeBtn = useRef<HTMLButtonElement>(null);
   const chips = CHIPS.filter((c) => c.id !== 'assigned' || props.assignChip);
+  // v2 on a computer (board 06.10): the four quick filters fold under the funnel in the header, so the list starts
+  // higher. They stay open while one is on, while searching or while selecting, and one click brings them back.
+  const [chipsOpen, setChipsOpen] = usePersisted<boolean>('s2g-mail-chips', false);
+  const foldChips = teamV2 && !phone;
+  const showChips = !foldChips || chipsOpen || filter !== 'all' || selecting || !!query.trim();
+  const wrapChips = (row: ReactNode) => (foldChips ? <div className={`fold mail-tools-fold${showChips ? ' open' : ''}`}><div>{row}</div></div> : row);
   const lastSnoozed = snoozing ? threads.filter((t) => snoozing.ids.includes(t.id)) : [];
 
   return (
@@ -343,6 +351,11 @@ export const MessageList = forwardRef<HTMLInputElement, Props>(function MessageL
           </button>
           <h1>{title}</h1>
           {unread > 0 && <span className="pill">{tn(unread, '{n} unread', '{n} unread')}</span>}
+          {foldChips && (
+            <button type="button" className={`icon-btn sm list-funnel${showChips ? ' on' : ''}`} aria-pressed={showChips} aria-expanded={showChips} onClick={() => (showChips ? (props.onFilter('all'), setChipsOpen(false)) : setChipsOpen(true))} title={t('Show only: unread, needs reply, attachments')} aria-label={t('Filters')}>
+              <ListFilter size={15} />
+            </button>
+          )}
           {props.onRefresh && (
             <span className={`list-sync ${props.offline ? 'off' : ''}`}>
               {(updated || props.offline) && (
@@ -369,6 +382,7 @@ export const MessageList = forwardRef<HTMLInputElement, Props>(function MessageL
           <SearchOptions query={query} onQuery={props.onQuery} />
         </label>
         {/* One row that switches between the filters and the selection's own header, at the same height. */}
+        {wrapChips(
         <div className="mail-tools" key={selecting ? 'sel' : 'chips'}>
           {selecting ? (
             <div className="sel-head">
@@ -393,7 +407,8 @@ export const MessageList = forwardRef<HTMLInputElement, Props>(function MessageL
               ))}
             </div>
           )}
-        </div>
+        </div>,
+        )}
       </header>
       {props.notice}
       {!phone && props.top}
@@ -836,3 +851,4 @@ export function MailRow(p: {
     </div>
   );
 }
+

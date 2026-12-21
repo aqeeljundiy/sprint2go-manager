@@ -423,6 +423,8 @@ const id: Record<string, string> = {
   'Suggested folders': 'Saran folder',
   'Who can see': 'Siapa yang bisa melihat',
   '{who}, and {name}': '{who}, dan {name}',
+  '{n} meeting this month': '{n} rapat bulan ini',
+  '{n} meetings this month': '{n} rapat bulan ini',
 };
 
 export default id;

@@ -1,0 +1,510 @@
+/* ==========================================================================
+   v2, Clear glass: the apps on a computer (board page 06; design/BUILD-V2.md, phase 4).
+   Only v2 (.s2v2), 768 px and wider: phones come in phase 5. Loads after v2-parts.css (src/main.tsx).
+   ========================================================================== */
+
+@media (min-width: 768px) {
+  /* ---------- Mail ---------- */
+  /* The wide one-line list: the star gets its own place at the end of the line instead of sitting on the date. */
+  :root.s2v2 .mail-view:not(:has(.reader:not(.reader-empty))) .list-pane .row-main {
+    padding-right: 32px;
+  }
+  :root.s2v2 .mail-view:not(:has(.reader:not(.reader-empty))) .list-pane .row .star {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+
+  /* The funnel in Mail's list header: on while the quick filters are showing. */
+  :root.s2v2 .list-title .list-funnel {
+    order: 9;
+  }
+  :root.s2v2 .list-funnel.on {
+    background: var(--selected);
+    color: var(--text);
+  }
+  :root.s2v2 .mail-tools-fold > div > .mail-tools {
+    padding-top: 0;
+  }
+
+  /* ---------- Chat (board 06.20) ---------- */
+  /* The day between messages is quiet grey words, not a pill: the messages carry the screen. */
+  :root.s2v2 .chat-day span {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--text-3);
+    font: 600 12px/16px var(--font);
+  }
+
+  /* ---------- Home (board 06.1) ---------- */
+  /* The greeting is a 24/700 title with the date and what needs you on one line under it, not a poster. */
+  :root.s2v2 .home-head-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 4px;
+    row-gap: 4px;
+  }
+  :root.s2v2 .home-head h1 {
+    order: -1;
+    flex: 1 0 100%;
+    margin: 0;
+    font: 700 24px/32px var(--font);
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  :root.s2v2 .home-head .home-date,
+  :root.s2v2 .home-head .home-sum {
+    margin: 0;
+    color: var(--text-2);
+    font: 400 14px/20px var(--font);
+  }
+  :root.s2v2 .home-head .home-date::after {
+    content: '.';
+  }
+  /* Search lives in the top bar on a computer, so Home doesn't repeat it. */
+  :root.s2v2 .app.has-top .home-search {
+    display: none;
+  }
+  /* Needs you: quiet icons in a soft well, red only on the line that is late, answers as white pills. */
+  :root.s2v2 .ny-row .ny-icon {
+    background: var(--surface-2);
+    color: var(--text-2);
+  }
+  :root.s2v2 .ny-row.k-late .ny-text small,
+  :root.s2v2 .ny-row.k-changes .ny-text small {
+    color: var(--danger);
+  }
+  :root.s2v2 .ny-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-btn);
+    font-weight: 600;
+  }
+  :root.s2v2 .ny-btn:hover {
+    background: var(--surface);
+    border-color: var(--line-2);
+  }
+
+  /* ---------- Selected things are a neutral wash everywhere, never a company-colour tint ---------- */
+  :root.s2v2 .note-item.active,
+  :root.s2v2 .tpl-card.on,
+  :root.s2v2 .team-toggles button.on,
+  :root.s2v2 .tb-tr.on .tb-sel,
+  :root.s2v2 .tb-tr.on .tb-first {
+    background: var(--selected);
+  }
+  :root.s2v2 .note-item.active {
+    box-shadow: none;
+  }
+  :root.s2v2 .chan-name {
+    background: var(--surface);
+  }
+
+  /* ---------- Tasks (board 06.30) ---------- */
+  /* The plain-words field always sits above the list; its Cancel and Add task foot folds open once you type or
+     click in, so the resting field is one line and the chips, like the board. */
+  :root.s2v2 .tq-inline .qa-foot {
+    max-height: 56px;
+    overflow: hidden;
+    transition: max-height 0.22s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.18s, padding 0.22s, border-color 0.22s;
+  }
+  :root.s2v2 .tq-inline :not(:focus-within):has(.qa-field textarea:placeholder-shown) > .qa-foot {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-top-color: transparent;
+    opacity: 0;
+  }
+
+  /* ---------- Projects (board 06.60) ---------- */
+  /* A card: a flat tint of the project's colour with its badge, then the name, what needs you, how far along it is,
+     the next step, and who is on it. The hover lifts the card a little; no colour on the border. */
+  :root.s2v2 .proj-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+  }
+  :root.s2v2 .proj-card {
+    gap: 8px;
+    padding: 8px 8px 16px;
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+  }
+  :root.s2v2 .proj-card:hover {
+    border-color: var(--line-2);
+    box-shadow: var(--shadow-lg);
+  }
+  :root.s2v2 .proj-card > :not(.proj-cover) {
+    margin-inline: 8px;
+  }
+  :root.s2v2 .proj-cover {
+    display: flex;
+    align-items: flex-end;
+    height: 88px;
+    padding: 12px;
+    margin-bottom: 4px;
+    border-radius: 14px;
+    background: color-mix(in oklab, var(--c, var(--text-3)) 14%, var(--surface));
+  }
+  :root.s2v2[data-theme='dark'] .proj-cover {
+    background: color-mix(in oklab, var(--c, var(--text-3)) 24%, var(--surface));
+  }
+  :root.s2v2 .proj-cover .client-badge {
+    box-shadow: var(--shadow-pill);
+  }
+  :root.s2v2 .proj-card:has(.proj-cover) .proj-top > .client-badge {
+    display: none;
+  }
+  :root.s2v2 .proj-card .proj-top { order: 1; }
+  :root.s2v2 .proj-card .proj-state { order: 2; justify-self: start; }
+  :root.s2v2 .proj-card .proj-progress { order: 3; }
+  :root.s2v2 .proj-card .proj-next { order: 4; }
+  :root.s2v2 .proj-card .proj-card-people { order: 5; }
+  :root.s2v2 .proj-card .proj-foot { order: 6; }
+  :root.s2v2 .proj-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  :root.s2v2 .proj-progress small {
+    flex: none;
+    min-width: 32px;
+    text-align: right;
+    color: var(--text-3);
+    font: 600 12px/16px var(--font);
+    font-variant-numeric: tabular-nums;
+  }
+  :root.s2v2 .proj-bar {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  :root.s2v2 .proj-bar > i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--ink);
+    transition: width 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  :root.s2v2 .proj-bar > i.bad {
+    background: var(--danger);
+  }
+
+  /* ---------- Notes, three columns (board 06.70) ---------- */
+  /* Places in the sidebar, the notes of that place in their own column, the open note on the right. */
+  :root.s2v2 .mode-notes .main {
+    gap: 12px;
+  }
+  :root.s2v2 .notes-listcol {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    width: clamp(240px, 24vw, 320px);
+    min-height: 0;
+    border-radius: 16px;
+    background: var(--surface);
+    animation: s2v2-col-in 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  :root.s2v2 .nlc-head {
+    display: flex;
+    align-items: center;
+    min-height: 56px;
+    padding: 12px 16px 4px;
+  }
+  :root.s2v2 .nlc-head h2 {
+    margin: 0;
+    overflow: hidden;
+    color: var(--text);
+    font: 700 17px/24px var(--font);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :root.s2v2 .nlc-search .notes-search {
+    margin: 4px 12px 8px;
+  }
+  :root.s2v2 .nlc-scroll {
+    flex: 1;
+    min-height: 0;
+    padding: 0 8px 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  :root.s2v2 .nlc-scroll .nl-head {
+    padding: 12px 8px 4px;
+  }
+  @keyframes s2v2-col-in {
+    from {
+      opacity: 0;
+      transform: translateX(-8px);
+    }
+  }
+
+  /* ---------- Vault, a table of logins (board 06.86) ---------- */
+  :root.s2v2 .vault-table {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    padding: 0 0 16px;
+  }
+  :root.s2v2 .vt-row {
+    display: grid;
+    grid-template-columns: minmax(180px, 1.6fr) minmax(120px, 1.2fr) minmax(132px, 1fr) minmax(112px, 0.9fr) minmax(120px, 1fr) 32px;
+    gap: 12px;
+    align-items: center;
+    min-height: 56px;
+    padding: 0 12px;
+    border-radius: 12px;
+    transition: background-color 0.18s ease;
+  }
+  :root.s2v2 .vt-row:not(.vt-head):hover,
+  :root.s2v2 .vt-row:not(.vt-head):focus-within {
+    background: var(--hover);
+  }
+  :root.s2v2 .vt-head {
+    min-height: 32px;
+    color: var(--text-3);
+    font: 600 12px/16px var(--font);
+  }
+  :root.s2v2 .vt-row > * {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  :root.s2v2 .vt-name {
+    gap: 12px;
+  }
+  :root.s2v2 .vt-name .vault-icon {
+    flex: none;
+  }
+  :root.s2v2 .vt-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  :root.s2v2 .vt-text b,
+  :root.s2v2 .vt-text small,
+  :root.s2v2 .vt-val {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :root.s2v2 .vt-text b {
+    color: var(--text);
+    font: 600 14px/20px var(--font);
+  }
+  :root.s2v2 .vt-text small {
+    color: var(--text-3);
+    font: 400 12px/16px var(--font);
+  }
+  :root.s2v2 .vt-val,
+  :root.s2v2 .vt-none {
+    color: var(--text-2);
+    font: 400 13px/20px var(--font);
+  }
+  :root.s2v2 .vt-none {
+    color: var(--text-3);
+  }
+  :root.s2v2 .vt-dots {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-2);
+    font: 700 13px/20px var(--font);
+    letter-spacing: 1px;
+    cursor: pointer;
+  }
+  /* The copy buttons keep their place and fade in on hover, so nothing shifts. */
+  :root.s2v2 .vt-copy {
+    flex: none;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+  :root.s2v2 .vt-row:hover .vt-copy,
+  :root.s2v2 .vt-copy:focus-visible {
+    opacity: 1;
+  }
+  :root.s2v2 .vt-codebtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: 700 14px/20px var(--font);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  :root.s2v2 .vt-who .vault-access {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-2);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  /* The 2FA code's countdown, the same ring as on phones; grey, since the company colour is not for a timer. */
+  :root.s2v2 .vt-codebtn .vp-ring {
+    flex: none;
+    transform: rotate(-90deg);
+  }
+  :root.s2v2 .vt-codebtn .vp-ring circle {
+    fill: none;
+    stroke-width: 3;
+  }
+  :root.s2v2 .vt-codebtn .vp-ring-track {
+    stroke: var(--line-2);
+  }
+  :root.s2v2 .vt-codebtn .vp-ring-fill {
+    stroke: var(--text-3);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear;
+  }
+  /* A narrow pane drops "Who sees it" (it is in each login's menu, Edit and access) before anything squeezes. */
+  @container (max-width: 820px) {
+    :root.s2v2 .vt-row {
+      grid-template-columns: minmax(160px, 1.6fr) minmax(110px, 1.2fr) minmax(124px, 1fr) minmax(104px, 0.9fr) 32px;
+    }
+    :root.s2v2 .vt-row .vt-who {
+      display: none;
+    }
+  }
+  @container (max-width: 600px) {
+    :root.s2v2 .vt-row {
+      grid-template-columns: minmax(150px, 1fr) minmax(124px, auto) minmax(96px, auto) 32px;
+    }
+    :root.s2v2 .vt-row .vt-user {
+      display: none;
+    }
+  }
+
+  /* ---------- Meetings (board 06.30) ---------- */
+  /* Next calls lead with their time; the one starting soon has a navy bar beside it. */
+  :root.s2v2 .m-call-time {
+    position: relative;
+    flex: none;
+    width: 60px;
+    padding-left: 12px;
+    color: var(--text);
+    font: 600 14px/20px var(--font);
+    font-variant-numeric: tabular-nums;
+  }
+  :root.s2v2 .m-call-time.soon::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    bottom: -6px;
+    left: 0;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--ink);
+  }
+  :root.s2v2 .m-call .primary-btn {
+    flex: none;
+  }
+
+  /* ---------- Tables (board 06.80) ---------- */
+  /* The views get their own row under the title; the tools sit below, the search and New row at the right end. */
+  :root.s2v2 .tb-bar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  :root.s2v2 .tb-bar > .tb-viewtabs {
+    flex: 1 0 100%;
+  }
+  :root.s2v2 .tb-bar > .tb-search {
+    order: 2;
+    margin-left: auto;
+  }
+  :root.s2v2 .tb-bar > .tb-split {
+    order: 3;
+  }
+
+  /* ---------- Teams (board 06.92): the same card as Projects, without a cover ---------- */
+  :root.s2v2 .proj-card.team-card-x {
+    padding: 16px;
+  }
+  :root.s2v2 .team-card-x > .team-people {
+    order: 5;
+  }
+
+  /* ---------- Page titles (boards 06.30, 06.86, 06.92): 24/700 like Home, the line under it 13 grey ---------- */
+  :root.s2v2 .tracking-head .th-text h1 {
+    color: var(--text);
+    font: 700 24px/32px var(--font);
+  }
+  :root.s2v2 .tracking-head .th-text p {
+    color: var(--text-2);
+    font: 400 13px/20px var(--font);
+  }
+
+  /* ---------- Drive (board 06.75) ---------- */
+  /* A file without a picture is a soft tint of its type's colour across the whole tile, the icon in the middle. */
+  :root.s2v2 .file-card .icon-thumb .ficon {
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: inherit;
+    background: color-mix(in oklab, var(--fc) 10%, var(--surface));
+  }
+  :root.s2v2[data-theme='dark'] .file-card .icon-thumb .ficon {
+    background: color-mix(in oklab, var(--fc) 18%, var(--surface));
+  }
+  :root.s2v2 .file-card:hover .icon-thumb .ficon {
+    transform: none;
+  }
+  :root.s2v2 .file-card .icon-thumb .ficon svg {
+    transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  :root.s2v2 .file-card:hover .icon-thumb .ficon svg {
+    transform: scale(1.08);
+  }
+
+  /* ---------- Calendar (boards 06.40 to 06.52) ---------- */
+  /* Now is navy ink, not red: red is kept for what needs you (board 06.40). */
+  :root.s2v2 .now-line,
+  :root.s2v2 .now-line span {
+    background: var(--ink);
+  }
+  :root.s2v2 .now-label {
+    background: var(--ink);
+    color: var(--on-accent-fill);
+  }
+  /* Tasks to plan are plain rows in the sidebar: the title in ink, only the late line in red, a wash on hover. */
+  :root.s2v2 .plan-task {
+    background: transparent;
+    transition: background 0.15s;
+  }
+  :root.s2v2 .plan-task:hover {
+    background: var(--hover);
+  }
+  :root.s2v2 .plan-task strong,
+  :root.s2v2 .plan-task.late strong {
+    color: var(--text);
+    font-weight: 400;
+    font-size: 14px;
+  }
+  :root.s2v2 .plan-task.late small {
+    color: var(--danger);
+  }
+}
+
+@media (min-width: 768px) and (prefers-reduced-motion: reduce) {
+  :root.s2v2 .tq-inline .qa-foot,
+  :root.s2v2 .proj-bar > i,
+  :root.s2v2 .file-card .icon-thumb .ficon svg {
+    transition: none;
+  }
+  :root.s2v2 .notes-listcol {
+    animation: none;
+  }
+  :root.s2v2 .vt-row,
+  :root.s2v2 .vt-copy,
+  :root.s2v2 .vt-codebtn .vp-ring-fill {
+    transition: none;
+  }
+}
+

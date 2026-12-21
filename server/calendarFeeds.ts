@@ -264,7 +264,7 @@ export function syncHolidays(wsId: string): Promise<void> {
       if (existing) dropCalendar(calId);
       return;
     }
-    const base = { id: calId, name: `Holidays in ${country.name}`, color: existing?.color ?? '#dc2626', source: 'holidays', workspaceId: wsId, readOnly: true, share: 'details', country: country.code };
+    const base = { id: calId, name: `Holidays in ${country.name}`, color: existing?.color ?? '#64748b', source: 'holidays', workspaceId: wsId, readOnly: true, share: 'details', country: country.code };
     const at = now();
     try {
       const { list, at: fetchedAt, error } = await holidaysOf(country.code);

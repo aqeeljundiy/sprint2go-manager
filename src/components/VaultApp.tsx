@@ -534,7 +534,96 @@ export function VaultView({
             }
           />
         )}
-        {!attention && <div className="todo-group">
+        {!attention && teamV2 && shown.length > 0 && (
+          // v2 (board 06.86): a table. Copy buttons show on hover; the password and the 2FA code are one click each.
+          <div className="vault-table" role="table" aria-label={t('Logins')}>
+            <div className="vt-row vt-head" role="row">
+              <span role="columnheader">{t('Name')}</span>
+              <span role="columnheader">{t('Username')}</span>
+              <span role="columnheader">{t('Password')}</span>
+              <span role="columnheader">{t('2FA code')}</span>
+              <span role="columnheader" className="vt-who">{t('Who sees it')}</span>
+              <span role="columnheader" aria-hidden />
+            </div>
+            {shown.filter((it) => !q.trim() || `${it.meta.title} ${it.meta.username ?? ''} ${it.meta.url ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())).map((it) => {
+              const c = clients.find((x) => x.id === it.meta.clientId);
+              return (
+                <div key={it.id} className="vt-row" role="row">
+                  <span className="vt-name" role="cell">
+                    <span className="vault-icon">{it.meta.title.charAt(0).toUpperCase()}</span>
+                    <span className="vt-text">
+                      <b>{it.meta.title}</b>
+                      <small>
+                        {[it.meta.url ? host(it.meta.url) : '', c?.name ?? ''].filter(Boolean).join(' · ')}
+                      </small>
+                    </span>
+                  </span>
+                  <span className="vt-user" role="cell">
+                    {it.meta.username ? (
+                      <>
+                        <span className="vt-val">{it.meta.username}</span>
+                        <button type="button" className="icon-btn sm vt-copy" title={t('Copy username')} aria-label={t('Copy username')} onClick={() => copyUsername(it)}>
+                          <Copy size={14} />
+                        </button>
+                      </>
+                    ) : (
+                      <span className="vt-none">{t('None')}</span>
+                    )}
+                  </span>
+                  <span className="vt-pass" role="cell">
+                    {!it.meta.keys ? (
+                      <span className="vault-issue" title={t('Locked by the server. Edit and save to move it to end-to-end')}>{t('Re-save to encrypt')}</span>
+                    ) : it.hasPassword ? (
+                      <>
+                        <button type="button" className="vt-dots" title={t('Copy password')} onClick={() => void copyPassword(it)}>
+                          ••••••••••
+                        </button>
+                        <button type="button" className="icon-btn sm vt-copy" title={t('Copy password')} aria-label={t('Copy password')} onClick={() => void copyPassword(it)}>
+                          <Copy size={14} />
+                        </button>
+                      </>
+                    ) : (
+                      <span className="vt-none">{t('None')}</span>
+                    )}
+                  </span>
+                  <span className="vt-code" role="cell">
+                    {code?.id === it.id ? (
+                      <button type="button" className="vt-codebtn" onClick={() => void copySecret(code.code).then(() => toast(t('Code copied')))} title={t('Copy the code')}>
+                        <b>
+                          {code.code.slice(0, 3)} {code.code.slice(3)}
+                        </b>
+                        <CodeRing left={code.left} />
+                      </button>
+                    ) : it.hasTotp ? (
+                      <button type="button" className="link-btn" onClick={() => void showCode(it.id)}>
+                        {t('Show code')}
+                      </button>
+                    ) : (
+                      <span className="vt-none">{t('Not set')}</span>
+                    )}
+                  </span>
+                  <span className="vt-who" role="cell">
+                    <button type="button" className="vault-access" onClick={(e) => openAccess(it, e.currentTarget)} title={t('Who sees it')}>
+                      <AccessFaces people={faces(it)} /> {accessLabel(it)}
+                    </button>
+                  </span>
+                  <button
+                    type="button"
+                    className="icon-btn sm"
+                    aria-label={t('More')}
+                    onClick={(e) => {
+                      anchor.current = e.currentTarget;
+                      setMenu(it.id);
+                    }}
+                  >
+                    <MoreHorizontal size={15} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {!attention && !teamV2 && <div className="todo-group">
           {/* The same search as on phones (1Password and Bitwarden open on search). */}
           {shown.filter((it) => !q.trim() || `${it.meta.title} ${it.meta.username ?? ''} ${it.meta.url ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())).map((it) => {
             const c = clients.find((x) => x.id === it.meta.clientId);

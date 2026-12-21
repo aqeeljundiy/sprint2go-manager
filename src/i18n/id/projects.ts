@@ -197,6 +197,8 @@ const id: Record<string, string> = {
   "{name} posted an update on {project}: at risk": "{name} mengirim kabar tentang {project}: berisiko",
   "{name} posted an update on {project}: off track": "{name} mengirim kabar tentang {project}: melenceng",
   "{name} posted an update on {project}: on track": "{name} mengirim kabar tentang {project}: sesuai rencana",
+  // The v2 card's progress (ProjectsHome.tsx)
+  '{n} of {total} tasks done': '{n} dari {total} tugas selesai',
 };
 
 export default id;

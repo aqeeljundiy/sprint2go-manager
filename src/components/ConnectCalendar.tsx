@@ -36,7 +36,7 @@ export function SourceMark({ source, size: asked = 22 }: { source: CalendarSourc
     microsoft: ['#0078d4', 'O'],
     icloud: ['#6b7280', 'i'],
     ics: ['#0ea5e9', ''],
-    holidays: ['#dc2626', ''],
+    holidays: ['#64748b', ''],
   };
   const [bg, letter] = look[source];
   return (

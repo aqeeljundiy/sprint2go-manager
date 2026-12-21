@@ -477,10 +477,22 @@ function useFilter(list: Meeting[]) {
 function MeetingList(p: MeetProps & { unfiled: boolean }) {
   const list = [...p.meetings].filter((m) => !p.unfiled || !m.clientId).sort((a, b) => b.at.localeCompare(a.at));
   const { shown, bar, filtering, q } = useFilter(list);
+  const month = new Date();
+  const thisMonth = list.filter((m) => { const d = new Date(m.at); return d.getFullYear() === month.getFullYear() && d.getMonth() === month.getMonth(); }).length;
   return (
     <section className="meet-pane view-enter">
       {/* "Send notetaker" is the sidebar's button; not repeated here (one primary per screen). */}
-      <Head title={p.unfiled ? t('Unfiled') : t('Meetings')} sub={p.unfiled ? t('Meetings that didn’t fit a {project} yet.', { project: term.one }) : undefined} onMenu={p.onMenu} />
+      <Head
+        title={p.unfiled ? t('Unfiled') : t('Meetings')}
+        sub={
+          p.unfiled
+            ? t('Meetings that didn’t fit a {project} yet.', { project: term.one })
+            : teamV2 && thisMonth > 0
+              ? tn(thisMonth, '{n} meeting this month', '{n} meetings this month')
+              : undefined
+        }
+        onMenu={p.onMenu}
+      />
       <div className="tracking-scroll">
         {!p.unfiled && !filtering && <NextCalls {...p} />}
         {p.unfiled && !filtering && p.onCreateFolder && list.length >= 2 && <FolderSuggestions {...p} list={list} />}
@@ -580,6 +592,41 @@ function NextCalls(p: MeetProps) {
     .sort((a, b) => a.start.localeCompare(b.start))
     .slice(0, 3);
   if (!next.length) return null;
+  if (teamV2)
+    // v2 (board 06.30): "Your next calls", each with its time first and Join once it starts within 15 minutes.
+    return (
+      <div className="m-next m-next-v2">
+        <div className="d-heading m-next-head">
+          <span>{t('Your next calls')}</span>
+          <button type="button" className="link-btn" onClick={() => p.onPage({ kind: 'upcoming' })}>
+            {t('See all')}
+          </button>
+        </div>
+        <div className="m-rows">
+          {next.map((e) => {
+            const kind = linkOf(e, p.demo);
+            const url = meetingLinkOf(e)?.url;
+            const soon = new Date(e.start).getTime() - now < 15 * 60_000;
+            const today = new Date(e.start).toDateString() === new Date().toDateString();
+            return (
+              <div key={e.id} className="m-row m-call" role="button" tabIndex={0} onClick={(ev) => !(ev.target as HTMLElement).closest('a') && p.onPage({ kind: 'upcoming' })} onKeyDown={(ev) => ev.key === 'Enter' && p.onPage({ kind: 'upcoming' })}>
+                <time className={`m-call-time${soon ? ' soon' : ''}`}>{fmtTime(e.start)}</time>
+                <span className="m-main">
+                  <strong>{e.title}</strong>
+                  <small>{[today ? t('Today') : fmtDay(e.start), kind ? MEETING_NAME[kind] : ''].filter(Boolean).join(' · ')}</small>
+                </span>
+                {url && soon && (
+                  <a className="primary-btn sm" href={url} target="_blank" rel="noopener noreferrer">
+                    <Video size={13} /> {t('Join')}
+                  </a>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="d-heading">{tx('meet', 'Meetings')}</div>
+      </div>
+    );
   return (
     <div className="m-next">
       <div className="d-heading m-next-head">

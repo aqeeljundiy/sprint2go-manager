@@ -30,6 +30,7 @@ import { copyTaskLink, doersOf, duplicateOf, quoted, type TaskOps } from './task
 import { t, tn, tx } from '../../i18n';
 import { fmtTime } from '../../i18n/format';
 
+import { teamV2 } from '../../surface';
 export type SwipeChoice = 'complete' | 'schedule' | 'delete' | 'none';
 /** Phones: what the view puts in the top bar (Todoist's nav bar): Back to Browse, its name, a project's people, "…". */
 export interface PhoneBar {
@@ -152,6 +153,8 @@ export function TaskViews({
   /* ---------- adding ---------- */
   const [quick, setQuick] = useState<QuickDefaults | null>(null); // the sheet (phones; board and calendar on desktop)
   const [inline, setInline] = useState(false); // desktop: the field above the list
+  // v2 on a computer (board 06.30): the plain-words field always sits above the list; Cancel or Esc clears it.
+  const [inlineKey, setInlineKey] = useState(0);
   // Desktop: the title row's slot (TasksView) holds layout, Display and New task, so there's no half-empty bar.
   const [headSlot, setHeadSlot] = useState<HTMLElement | null>(null);
   // The header remounts when the list changes: find its current slot after every render, not just the first.
@@ -161,6 +164,7 @@ export function TaskViews({
   });
   const quickField = useRef<HTMLTextAreaElement>(null);
   const inlineField = useRef<HTMLTextAreaElement>(null);
+  const keepInline = teamV2 && !phone && layout === 'list' && canAdd;
   const openAdd = (extra: QuickDefaults = {}, from: 'tap' | 'later' = 'tap') => {
     if (!canAdd) return;
     const defaults = { ...addDefaults, ...extra };
@@ -594,15 +598,15 @@ export function TaskViews({
           {words.length > 0 && <i>{words.length}</i>}
         </button>
         {canAdd && (
-          <button type="button" className="primary-btn sm tq-new" onClick={() => (inline ? setInline(false) : openAdd())} aria-expanded={inline} title={t('New task (N)')}>
+          <button type="button" className="primary-btn sm tq-new" onClick={() => (inline && !keepInline ? setInline(false) : openAdd())} aria-expanded={inline || keepInline} title={t('New task (N)')}>
             <Plus size={14} /> {t('New task')} <kbd>N</kbd>
           </button>
         )}
       </span>, headSlot)}
       {top}
       {!phone && (
-        <div className={`fold tq-inline ${inline ? 'open' : ''}`}>
-          <div className="fold-in">{inline && <QuickAdd ops={ops} defaults={addDefaults} mode="inline" where={label} inputRef={inlineField} onClose={() => setInline(false)} />}</div>
+        <div className={`fold tq-inline ${inline || keepInline ? 'open' : ''}`}>
+          <div className="fold-in">{(inline || keepInline) && <QuickAdd key={inlineKey} ops={ops} defaults={addDefaults} mode="inline" where={label} inputRef={inlineField} onClose={() => (keepInline ? (setInlineKey((k) => k + 1), setInline(false)) : setInline(false))} />}</div>
         </div>
       )}
       <div className={`tq-body layout-${layout}`} key={layout}>

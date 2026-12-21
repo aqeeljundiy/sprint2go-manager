@@ -99,7 +99,7 @@ function Speaking() {
 // layer copied last), then its layer (motion, hand fixes), then the flex panels, in that order, after v1's styles. All
 // three download at once: each import() adds its <link> when it is called, so calling them in this order keeps this
 // order on the page. v1 never downloads any of them.
-const v2Styles = v2 ? Promise.all([import('./v2-scale.css'), import('./v2.css'), import('./v2-flex.css')]) : Promise.resolve();
+const v2Styles = v2 ? Promise.all([import('./v2-scale.css'), import('./v2.css'), import('./v2-flex.css'), import('./v2-glass.css'), import('./v2-parts.css'), import('./v2-apps.css')]) : Promise.resolve();
 
 // The words first (only Indonesian has any to fetch), then the app: nobody sees English flash before their language.
 // appStyles: the app's own stylesheets, downloading since the page arrived (src/splash.ts).
