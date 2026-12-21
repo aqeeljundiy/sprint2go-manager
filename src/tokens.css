@@ -212,6 +212,15 @@
     color-scheme: dark;
   }
 }
+/* Phones in the dark: the accent as text sits on a selected or tinted row (the drawers' current row, a picked chip),
+   which is lighter than the surface --brand-ink-dark was worked out on (src/brandInk.ts), so it fell to 3.4:1. Lifting
+   that shade 30% toward white keeps 4.5:1 on every dark fill for any company colour (worst case 4.8:1 on the selected
+   fill over a sheet); text only gets lighter on a dark ground, so nothing else loses contrast. Light stays as it is. */
+@media (max-width: 767px) {
+  :root[data-theme='dark'] {
+    --accent-text: color-mix(in oklab, var(--brand-ink-dark, color-mix(in oklab, var(--brand) 40%, #ffffff)) 70%, #ffffff);
+  }
+}
 
 /* Tiles in the dark: a brighter tint on a lifted base, a lighter ink (no muddy squares). */
 :root[data-theme='dark'] {

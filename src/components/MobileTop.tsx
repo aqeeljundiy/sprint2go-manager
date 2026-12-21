@@ -8,7 +8,7 @@ import { WorkspaceLogo } from './WorkspaceLogo';
 import { Badge } from './ui/Person';
 import { isSandbox } from '../sandbox';
 import { Sheet } from './ui/Sheet';
-import { setAppMenu, setTopTargets, useCompanySheetOpener, type TitleMenu, type TopBarClaim } from '../mobile/chrome';
+import { noteMenuOpener, setAppMenu, setTopTargets, useCompanySheetOpener, type TitleMenu, type TopBarClaim } from '../mobile/chrome';
 import { t, tn } from '../i18n';
 import { glass } from '../surface';
 
@@ -130,7 +130,7 @@ export function MobileTop({
               <ChevronLeft size={24} />
             </button>
           ) : titleOpensMenu ? null : onMenu ? (
-            <button type="button" className="icon-btn mt-launch" onClick={onMenu} aria-label={t('Open menu')} title={t('Menu')}>
+            <button type="button" className="icon-btn mt-launch" onClick={(e) => (noteMenuOpener(e), onMenu())} aria-label={t('Open menu')} title={t('Menu')}>
               <Menu size={24} />
             </button>
           ) : onLauncher ? (
@@ -142,7 +142,7 @@ export function MobileTop({
           )}
           <span className="mt-slot" ref={titleSlot} />
           {claim?.title ? null : titleOpensMenu && !large?.large ? (
-            <button type="button" className="mt-title" onClick={onMenu} aria-haspopup="dialog" aria-label={t('{title}: open the menu', { title: shownTitle })}>
+            <button type="button" className="mt-title" onClick={(e) => (noteMenuOpener(e), onMenu!())} aria-haspopup="dialog" aria-label={t('{title}: open the menu', { title: shownTitle })}>
               <span className="mt-title-text">{shownTitle}</span>
               <ChevronDown size={16} className="mt-chev" />
             </button>
