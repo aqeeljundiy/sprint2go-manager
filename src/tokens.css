@@ -303,6 +303,9 @@
 }
 :root.s2glass[data-theme='dark'] {
   --ink: #eef1f6;
+  /* AI marks: the company colour as dark-ground text (a near-black brand left the Ask AI sparkle invisible). */
+  --ai: var(--accent-text);
+  --ai-soft: color-mix(in oklab, var(--accent-text) 12%, transparent);
   --bg: #0e1117;
   --surface: #161a22;
   --surface-2: #1b2029;
