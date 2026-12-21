@@ -1847,3 +1847,142 @@
     width: calc(var(--gutter) - var(--sp-1));
   }
 }
+
+/* ---------- Calendar drawer rows: the drawer's row grid, and the title like every app's (Clear glass) ----------
+   The drawer is 304 wide. Rows sit 8 in (x 8, 288 wide, 48 tall) with 8 12 8 8 padding, so the 20 px icon column
+   starts at x 16 and the label at x 48 (16 + 20 + 12 gap), 15/500 in --text-2, as Chat's, Projects' and Notes'
+   drawers. The coloured checkboxes take the icon column; an account's calendars no longer step in under it. The
+   options button (...) is a 44 px tap at the row's end, inside the row's own hover, and the name stops 4 px before
+   it. Headings are the drawers' label style (12/600 in --text-3, 24 above) with their words on the label column:
+   an account's logo (24) starts at the 16 gutter with 8 after it. .cal-drawer only wraps Calendar's rows (Meet's
+   drawer keeps its own). */
+@media (max-width: 767px) {
+  .cal-drawer {
+    display: contents;
+  }
+  :root.s2glass .cal-drawer .ad-row {
+    min-height: var(--row-1);
+    margin: 0 var(--sp-2);
+  }
+  :root.s2glass .cal-drawer .ad-main {
+    gap: var(--sp-3);
+    min-height: var(--row-1);
+    margin: 0;
+    padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);
+    border-radius: var(--r-control);
+    color: var(--text-2);
+  }
+  :root.s2glass .cal-drawer .ad-row.has-end .ad-main {
+    padding-right: var(--sp-12); /* the 44 options button + 4 */
+  }
+  :root.s2glass .cal-drawer .ad-main:is(:hover, :active) {
+    background: var(--hover);
+    color: var(--text);
+  }
+  :root.s2glass .cal-drawer .ad-icon {
+    width: var(--icon-m);
+    padding: 0;
+    place-items: center;
+  }
+  :root.s2glass .cal-drawer .ad-acc .ad-row .ad-icon {
+    width: var(--icon-m);
+    padding: 0;
+  }
+  :root.s2glass .cal-drawer .ad-label {
+    font-size: var(--fs-body);
+    font-weight: 500; /* system: the drawer's rows are 500 (.nav-item in styles.css), as in Chat's drawer */
+  }
+  /* The current view: the tint, ink and weight of the open row in the other drawers (tasks.css, v2-parts.css). */
+  :root.s2glass .cal-drawer .ad-row.on .ad-main {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+  :root.s2glass .cal-drawer .ad-row.on .ad-label {
+    font-weight: 600;
+  }
+  :root.s2glass .cal-drawer .ad-end {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--tap);
+    height: var(--tap);
+    margin: auto 0;
+    border-radius: var(--r-control);
+    color: var(--text-3);
+  }
+  :root.s2glass .cal-drawer .ad-heading {
+    gap: var(--sp-2);
+    min-height: 0;
+    padding: var(--sp-6) var(--sp-3) var(--sp-1) var(--sp-12);
+    font: var(--t-chip);
+    color: var(--text-3);
+  }
+  :root.s2glass .cal-drawer .ad-acc .ad-heading {
+    padding-left: var(--gutter);
+  }
+  /* Right under a divider the line already parts it from the rows above. */
+  :root.s2glass .cal-drawer .ad-divider + .ad-heading {
+    padding-top: var(--sp-2);
+  }
+  /* Dividers start on the label column and end with the rows. */
+  :root.s2glass .cal-drawer .ad-divider {
+    margin: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-12);
+  }
+  /* The mini month: days 44 tall (the tap size). Seven columns can't be 44 wide in a 304 drawer (7 x 44 = 308), so
+     they stay 272 / 7, about 39. */
+  :root.s2glass .cal-drawer .ad-month .month-drop.bare .md-grid {
+    grid-auto-rows: var(--tap);
+  }
+  :root.s2glass .cal-drawer .ad-month .month-drop.bare .md-day {
+    height: var(--tap);
+  }
+  /* Dark: white on the lifted accent read at about 4:1. The picked day (today until another is picked) sits on the
+     brand's own 4.5:1-on-white shade (--accent-ink, worked out per company in brandInk.ts), and today's number on
+     its grey wash goes 30% toward white (5.2:1 or more for any company colour). Light keeps its colours. */
+  :root.s2glass[data-theme='dark'] .cal-drawer .ad-month .month-drop.bare .md-day.picked > span {
+    background: var(--accent-ink);
+  }
+  :root.s2glass[data-theme='dark'] .cal-drawer .ad-month .month-drop.bare .md-day.today:not(.picked) {
+    color: color-mix(in oklab, var(--accent-text) 70%, white);
+  }
+  @media (hover: none) {
+    :root.s2glass .cal-drawer .ad-main:hover:not(:active) {
+      background: none;
+      color: var(--text-2);
+    }
+    :root.s2glass .cal-drawer .ad-row.on .ad-main:hover:not(:active) {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+    /* .mt-title has no hover on phones; the desktop .cal-title hover would stick after a tap. */
+    :root.s2glass .mt-cal-title:hover:not(:active) {
+      background: none;
+    }
+  }
+
+  /* The month in the top bar opens the drawer like every app's title (.mt-title in shell.css and system.css): the
+     same 4 px in front of the words (on the 16 gutter: the bar's 12 + 4), 4 to the 16 px chevron, 8 after it, 24/700,
+     and the same widest width. */
+  :root.s2glass .mt-cal-title {
+    gap: var(--sp-1);
+    max-width: 66vw;
+    padding: 0 var(--sp-2) 0 var(--sp-1);
+  }
+  :root.s2glass .mt-cal-text {
+    font-weight: 700;
+    letter-spacing: var(--ls-display);
+    line-height: 1.4;
+  }
+  :root.s2glass .mt-cal-title .cal-title-chev {
+    width: var(--icon-s);
+    height: var(--icon-s);
+    transition: transform 0.2s var(--ease);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root.s2glass .cal-drawer .ad-main,
+  :root.s2glass .mt-cal-title .cal-title-chev {
+    transition: none;
+  }
+}
