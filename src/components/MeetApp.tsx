@@ -298,6 +298,7 @@ export type { AskScope } from './Assistant';
 import type { AskScope } from './Assistant';
 import { personOption } from './ui/PeopleList';
 import { EmptyState } from './ui/EmptyState';
+import { useStillLoading } from './chat/net';
 import { DatePicker } from './ui/DatePicker';
 import { useCreateAction, useFocusedScreen } from '../mobile/chrome';
 import { useActionMenu } from './ui/ActionSheet';
@@ -477,6 +478,7 @@ function useFilter(list: Meeting[]) {
 function MeetingList(p: MeetProps & { unfiled: boolean }) {
   const list = [...p.meetings].filter((m) => !p.unfiled || !m.clientId).sort((a, b) => b.at.localeCompare(a.at));
   const { shown, bar, filtering, q } = useFilter(list);
+  const loading = useStillLoading(); // meetings come in the second part of a cold start
   const month = new Date();
   const thisMonth = list.filter((m) => { const d = new Date(m.at); return d.getFullYear() === month.getFullYear() && d.getMonth() === month.getMonth(); }).length;
   return (
@@ -498,7 +500,7 @@ function MeetingList(p: MeetProps & { unfiled: boolean }) {
         {p.unfiled && !filtering && p.onCreateFolder && list.length >= 2 && <FolderSuggestions {...p} list={list} />}
         {bar(t('Search titles, notes and transcripts'))}
         <MeetingRows list={shown} clients={p.clients} tasks={p.tasks} onOpen={(id) => p.onPage({ kind: 'meeting', id, ...(q ? { q } : {}) })} onFile={(id, cid) => p.onFolder(id, cid, false)} />
-        {shown.length === 0 && <EmptyState compact text={filtering ? t('Nothing matches.') : t('No meetings here yet. Use “{send}”.', { send: t('Send notetaker') })} />}
+        {shown.length === 0 && <EmptyState compact text={filtering ? t('Nothing matches.') : loading ? t('Loading…') : t('No meetings here yet. Use “{send}”.', { send: t('Send notetaker') })} />}
       </div>
     </section>
   );

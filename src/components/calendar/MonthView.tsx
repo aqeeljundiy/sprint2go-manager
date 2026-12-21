@@ -8,6 +8,7 @@ import { isPending } from './calTools';
 import { monthLayout, type MonthPiece } from './monthLayout';
 import { useSwipeNav } from './useSwipeNav';
 import { t, tn } from '../../i18n';
+import { useStillLoading } from '../chat/net';
 import { fmtDate, fmtMonth, fmtWeekdayLong } from '../../i18n/format';
 
 /** The heights the lanes are worked out from (px): the date's row, one lane, the room left under the last one. */
@@ -76,6 +77,7 @@ function PhoneMonth({ cursor, events, kit, onDay, onCreate, onStep }: { cursor: 
   useSwipeNav(grid, onStep, false);
   const cells = useMemo(() => monthGrid(cursor), [cursor]);
   const today = new Date();
+  const loading = useStillLoading(); // see ScheduleView: an empty day before the calendars arrive is unknown
   const inMonth = (d: Date) => d.getMonth() === cursor.getMonth() && d.getFullYear() === cursor.getFullYear();
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
   // The date asked for (the title's mini month) when there is one, else today in this month, else its first day.
@@ -130,6 +132,10 @@ function PhoneMonth({ cursor, events, kit, onDay, onCreate, onStep }: { cursor: 
         </h2>
         {dayList.length ? (
           dayList.map((e) => <EventCard key={e.id} e={e} kit={kit} now={Date.now()} />)
+        ) : loading ? (
+          <div className="sch-free mp-free sch-loading" role="status">
+            {t('Loading…')}
+          </div>
         ) : (
           <button type="button" className="sch-free mp-free" onClick={() => onCreate(nine)}>
             {sameDay(picked, today) ? t('Nothing planned today') : t('Nothing planned')}

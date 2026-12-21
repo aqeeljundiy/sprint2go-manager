@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from 'react';
-import { live, server, unsent } from '../../sync';
+import { live, server, stillLoading, unsent } from '../../sync';
 import type { CollectionKey } from '../../seed';
 
 /** Whether this device can reach the server right now: fine, connecting again, or offline. */
@@ -39,3 +39,17 @@ export function useUnsent(k: CollectionKey) {
   const u = unsent(k);
   return { ids: u.ids, failed: u.failed || (server.on && (live.down || navigator.onLine === false)) };
 }
+
+/** Whether the second part of a cold start is still coming (sync.ts `stillLoading`), kept up to date: an empty list
+ * reads "Loading…" until then instead of claiming there is nothing. */
+export function useStillLoading() {
+  const [loading, setLoading] = useState(stillLoading);
+  useEffect(() => {
+    const on = () => setLoading(stillLoading());
+    on();
+    window.addEventListener('s2g:live', on);
+    return () => window.removeEventListener('s2g:live', on);
+  }, []);
+  return loading;
+}
+

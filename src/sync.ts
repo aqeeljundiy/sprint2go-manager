@@ -93,8 +93,17 @@ export async function changePassword(current: string, next: string): Promise<str
 }
 
 /** The live connection: whether it dropped, and when mail last came in fresh (a load, a refresh or a live change). */
-export const live = { down: false, mailAt: 0, offline: false }; // offline: showing the copy kept on this device
+export const live = { down: false, mailAt: 0, offline: false, full: false }; // offline: showing the copy kept on this device
 const liveChanged = () => window.dispatchEvent(new CustomEvent('s2g:live'));
+/** A cold start paints from a few collections first (users, tasks, events…) and brings the rest a moment later:
+ * until then a list that comes in the second part (meetings, linked calendars) is unknown, not empty. */
+const fullyLoaded = () => {
+  if (live.full) return;
+  live.full = true;
+  liveChanged();
+};
+/** True while that second part is still on its way: show "Loading…", never "nothing here". */
+export const stillLoading = () => server.on && !live.full;
 let es: EventSource | null = null;
 let reload: ((only?: CollectionKey[]) => Promise<void>) | null = null;
 let listen: (() => void) | null = null;
@@ -136,12 +145,12 @@ export async function connect(apply: <K extends CollectionKey>(k: K, v: Collecti
     server.on = true;
     live.mailAt = Date.parse(cached.at) || 0;
     liveChanged();
-    void load().catch(() => {});
+    void load().then(fullyLoaded, fullyLoaded); // the copy kept on this device has the basics only (mail/offline.ts KEEP)
   } else {
     try {
       // Cold boot: load lightweight shell collections first so the UI paints immediately, then hydrate full state in the background.
       await load(['users', 'workspaces', 'prefs', 'statuses', 'teams', 'clients', 'todos', 'events', 'channels']);
-      void load().catch(() => {});
+      void load().then(fullyLoaded, fullyLoaded); // a failed second part shows what there is rather than waiting forever
     } catch (e) {
       // No connection (the installed app, offline): open on the copy kept on this device, and connect once it's back.
       const noConnection = e instanceof TypeError || !navigator.onLine; // fetch fails this way only without a connection
@@ -153,7 +162,7 @@ export async function connect(apply: <K extends CollectionKey>(k: K, v: Collecti
         apply(k, snap.state[k] as Collections[typeof k]);
       }
       server.on = true;
-      Object.assign(live, { offline: true, down: true, mailAt: Date.parse(snap.at) || 0 });
+      Object.assign(live, { offline: true, down: true, full: true, mailAt: Date.parse(snap.at) || 0 });
       liveChanged();
       const back = () => {
         removeEventListener('online', back);

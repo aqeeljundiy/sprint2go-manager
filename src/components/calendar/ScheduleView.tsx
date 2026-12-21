@@ -5,6 +5,7 @@ import { addDays, eventsOn, sameDay, startOfDay, startOfWeek } from '../../calen
 import { EventCard, type CardKit } from './EventCard';
 import { expandEvents } from '../../repeat';
 import { t } from '../../i18n';
+import { useStillLoading } from '../chat/net';
 import { fmtDate, fmtTime, fmtWeekdayLong } from '../../i18n/format';
 
 export interface DueTask {
@@ -49,6 +50,9 @@ export function ScheduleView({
   const [from, setFrom] = useState(() => startOfWeek(cursor));
   const [weeks, setWeeks] = useState(WEEKS); // from the picked week on
   const [back, setBack] = useState(0); // earlier weeks loaded above it
+  // Linked calendars' events show once the calendars themselves arrive (the second part of a cold start): until then
+  // an empty day is unknown, not free.
+  const fetching = useStillLoading();
   const span = weeks + back;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -151,7 +155,7 @@ export function ScheduleView({
     return out.map((m) => (
       <Fragment key={`q${m.getTime()}`}>
         <div className="sch-month">{monthName(m)}</div>
-        <div className="sch-gap">{t('Nothing planned this month')}</div>
+        <div className="sch-gap">{fetching ? t('Loading…') : t('Nothing planned this month')}</div>
       </Fragment>
     ));
   };
@@ -226,11 +230,16 @@ export function ScheduleView({
                   </Fragment>
                 ))}
                 {isToday && nowAt === -1 && list.length > 0 && <NowLine />}
-                {!list.length && !tasks.length && (
-                  <button type="button" className="sch-free" onClick={() => onEmptyDay?.(day)}>
-                    {isToday ? t('Nothing planned today') : t('Nothing planned')}
-                  </button>
-                )}
+                {!list.length && !tasks.length &&
+                  (fetching ? (
+                    <div className="sch-free sch-loading" role="status">
+                      {t('Loading…')}
+                    </div>
+                  ) : (
+                    <button type="button" className="sch-free" onClick={() => onEmptyDay?.(day)}>
+                      {isToday ? t('Nothing planned today') : t('Nothing planned')}
+                    </button>
+                  ))}
               </div>
             </section>
           </Fragment>
@@ -238,7 +247,7 @@ export function ScheduleView({
       })}
       {/* The end line only once everything ahead has been looked at; until then the same room, empty. */}
       <div ref={end} className="sch-end">
-        {weeks >= MAX_WEEKS && t('Nothing planned after this')}
+        {weeks >= MAX_WEEKS && !fetching && t('Nothing planned after this')}
       </div>
     </div>
   );

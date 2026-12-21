@@ -2345,3 +2345,10 @@ a.ghost-btn {
 .cal-swatch.on {
   box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text-2);
 }
+/* An empty day while the calendars are still arriving: the same quiet line, not a button (nothing to tap yet). */
+.sch-free.sch-loading,
+.sch-free.sch-loading:hover {
+  background: none;
+  color: var(--text-3);
+  cursor: default;
+}
