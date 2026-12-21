@@ -242,13 +242,17 @@ export function NotesList({
       <>
         {compose}
         <nav className="nav notes-places sb-label" aria-label={t('Which notes')}>
-          {places.map(([value, label, icon]) => (
-            <button key={value} type="button" className={`nav-item${filter === value && !trash ? ' active' : ''}`} onClick={() => (showTrash(false), onFilter(value))}>
-              {icon}
-              <span className="sb-label">{label}</span>
-              <span className="count">{live.filter((n) => inFilter(n, value, me)).length || ''}</span>
-            </button>
-          ))}
+          {places.map(([value, label, icon]) => {
+            // No badge at all for an empty list: an empty count drew a dark dot on phones.
+            const count = live.filter((n) => inFilter(n, value, me)).length;
+            return (
+              <button key={value} type="button" className={`nav-item${filter === value && !trash ? ' active' : ''}`} onClick={() => (showTrash(false), onFilter(value))}>
+                {icon}
+                <span className="sb-label">{label}</span>
+                {count > 0 && <span className="count">{count}</span>}
+              </button>
+            );
+          })}
           {deleted.length > 0 && (
             <button type="button" className={`nav-item${trash ? ' active' : ''}`} onClick={() => showTrash(true)}>
               <Trash2 size={17} />
