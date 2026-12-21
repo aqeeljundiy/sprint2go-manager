@@ -1062,3 +1062,31 @@
     margin-inline: 0;
   }
 }
+
+/* Dark, any company colour: a near-black brand (Elkiya's #111827) lifted for dark mode lands on a mid grey, so the
+   current drawer row read dimmer than the rows around it, today's circle in Calendar's drawer vanished into the
+   drawer, primary buttons were grey with dark words, and Home's AI mark was black on black. In the dark the current
+   row takes the brightest text over its tint, today's circle and primary buttons take the create button's light
+   fill with its dark ink, and the AI mark takes the readable accent text. Light is unchanged. */
+@media (max-width: 767px) {
+  :root.s2glass[data-theme='dark'].phone-sidebar .sidebar :is(.nav-item.active, .gm-nav.active),
+  :root.s2glass[data-theme='dark'].phone-sidebar .sidebar :is(.nav-item.active, .gm-nav.active) svg,
+  :root.s2glass[data-theme='dark'] .cal-drawer .ad-row.on .ad-main,
+  :root.s2glass[data-theme='dark'] .cal-drawer .ad-row.on .ad-main svg {
+    color: var(--text);
+  }
+  :root.s2glass[data-theme='dark'] .cal-drawer .ad-month .month-drop.bare .md-day.picked {
+    color: var(--on-accent-fill);
+  }
+  :root.s2glass[data-theme='dark'] .cal-drawer .ad-month .month-drop.bare .md-day.picked > span {
+    background: var(--accent-fill);
+  }
+  :root.s2glass[data-theme='dark'] .app-main :is(.primary-btn, .compose-btn),
+  :root.s2glass[data-theme='dark'] :is(.empty, .empty-state, .sb-panel) :is(.primary-btn, .compose-btn) {
+    background: var(--accent-fill);
+    color: var(--on-accent-fill);
+  }
+  :root.s2glass[data-theme='dark'] .st-top .st-ai {
+    color: var(--accent-text);
+  }
+}
