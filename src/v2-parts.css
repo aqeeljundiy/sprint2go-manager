@@ -388,3 +388,19 @@
     background: var(--hover);
   }
 }
+
+/* Projects and Notes sidebars */
+/* Phone drawer rows put a 20 px icon at x=16 and the label at x=48. Two rows came short of that: Past projects (its
+   archive icon is drawn at 16, which the phone icon scale leaves as it is) and each project in Notes (a 9 px colour
+   dot), so their labels started at x=44 and x=37. Both now take a 20 px slot. Desktop keeps its sizes. */
+@media (max-width: 767px) {
+  :root.s2glass.phone-sidebar .sidebar .past-toggle svg {
+    width: var(--icon-m);
+    height: var(--icon-m);
+  }
+  :root.s2glass.phone-sidebar .sidebar .notes-places .nav-item .sel-dot {
+    width: 10px;
+    height: 10px;
+    margin-inline: calc(var(--sp-1) + 1px); /* 5 + 10 + 5: the dot centred in the row's 20 px icon slot */
+  }
+}
