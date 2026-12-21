@@ -512,25 +512,117 @@
     color: var(--text-3);
   }
 
-  /* ---------- The bar on the 16 px edge, every tab named under its icon ---------- */
+  /* ---------- One bar in every app (board 07.0b): five icons on the 16 px edge, the + beside it ----------
+     The bar never changes, so its places are icons alone (each has its name for screen readers). The create button
+     sits in the same row on every screen: it never floats over a row and never moves between apps. */
   :root.s2glass .tabbar {
     left: var(--gutter);
-    right: var(--gutter);
+    right: calc(var(--gutter) + 56px + var(--sp-2));
   }
   :root.s2glass .tab-icon {
     width: 40px;
   }
-  :root.s2glass .tab-label {
-    max-width: 100%;
-  }
-  /* Home and More: the create button sits beside the bar, so it never covers a row. Inside an app the bar keeps
-     its full width for the app's names (Upcoming, Kotak masuk) and the button floats above it, away while you scroll. */
-  :root.s2glass .launcher.start .tabbar {
-    right: calc(var(--gutter) + 56px + var(--sp-2));
-  }
-  :root.s2glass .launcher.start .st-fab {
+  :root.s2glass :is(.fab, .launcher.start .st-fab) {
     right: var(--gutter);
     bottom: var(--bar-bottom);
+  }
+  /* ---------- Calendar on a phone: no stripes (board 07.0b) ----------
+     Schedule rows are white with the calendar's colour as an 8 px dot before the title; the time grid's blocks keep
+     a soft tint of the colour with the words in its deep shade, and lose the edge. */
+  :root.s2glass .ev-card.solid {
+    align-items: flex-start;
+    gap: var(--sp-3);
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--border);
+    color: var(--text);
+  }
+  :root.s2glass .ev-card.solid .ev-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-top: calc((var(--lh-secondary) - 8px) / 2); /* centred on the title line */
+    border-radius: 50%;
+    background: var(--c);
+  }
+  :root.s2glass .ev-card.solid :is(.ev-card-meta, .ev-card-place) {
+    color: var(--text-3);
+    opacity: 1;
+  }
+  :root.s2glass .ev-card.solid.pending {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--c);
+    color: var(--text);
+  }
+  :root.s2glass .ev-card.solid.maybe {
+    background: var(--surface);
+  }
+  :root.s2glass .ev-card.solid.maybe .ev-dot {
+    background: none;
+    box-shadow: inset 0 0 0 2px var(--c);
+  }
+  :root.s2glass .ev-card.solid.picked {
+    box-shadow: 0 0 0 2px var(--c);
+  }
+  :root.s2glass .tg-phone .block-event {
+    box-shadow: 0 0 0 1px var(--surface);
+  }
+
+  /* ---------- The app's places as tabs under the title (src/mobile/ViewTabs.tsx) ----------
+     A 44 high row on the 16 px edge; the tabs are words on the page, the current one on a white pill that slides.
+     A row of many tabs scrolls sideways rather than squeezing its words. */
+  :root.s2glass .view-tabs {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: var(--tap);
+    padding: 0 var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  :root.s2glass .view-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  :root.s2glass .view-tabs .segmented {
+    flex: none;
+    gap: var(--sp-1);
+    padding: 0;
+    background: none;
+  }
+  :root.s2glass .view-tabs .segmented > button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    height: 32px;
+    padding: 0 var(--sp-3);
+    font: var(--t-segment);
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+  :root.s2glass .view-tabs .segmented > :is(button.on, .tab-ink) {
+    background: var(--surface);
+    box-shadow: var(--shadow-pill), 0 0 0 1px var(--border);
+    color: var(--text);
+  }
+  :root.s2glass .view-tabs .segmented.inked > button.on {
+    background: transparent;
+    box-shadow: none;
+  }
+  /* Unread on the bar is the blue dot: red is only for what waits on you. */
+  :root.s2glass .tabbar .tab-icon i.dot {
+    background: var(--accent);
+  }
+  :root.s2glass .view-tabs .vt-count {
+    font: var(--t-caption);
+    color: var(--text-3);
+  }
+  :root.s2glass .view-tabs .vt-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  :root.bar-away .view-tabs {
+    display: none;
   }
   @media (prefers-reduced-motion: reduce) {
     :root.s2glass .launcher.start .st-view {

@@ -136,6 +136,13 @@ are answered, the code keeps today's behaviour and the boards' placeholders stay
   with the + beside it, so it never covers a row. The app grid, Edit and Continue where you left off moved to More.
   Inside an app the bar keeps its own places with names under the icons, its last tab is More, and the + floats above
   it (five names need the full width). /home on a phone opens the start. Checked at 375 and 390, light and dark.
+- One system on phones (board 07.0b), on /v2 only: the same bar in every app, Settings and Vault included (Home, Mail,
+  Chat, Tasks, More; icons only, each named for screen readers; unread is the company colour's dot), with the + beside
+  it on every screen (always a plus; an app without its own create opens New). An app's places, its old bottom bar in
+  the same order, are tabs under its title (`src/mobile/ViewTabs.tsx`). Calendar has no stripes: schedule rows show
+  the calendar's colour as a dot, grid blocks are a tint with the words in its deep shade (desktop too). Fixed with
+  it: framed fields in dialogs get 12 px inside (the event title touched its border), and Meetings' At a glance has
+  one 32 px line per fact. The menu button stays next to the title for now; each app's own rows are not redrawn yet.
 - The browser's own controls follow the system on every surface (`src/system.css`): thin round scrollbars without
   arrows, sliders, number fields without spinners, the search clear button, colour wells, the fold arrow of
   `<details>`, autofill and text selection.

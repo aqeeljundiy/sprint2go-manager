@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Plus } from 'lucide-react';
 import { useLongPress } from '../components/ui/useLongPress';
 import { ActionSheet } from '../components/ui/ActionSheet';
 import type { AppSections, CreateAction } from './chrome';
@@ -31,12 +32,6 @@ export function AppBar({ bar, label }: { bar: AppSections; label: string }) {
                 <Icon size={24} strokeWidth={on ? 2.25 : 1.75} />
                 {badge ? <i aria-label={tn(badge, '{n} new', '{n} new')}>{count(badge)}</i> : dot ? <i className="dot" aria-hidden="true" /> : null}
               </span>
-              {/* Clear glass (boards 07): every tab says its name under its icon. */}
-              {glass && (
-                <span className="tab-label" aria-hidden="true">
-                  {name}
-                </span>
-              )}
             </button>
           );
         })}
@@ -73,14 +68,16 @@ export function CreateFab({ create, off }: { create: CreateAction | null; off?: 
   // so it never sits on a row's own controls while you read. Scrolling up, or reaching the top, brings it back.
   const down = useShrinkOnScroll(visible);
   const small = down && !!create?.extended && !glass;
-  const away = down && (!create?.extended || glass);
+  // Clear glass: the button sits beside the bar and stays with it.
+  const away = down && !create?.extended && !glass;
   // Toasts and docked things make room for it (src/mobile/shell.css, `.has-fab`).
   useEffect(() => {
     const root = document.documentElement;
     if (root.classList.contains('has-fab') !== visible) root.classList.toggle('has-fab', visible);
   }, [visible]);
   useEffect(() => () => document.documentElement.classList.remove('has-fab'), []);
-  const Icon = shown?.icon;
+  // Clear glass (board 07.0b): always a +; what it makes is its name (Compose, New task, Send the notetaker).
+  const Icon = glass ? Plus : shown?.icon;
   // v2 (board 04.9): one round create button in every app; the label stays as its name and tooltip.
   const wide = !!shown?.extended && !glass;
   return (

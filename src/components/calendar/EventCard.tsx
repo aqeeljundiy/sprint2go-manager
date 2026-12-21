@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { glass } from '../../surface';
 import { Check, CircleCheck, MapPin, Mic, Repeat, Video } from 'lucide-react';
 import type { CalEvent } from '../../types';
 import { fmtTimeRange } from '../../calendarUtils';
@@ -63,6 +64,8 @@ export function EventCard({ e, kit, now }: { e: CalEvent; kit: CardKit; now: num
         style={{ ['--c' as string]: color, ['--on' as string]: onColor(color) }}
       >
         {task && (task.done ? <span className="ev-done-mark" aria-hidden><CircleCheck size={16} /></span> : check)}
+        {/* Clear glass (board 07.0b): the calendar's colour is a dot before the words, not a stripe on the card. */}
+        {glass && !task && <i className="ev-dot" aria-hidden="true" />}
         <span className="ev-card-text">
           <span className="ev-card-title">{e.title}</span>
           <span className="ev-card-meta">

@@ -18,7 +18,7 @@ import { ProjectsCtx } from './components/ProjectPicker';
 import { ProjectsSidebar } from './components/ProjectsSidebar';
 import { ProjectsHome } from './components/ProjectsHome';
 import { Popover } from './components/ui/Popover';
-import { Brain, SlidersHorizontal, Briefcase, Building2, CalendarPlus, Copy, FileText, Hash, ListChecks, ListTodo, Mail, PenLine, Send, Sparkles, Timer, Trash2, Undo2, Upload, User as UserIcon, Video, Table2, MessagesSquare, AlertTriangle, Menu, Inbox, Search as Paperclip, Contact, Clock, History, MessageCircle, Bell, Sun, CalendarRange, CircleCheck, Layers, List, CalendarDays, Users, Star, Folder, UserRound, Archive, NotebookText, LayoutGrid, House, Pin, Columns3, type LucideIcon, type LucideProps } from 'lucide-react';
+import { Brain, SlidersHorizontal, Briefcase, Building2, CalendarPlus, Copy, FileText, Hash, ListChecks, ListTodo, Mail, PenLine, Send, Sparkles, Timer, Trash2, Undo2, Upload, User as UserIcon, Video, Table2, MessagesSquare, AlertTriangle, Menu, Inbox, Search as Paperclip, Contact, Clock, History, MessageCircle, Bell, Sun, CalendarRange, CircleCheck, Layers, List, CalendarDays, Users, Star, Folder, UserRound, Archive, NotebookText, LayoutGrid, House, Pin, Plus, Columns3, type LucideIcon, type LucideProps } from 'lucide-react';
 import { DEFAULT_PERMISSIONS } from './types';
 import type { Quote, Team, Note, Account, AppId, Attachment, BlockRule, CalEvent, Channel, ChannelCategory, Client, ClientPerson, ChatFile, ChatMessage, CommentFile, Meeting, Message, Notice, RsvpStatus, TaskEvent, TaskStatus, Todo, DriveItem, DriveSection, Location, Person, Thread, User, View, Workspace, FolderId, Role } from './types';
 import { useMailOrganize } from './components/mail/Organize';
@@ -123,6 +123,7 @@ import { offerInstall } from './components/InstallPrompt';
 import { AppBar, CreateFab } from './mobile/AppBar';
 import { Launcher, type LauncherApp, type Recent } from './mobile/Launcher';
 import { StartTop } from './mobile/StartTop';
+import { ViewTabs } from './mobile/ViewTabs';
 import { EditApps } from './mobile/EditApps';
 import { launchGrow, launchShrink } from './mobile/launchMotion';
 import { duplicateOf } from './components/tasks/taskOps';
@@ -4624,13 +4625,15 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   const showAppBar = mobile && !launcher && !!chrome.sections && mode !== 'settings' && !guestView;
   // Phones with an app bar: the app's menu (its sidebar as a left drawer) sits top left behind the lines icon, and the
   // app grid is the bar's last tab, bottom right in thumb reach (Gmail's menu, Gojek's bottom More).
+  // Clear glass phones: the one bar shows in every app, Settings and Vault too (not over a guest's view).
+  const barShown = glass ? mobile && !launcher && !guestView : showAppBar;
   const appDrawer = showAppBar && mode !== 'home';
   useSidebarDrawer(appDrawer);
   useEffect(() => {
     const root = document.documentElement;
-    const off = mobile && !showAppBar;
+    const off = mobile && !barShown;
     if (root.classList.contains('no-app-bar') !== off) root.classList.toggle('no-app-bar', off);
-  }, [mobile, showAppBar]);
+  }, [mobile, barShown]);
 
   // The URL follows the screen: the launcher is "/", an app "/tasks", a section "/tasks/upcoming", the thing open in it
   // "/tasks/upcoming/<id>". Moving forward adds history (a thing opened from elsewhere gets its app under it); going
@@ -5016,6 +5019,27 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
           </div>);
   const railNotices = <Notifications notices={myNotices} onOpen={openNotice} onReadAll={() => setNotices((ns) => ns.map((n) => (n.userId === user.id && n.workspaceId === ws.id ? { ...n, read: true } : n)))} onClose={() => setNoticesOpen(false)} />;
   // Clear glass phones: Home is the start screen, drawn in the start layer (Launcher) with its own top bar (board 07.0).
+  // Clear glass phones (board 07.0b): one bar in every app, the same five places, icons only (each is named for
+  // screen readers). Tapping the place you're in goes back to its top (AppBar's reselect). Unread is a dot, not a count.
+  const placesBar = (current: string) => (
+    <AppBar
+      label={t('Places')}
+      bar={{
+        current,
+        onChange: () => {},
+        sections: [
+          { id: 'home', label: t('Home'), icon: House, run: current === 'home' ? undefined : () => (launcher ? setStartView('home') : go('home')) },
+          ...(['mail', 'chat', 'tasks'] as const)
+            .filter((id) => enabled.has(id))
+            .map((id) => {
+              const tile = tileFor(id);
+              return { id, label: tile.name, icon: tile.icon, dot: !!tile.badge, run: current === id ? undefined : () => (launcher ? fromLauncher(id, null) : go(id)) };
+            }),
+          { id: 'more', label: t('More'), icon: LayoutGrid, dot: launcherDot, run: current === 'more' && launcher ? undefined : () => (launcher ? setStartView('more') : toLauncher('more')) },
+        ],
+      }}
+    />
+  );
   const startTop = glass && mobile ? (
     <StartTop ws={ws} me={ME} ai={aiOn} unread={myNotices.filter((n) => !n.read).length} onCompany={openCompanySheet} onSearch={() => openSearch(null)} onAsk={toggleAsk} onBell={() => setNoticesOpen(true)} onAccount={() => (setSettingsSection('account'), go('settings'))} />
   ) : undefined;
@@ -5440,7 +5464,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
             menu={chrome.title ?? mobileSwitcher}
             settings={mode === 'chat' || mode === 'tasks' ? [] : settingsRows}
             back={chrome.back /* Home is a main screen: the launcher button, never a back arrow */}
-            onLauncher={showAppBar ? undefined : () => toLauncher()}
+            onLauncher={barShown ? undefined : () => toLauncher()}
             launcherDot={launcherDot}
             onMenu={appDrawer ? () => (mode === 'calendar' ? window.dispatchEvent(new Event('calendar-drawer')) : setSidebarOpen(true)) : undefined /* Calendar: its own phone drawer (CalendarView) */}
             workspaces={workspaces}
@@ -5460,6 +5484,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
             large={tucked}
           />
         )}
+        {mobile && glass && chrome.sections && !chrome.back && <ViewTabs bar={chrome.sections} />}
         {mobile && <div className="huddle-dock top-dock" ref={huddleDock} />}
         {mobile && mode === 'chat' && (
           <section className="mobile-list chat-list view-enter">
@@ -6460,8 +6485,8 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
 
       {/* Phones (src/mobile/, research/launcher/plan.md): the app's own bar of sections and its create button, and the
           launcher over the app when it's open. */}
-      {showAppBar && <AppBar bar={{ ...chrome.sections!, sections: [...chrome.sections!.sections, { id: 'apps', label: glass ? t('More') : t('Apps'), icon: LayoutGrid, dot: launcherDot, run: () => toLauncher('more') }] }} label={APPS.find((a) => a.id === mode)?.name ?? ''} />}
-      {mobile && <CreateFab create={mode === 'settings' || launcher ? null : chrome.create} off={newOpen} />}
+      {barShown && glass ? placesBar((['mail', 'chat', 'tasks'] as string[]).includes(mode) ? mode : 'more') : showAppBar && <AppBar bar={{ ...chrome.sections!, sections: [...chrome.sections!.sections, { id: 'apps', label: glass ? t('More') : t('Apps'), icon: LayoutGrid, dot: launcherDot, run: () => toLauncher('more') }] }} label={APPS.find((a) => a.id === mode)?.name ?? ''} />}
+      {mobile && <CreateFab create={launcher ? null : glass ? (chrome.create ?? { label: t('New'), icon: Plus, run: () => setNewOpen(true) }) : mode === 'settings' ? null : chrome.create} off={newOpen} />}
       {editingApps && (
         <EditApps
           apps={allTiles}
@@ -7043,25 +7068,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
             ? {
                 view: startView,
                 home: homeEl,
-                bar: (
-                  <AppBar
-                    label={t('Home')}
-                    bar={{
-                      current: startView,
-                      onChange: () => {},
-                      sections: [
-                        { id: 'home', label: t('Home'), icon: House, run: () => setStartView('home') },
-                        ...(['mail', 'chat', 'tasks'] as const)
-                          .filter((id) => enabled.has(id))
-                          .map((id) => {
-                            const tile = tileFor(id);
-                            return { id, label: tile.name, icon: tile.icon, badge: tile.badge, run: () => fromLauncher(id, null) };
-                          }),
-                        { id: 'more', label: t('More'), icon: LayoutGrid, run: () => setStartView('more') },
-                      ],
-                    }}
-                  />
-                ),
+                bar: placesBar(startView),
               }
             : undefined
         }

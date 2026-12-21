@@ -453,6 +453,9 @@ const id: Record<string, string> = {
   'Holidays and the time zone': 'Hari libur dan zona waktu',
   'Storage and bringing files in': 'Penyimpanan dan memasukkan file',
   'Who can start, see and invite': 'Siapa yang bisa memulai, melihat, dan mengundang',
+  // Clear glass phones: the one bottom bar, and an app's places as tabs under its title.
+  Places: 'Tempat',
+  Views: 'Tampilan',
 };
 
 export default id;

@@ -314,11 +314,14 @@
     gap: 12px;
     padding: 12px 24px 16px;
   }
+  /* A field that gets the frame also gets the room inside it: a bare title input (padding 0 on the sides, made to sit
+     on a line) would otherwise put its words against the border. */
   :root.s2glass .modal-body input:not([type='checkbox']):not([type='radio']),
   :root.s2glass .modal-body textarea {
     background: var(--surface);
     border: 1px solid var(--field-stroke);
     border-radius: 10px;
+    padding-inline: var(--sp-3);
   }
   :root.s2glass .modal-body input:not([type='checkbox']):not([type='radio']):focus,
   :root.s2glass .modal-body textarea:focus,
