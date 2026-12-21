@@ -73,12 +73,13 @@ export function MonthDrop({
     return out;
   }, [today.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
   const chipRow = useRef<HTMLDivElement>(null);
-  // The month shown sits in the middle of the chips.
+  // The month shown sits in the middle of the chips. Measured against the row itself (offsetLeft counts from the
+  // nearest positioned box, which in the drawer is the drawer, not the row).
   useLayoutEffect(() => {
     const row = chipRow.current;
     const on = row?.querySelector<HTMLElement>('.md-chip.on');
     if (!row || !on || !open) return;
-    const left = on.offsetLeft - row.clientWidth / 2 + on.offsetWidth / 2;
+    const left = row.scrollLeft + on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2;
     row.scrollTo({ left, behavior: row.dataset.placed && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
     row.dataset.placed = '1';
   }, [open, month]);
