@@ -397,6 +397,8 @@ function CalendarDrawerView(p: Props & { drawer: CalDrawer; calMenu: React.React
     <>
       {d.open && (
         <AppDrawer label={t('Calendar')} company={d.company} onClose={d.onClose}>
+          {/* Calendar's own rows, so the phone layer can put them on the drawer row grid without touching Meet's. */}
+          <div className="cal-drawer">
           {d.datePick && (
             <>
               <div className="ad-group ad-month">{d.datePick}</div>
@@ -421,7 +423,7 @@ function CalendarDrawerView(p: Props & { drawer: CalDrawer; calMenu: React.React
               end={
                 p.onColor ? (
                   <button type="button" className="icon-btn ad-end" aria-label={t('Calendar options')} onClick={(e) => p.onMenu(c.id, e.currentTarget)}>
-                    <MoreHorizontal size={18} />
+                    <MoreHorizontal size={20} />
                   </button>
                 ) : undefined
               }
@@ -447,7 +449,7 @@ function CalendarDrawerView(p: Props & { drawer: CalDrawer; calMenu: React.React
                       onClick={() => onToggle(c.id)}
                       end={
                         <button type="button" className="icon-btn ad-end" aria-label={t('Calendar options')} onClick={(e) => p.onMenu(c.id, e.currentTarget)}>
-                          <MoreHorizontal size={18} />
+                          <MoreHorizontal size={20} />
                         </button>
                       }
                     />
@@ -462,7 +464,7 @@ function CalendarDrawerView(p: Props & { drawer: CalDrawer; calMenu: React.React
                 <DrawerRow key={u.id} icon={<DrawerCheck on={shownMates.has(u.id)} color={u.color ?? 'var(--text-3)'} />} label={u.name} pressed={shownMates.has(u.id)} onClick={() => onToggleMate(u.id)} title={t('Show when {name} is busy', { name: u.name.split(' ')[0] })} />
               ))}
               {teammates.length > 4 && (
-                <DrawerRow icon={<ChevronDown size={18} className={`rot-chev${allMates ? ' open' : ''}`} />} label={allMates ? t('Show fewer') : t('Show {n} more', { n: teammates.length - 4 })} onClick={() => setAllMates((o) => !o)} />
+                <DrawerRow icon={<ChevronDown size={20} className={`rot-chev${allMates ? ' open' : ''}`} />} label={allMates ? t('Show fewer') : t('Show {n} more', { n: teammates.length - 4 })} onClick={() => setAllMates((o) => !o)} />
               )}
             </div>
           )}
@@ -472,7 +474,7 @@ function CalendarDrawerView(p: Props & { drawer: CalDrawer; calMenu: React.React
               {p.toPlan.slice(0, 6).map((tk) => (
                 <DrawerRow
                   key={tk.id}
-                  icon={<CalendarPlus size={16} />}
+                  icon={<CalendarPlus size={20} />}
                   label={tk.title}
                   sub={tk.sub}
                   onClick={() => (d.onClose(), p.onPlan!(tk.id))}
@@ -483,6 +485,7 @@ function CalendarDrawerView(p: Props & { drawer: CalDrawer; calMenu: React.React
           <DrawerRow icon={<Plus size={20} />} label={t('Add a calendar')} onClick={() => (d.onClose(), onAddCalendar())} />
           <DrawerDivider />
           <DrawerRow icon={<Settings size={20} />} label={t('Settings')} onClick={() => (d.onClose(), setSettings(true))} />
+          </div>
         </AppDrawer>
       )}
       {settings && (
