@@ -35,6 +35,15 @@ export function ProjectsSidebar({ scope, tasks, clients: allClients, isAdmin, my
   const live = new Set(allClients.filter((c) => c.status !== 'ended').map((c) => c.id));
   const myLate = me ? open.filter((x) => !!x.clientId && live.has(x.clientId) && !!x.due && x.due < today && (x.userId === me || x.assignees?.includes(me))).length : 0;
   const is = (s: TaskScope) => s.kind === scope.kind && (!('id' in s) || ('id' in scope && scope.id === s.id));
+  // Past projects is the last row. With no project listed, the group's label would only say the sidebar's title again
+  // ("Projects" twice), so the label goes and Past projects joins the rows above it.
+  const listed = clients.length > 0;
+  const pastRow = past.length > 0 && (
+    <button className={`nav-item past-toggle ${is({ kind: 'past' }) ? 'active' : ''}`} onClick={() => onScope({ kind: 'past' })} title={t('Past {projects}', { projects: term.many })}>
+      <Archive size={16} />
+      <span className="sb-label">{t('Past {projects}', { projects: term.many })}</span>
+    </button>
+  );
 
   return (
     <>
@@ -55,8 +64,9 @@ export function ProjectsSidebar({ scope, tasks, clients: allClients, isAdmin, my
           <span className="sb-label">{t('My work')}</span>
           {myLate ? <span className="count warn-count" title={tn(myLate, '{n} late', '{n} late')}>{myLate}</span> : null}
         </button>
+        {!listed && pastRow}
       </nav>
-      <div className="nav-heading sb-label">{term.Many}</div>
+      {listed && <div className="nav-heading sb-label">{term.Many}</div>}
       {types.length > 1 && (
         <div className="type-chips sb-label" role="group" aria-label={t('Filter {projects} by type', { projects: term.many })}>
           {['', ...types].map((ty) => (
@@ -66,27 +76,24 @@ export function ProjectsSidebar({ scope, tasks, clients: allClients, isAdmin, my
           ))}
         </div>
       )}
-      <nav className="nav">
-        {clients.map((c) => {
-          const n = open.filter((x) => x.clientId === c.id && !!x.due && x.due < today).length; // late work only
-          return (
-            <button key={c.id} className={`nav-item ${is({ kind: 'client', id: c.id }) ? 'active' : ''}`} onClick={() => onScope({ kind: 'client', id: c.id })} title={c.name}>
-              <ProjectBadge p={c} kind="client-dot" />
-              <span className="sb-label">
-                {c.name}
-                {c.status === 'lead' && <Badge small>{tx('status', 'Lead')}</Badge>}
-              </span>
-              {n ? <span className="count warn-count" title={tn(n, '{n} late', '{n} late')}>{n}</span> : null}
-            </button>
-          );
-        })}
-        {past.length > 0 && (
-          <button className={`nav-item past-toggle ${is({ kind: 'past' }) ? 'active' : ''}`} onClick={() => onScope({ kind: 'past' })} title={t('Past {projects}', { projects: term.many })}>
-            <Archive size={16} />
-            <span className="sb-label">{t('Past {projects}', { projects: term.many })}</span>
-          </button>
-        )}
-      </nav>
+      {listed && (
+        <nav className="nav">
+          {clients.map((c) => {
+            const n = open.filter((x) => x.clientId === c.id && !!x.due && x.due < today).length; // late work only
+            return (
+              <button key={c.id} className={`nav-item ${is({ kind: 'client', id: c.id }) ? 'active' : ''}`} onClick={() => onScope({ kind: 'client', id: c.id })} title={c.name}>
+                <ProjectBadge p={c} kind="client-dot" />
+                <span className="sb-label">
+                  {c.name}
+                  {c.status === 'lead' && <Badge small>{tx('status', 'Lead')}</Badge>}
+                </span>
+                {n ? <span className="count warn-count" title={tn(n, '{n} late', '{n} late')}>{n}</span> : null}
+              </button>
+            );
+          })}
+          {pastRow}
+        </nav>
+      )}
     </>
   );
 }
