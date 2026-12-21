@@ -572,6 +572,25 @@
     box-shadow: inset 56px 0 0 var(--surface), inset 0 1px 0 var(--line);
   }
 
+  /* Mail's other tabs (Promotions, Social, Updates) on top of Primary: one card like the mail under them. */
+  :root.s2glass .list-pane .tab-rows {
+    margin: var(--sp-2) var(--gutter) 0;
+    overflow: hidden;
+    border-radius: var(--r-card);
+    background: var(--surface);
+  }
+  :root.s2glass .list-pane .tab-row {
+    padding: var(--sp-2) var(--sp-3);
+    gap: var(--sp-3);
+  }
+  :root.s2glass .list-pane .tab-row-icon {
+    width: 32px;
+    height: 32px;
+  }
+  :root.s2glass .list-pane .tab-row + .tab-row {
+    box-shadow: inset 56px 0 0 var(--surface), inset 0 1px 0 var(--line);
+  }
+
   /* Chat: channels get two lines too (the last message under the name), 12 inside the section's card. */
   :root.s2glass .chat-list .chat-section .cl-row.dm-row,
   :root.s2glass .dm-list .cl-row.dm-row {
