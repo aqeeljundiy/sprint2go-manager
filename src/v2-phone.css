@@ -220,3 +220,106 @@
     color: var(--danger);
   }
 }
+
+/* ==========================================================================
+   The launcher, the phone's Home (board 04.7): one calm surface. Tiles are white with the icon in ink (no colour
+   per app), the greeting comes first with the date under it, Needs you rows have quiet icons and soft answer pills
+   (no framed button inside the card), and the + sits low with room kept under the last row.
+   ========================================================================== */
+@media (max-width: 767px) {
+  :root.s2glass .ln-sq {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow:
+      0 0 0 1px var(--line),
+      var(--shadow-btn);
+  }
+  :root.s2glass .ln-tile:active .ln-sq {
+    background: var(--surface-2);
+  }
+  :root.s2glass .ln-recent svg {
+    color: var(--text-2);
+  }
+  /* The search pill is white on the grey ground, like every card. */
+  :root.s2glass .ln-search {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  :root.s2glass .ln-search:active {
+    background: var(--surface-2);
+  }
+  /* Greeting first, then the date and what is next. */
+  :root.s2glass .ln-hello {
+    display: flex;
+    flex-direction: column;
+    padding-top: 8px;
+  }
+  :root.s2glass .ln-date {
+    order: 1;
+    margin-top: 4px;
+    color: var(--text-2);
+  }
+  :root.s2glass .ln-lede {
+    order: 2;
+  }
+  :root.s2glass .ln-hello .join-soon {
+    order: 3;
+  }
+
+  /* Needs you: a 20 px icon in the text colour (red only when late); the title keeps one line. */
+  :root.s2glass .launcher .ln-card .ny-list {
+    padding: 0;
+  }
+  :root.s2glass .launcher .ny-row {
+    gap: 12px;
+    padding: 12px 16px;
+  }
+  :root.s2glass .launcher .ny-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 0;
+    background: none;
+    color: var(--text-2);
+  }
+  :root.s2glass .launcher .ny-row.k-late .ny-icon {
+    color: var(--danger);
+  }
+  :root.s2glass .launcher .ny-swipe + .ny-swipe :is(.ny-row, .hupd-row) {
+    box-shadow:
+      inset 48px 0 0 var(--surface),
+      inset 0 1px 0 var(--line);
+  }
+  /* A row's answer (Reply, Done, Assign): a soft filled pill inside its 44 px tap, no border. */
+  :root.s2glass .launcher .ny-btn::before {
+    border: 0;
+    background: var(--surface-2);
+  }
+  :root.s2glass .launcher .sel.ny-assign {
+    position: relative;
+    isolation: isolate;
+    gap: 4px;
+    padding: 0 12px;
+    color: var(--text);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+  }
+  :root.s2glass .launcher .sel.ny-assign::before {
+    content: '';
+    position: absolute;
+    inset: 6px 0;
+    z-index: -1;
+    border-radius: var(--r-pill);
+    background: var(--surface-2);
+  }
+  :root.s2glass .launcher .sel.ny-assign :is(.sel-text, svg) {
+    color: var(--text);
+  }
+
+  /* The + sits low on the launcher (no tab bar under it here), and the list ends above it. */
+  :root.s2glass .ln-fab.fab {
+    bottom: calc(var(--bar-bottom) + 4px);
+  }
+  :root.s2glass .ln-scroll {
+    padding-bottom: calc(var(--bar-bottom) + 4px + 56px + 24px);
+  }
+}
