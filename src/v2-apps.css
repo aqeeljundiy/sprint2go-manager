@@ -854,3 +854,31 @@
 :root.s2glass .block-event.picked {
   color: #fff;
 }
+
+/* ---------- Spacing sweep, 21 Dec (every screen at 375 and 1440, scanned for text on its frame, boxes in boxes and
+   off-scale padding) ---------- */
+/* Settings search: 12 inside on both sides, like every other field. */
+:root.s2glass .set-search-field {
+  padding: 0 var(--sp-3);
+}
+/* A secondary button inside a settings card is a soft fill, not a second frame inside the card's frame. */
+:root.s2glass .s2-card .ghost-btn.outline {
+  border-color: transparent;
+  background: var(--hover);
+}
+:root.s2glass .s2-card .ghost-btn.outline:hover {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+/* Quick add's chips (Me, Project, Priority, Stage, Reminder) sit inside the add box: soft pills, no frames. */
+:root.s2glass .qa .qa-chip {
+  border-color: transparent;
+  background: var(--hover);
+}
+:root.s2glass .qa .qa-chip:hover {
+  background: var(--surface-2);
+}
+:root.s2glass .qa .qa-chip.on {
+  background: var(--accent-soft, var(--hover));
+  color: var(--text);
+}
