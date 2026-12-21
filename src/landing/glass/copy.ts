@@ -12,6 +12,9 @@ const en = {
     h: 'Your meetings turn into notes and tasks by themselves.',
     p: 'Sprint2go sends a notetaker to your Google Meet and Zoom calls. It writes the notes in Indonesian or English and files every action item as a task, next to your mail, chat, files and clients.',
     fine: 'After 14 days you move to Free for up to 5 people, unless you pick a plan. The live demo needs no account.',
+    // While sign-ups are closed (invite only), in place of chip and fine.
+    closedChip: 'Invite only for now. Ask your team for an invite.',
+    closedFine: 'Already invited? Sign in with the email your invite went to. The live demo needs no account.',
   },
   meet: {
     company: 'Rimba Group',
@@ -214,6 +217,9 @@ const en = {
     h: 'Start your 14 days of Studio today.',
     p: 'Every app and AI switched on, no card. Send the notetaker to tomorrow’s meeting and invite your first client the same afternoon.',
     fine: 'After 14 days you move to Free for up to 5 people, unless you pick a plan.',
+    closedH: 'Sign in with your invite and start today.',
+    closedP: 'Send the notetaker to tomorrow’s meeting and invite your first client the same afternoon. No invite yet? Try the live demo.',
+    closedFine: 'Sprint2go is invite only right now. Ask the company that uses it for an invite.',
   },
   foot: {
     about: 'Meetings, email, tasks and clients in one app. Built in Indonesia by Aqeel and the team at Elkiya Group, for our own companies first.',
@@ -239,6 +245,8 @@ const id: Copy = {
     h: 'Rapat Anda jadi catatan dan tugas dengan sendirinya.',
     p: 'Sprint2go mengirim notetaker ke panggilan Google Meet dan Zoom Anda. Ia menulis catatan dalam bahasa Indonesia atau Inggris dan menyimpan setiap action item sebagai tugas, di samping email, chat, file, dan klien Anda.',
     fine: 'Setelah 14 hari Anda pindah ke Gratis untuk hingga 5 orang, kecuali Anda memilih paket. Demo langsung tidak perlu akun.',
+    closedChip: 'Saat ini hanya lewat undangan dari tim Anda.',
+    closedFine: 'Sudah diundang? Masuk dengan email yang menerima undangan. Demo langsung tidak perlu akun.',
   },
   meet: {
     company: 'Rimba Group',
@@ -440,6 +448,9 @@ const id: Copy = {
     h: 'Mulai 14 hari Studio Anda hari ini.',
     p: 'Semua aplikasi dan AI aktif, tanpa kartu. Kirim notetaker ke rapat besok dan undang klien pertama Anda di sore yang sama.',
     fine: 'Setelah 14 hari Anda pindah ke Gratis untuk hingga 5 orang, kecuali Anda memilih paket.',
+    closedH: 'Masuk dengan undangan Anda dan mulai hari ini.',
+    closedP: 'Kirim notetaker ke rapat besok dan undang klien pertama Anda di sore yang sama. Belum punya undangan? Coba demo langsung.',
+    closedFine: 'Sprint2go saat ini hanya lewat undangan. Minta undangan ke perusahaan yang memakainya.',
   },
   foot: {
     about: 'Rapat, email, tugas, dan klien dalam satu aplikasi. Dibuat di Indonesia oleh Aqeel dan tim Elkiya Group, untuk perusahaan kami sendiri lebih dulu.',

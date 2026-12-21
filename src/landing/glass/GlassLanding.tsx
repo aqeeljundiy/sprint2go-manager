@@ -392,8 +392,8 @@ function Hero() {
       <div className="gl-wrap gl-hero-in">
         <div className="gl-hero-text">
           <span className="gl-chip">
-            <Gift size={16} aria-hidden="true" />
-            {c.hero.chip}
+            {signupsOpen() ? <Gift size={16} aria-hidden="true" /> : <MailOpen size={16} aria-hidden="true" />}
+            {signupsOpen() ? c.hero.chip : c.hero.closedChip}
           </span>
           <h1>{c.hero.h}</h1>
           <p className="gl-lead">{c.hero.p}</p>
@@ -401,7 +401,7 @@ function Hero() {
             <StartButton big />
             <DemoButton big />
           </div>
-          <p className="gl-fine">{c.hero.fine}</p>
+          <p className="gl-fine">{signupsOpen() ? c.hero.fine : c.hero.closedFine}</p>
         </div>
         <div className="gl-hero-pic">
           <MeetingsPicture />
@@ -1096,13 +1096,13 @@ function Final() {
     <section className="gl-sec gl-final-sec" data-final>
       <div className="gl-wrap">
         <div className="gl-card gl-final">
-          <h2>{c.final.h}</h2>
-          <p>{c.final.p}</p>
+          <h2>{signupsOpen() ? c.final.h : c.final.closedH}</h2>
+          <p>{signupsOpen() ? c.final.p : c.final.closedP}</p>
           <div className="gl-actions center">
             <StartButton big />
             <DemoButton big />
           </div>
-          <p className="gl-fine">{c.final.fine}</p>
+          <p className="gl-fine">{signupsOpen() ? c.final.fine : c.final.closedFine}</p>
         </div>
       </div>
     </section>
