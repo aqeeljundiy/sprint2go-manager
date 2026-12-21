@@ -44,6 +44,37 @@ html.s2glass[data-page='landing'] body {
   font: inherit;
   color: inherit;
 }
+/* The page's scrollbar and selected text, as in the app (src/system.css): thin, rounded, no arrows. */
+html.s2glass[data-page='landing'] ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+html.s2glass[data-page='landing'] ::-webkit-scrollbar-track,
+html.s2glass[data-page='landing'] ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+html.s2glass[data-page='landing'] ::-webkit-scrollbar-button {
+  display: none;
+}
+html.s2glass[data-page='landing'] ::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--scroll-thumb) padding-box;
+}
+html.s2glass[data-page='landing'] ::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
+  background: var(--scroll-thumb-hover) padding-box;
+}
+@supports not selector(::-webkit-scrollbar) {
+  html.s2glass[data-page='landing'] {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+}
+html.s2glass[data-page='landing'] ::selection {
+  background: color-mix(in oklab, var(--brand) 22%, transparent);
+}
 html.s2glass[data-page='landing'] :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;

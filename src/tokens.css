@@ -162,6 +162,10 @@
   --ease-out-motion: cubic-bezier(0.2, 0, 0, 1);
   --ease-in-motion: cubic-bezier(0.4, 0, 1, 1);
 
+  /* Scrollbars (system.css): from the text colour, so one value works in both themes. */
+  --scroll-thumb: color-mix(in oklab, var(--text) 20%, transparent);
+  --scroll-thumb-hover: color-mix(in oklab, var(--text) 36%, transparent);
+
   color-scheme: light;
 }
 
