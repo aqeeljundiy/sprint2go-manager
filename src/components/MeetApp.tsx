@@ -298,7 +298,7 @@ import { DatePicker } from './ui/DatePicker';
 import { useCreateAction, useFocusedScreen } from '../mobile/chrome';
 import { useActionMenu } from './ui/ActionSheet';
 import { usePhone } from '../mobile/media';
-import { TopBar, TopBarBack, TopBarButton } from '../mobile/TopBar';
+import { TopBar, TopBarBack, TopBarButton, TopBarTitle } from '../mobile/TopBar';
 import { CallMark, callOf, MeetComing, MeetFolders, MeetHome, MeetSettingsScreen, MeetUpcomingScreen } from './MeetPhone';
 import { Sheet } from './ui/Sheet';
 import { SwipeRow } from './ui/SwipeRow';
@@ -321,11 +321,7 @@ export function MeetView(p: MeetProps & { part?: 'meetings' | 'notes'; embedded?
       // Past and Unfiled have their own search pill: one search entry per screen.
       search={!(pg.kind === 'unfiled' || ((pg.kind === 'list' || pg.kind === 'upcoming') && p.part === 'notes'))}
       actions={pg.kind === 'folder' ? <TopBarButton icon={Sparkles} label={t('Ask AI')} onClick={() => p.onAsk({ kind: 'client', id: pg.clientId })} /> : undefined}
-      title={
-        <h1 className={`mt-title plain${sub ? ' small' : ''}`}>
-          <span className="mt-title-text">{pg.kind === 'folder' ? (p.clients.find((c) => c.id === pg.clientId)?.name ?? t('Folder')) : pg.kind === 'unfiled' ? t('Unfiled') : pg.kind === 'tasks' ? t('Tasks from meetings') : teamV2 ? t('Meetings') : t('Meet')}</span>
-        </h1>
-      }
+      title={<TopBarTitle small={sub} text={pg.kind === 'folder' ? (p.clients.find((c) => c.id === pg.clientId)?.name ?? t('Folder')) : pg.kind === 'unfiled' ? t('Unfiled') : pg.kind === 'tasks' ? t('Tasks from meetings') : teamV2 ? t('Meetings') : t('Meet')} />}
     />
   );
   if (phone && (pg.kind === 'list' || pg.kind === 'upcoming'))

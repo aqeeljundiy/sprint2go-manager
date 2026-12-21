@@ -3,7 +3,7 @@ import { Download, Mail, MoreHorizontal, Pencil, Phone, Search, Trash2, Upload, 
 import type { Person, User, Workspace } from '../../types';
 import { server } from '../../sync';
 import { usePhone } from '../../mobile/media';
-import { TopBar } from '../../mobile/TopBar';
+import { TopBar, TopBarTitle } from '../../mobile/TopBar';
 import { useCreateAction } from '../../mobile/chrome';
 import { Avatar } from '../Avatar';
 import { Badge } from '../ui/Person';
@@ -293,7 +293,7 @@ export function ContactsView({ ws, users, me, onCompose, onMenu, toast }: { ws: 
   return (
     <section className="ct view-enter">
       {phone ? (
-        <TopBar app="mail" title={<h1 className="mt-title">{t('Contacts')}</h1>} actions={tools} search={false} />
+        <TopBar app="mail" title={<TopBarTitle text={t('Contacts')} />} actions={tools} search={false} />
       ) : (
         <header className="ct-head">
           <h1>{t('Contacts')}</h1>

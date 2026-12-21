@@ -63,6 +63,8 @@ export interface CalDrawer {
   company?: Pick<Workspace, 'name' | 'logo' | 'color'>;
   /** Calendar's settings pages (Notifications), opened over the app. */
   settings: { id: string; label: string; hint?: string; run: () => void }[];
+  /** Clear glass: the month picker the title used to open, at the top (the title opens this drawer now). */
+  datePick?: React.ReactNode;
 }
 
 const VIEW_ICON: Record<CalView, typeof Rows3> = { schedule: Rows3, day: Square, '3day': Columns3, week: Columns4, month: Grid3x3 };
@@ -395,6 +397,7 @@ function CalendarDrawerView(p: Props & { drawer: CalDrawer; calMenu: React.React
     <>
       {d.open && (
         <AppDrawer label={t('Calendar')} company={d.company} onClose={d.onClose}>
+          {d.datePick && <div className="ad-group ad-month">{d.datePick}</div>}
           <nav className="ad-group" aria-label={t('Views')}>
             {d.views.map((v) => {
               const Icon = VIEW_ICON[v];

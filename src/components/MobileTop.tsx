@@ -8,8 +8,9 @@ import { WorkspaceLogo } from './WorkspaceLogo';
 import { Badge } from './ui/Person';
 import { isSandbox } from '../sandbox';
 import { Sheet } from './ui/Sheet';
-import { setTopTargets, useCompanySheetOpener, type TitleMenu, type TopBarClaim } from '../mobile/chrome';
+import { setAppMenu, setTopTargets, useCompanySheetOpener, type TitleMenu, type TopBarClaim } from '../mobile/chrome';
 import { t, tn } from '../i18n';
+import { glass } from '../surface';
 
 export interface TopSettingsRow {
   id: string;
@@ -104,6 +105,12 @@ export function MobileTop({
   const canSwitch = workspaces.length > 0 || portals.length > 0 || !!onAddWorkspace || !!demo || !!me; // "View as guest" has nothing to switch to
   const switches = !!menu || settings.length > 0;
   const shownTitle = (menu && menu.options.find((o) => o.value === menu.value)?.label) || title;
+  // Clear glass (board 07.0b): the title opens the app's sidebar, so the menu button goes. The sidebar holds every
+  // place the title list had and the app's settings, so nothing is lost; the title list stays where there's no sidebar.
+  const titleOpensMenu = glass && !!onMenu && !back;
+  // An app that draws its own title (<TopBarTitle>, Calendar's month) opens the same sidebar from it.
+  useEffect(() => setAppMenu(titleOpensMenu ? onMenu! : null));
+  useEffect(() => () => setAppMenu(null), []);
   const scrolled = useScrolledUnder();
   // Where an app's <TopBar> puts its parts (callback refs: they register as they mount and go).
   const lead = useCallback((el: HTMLElement | null) => setTopTargets({ lead: el }), []);
@@ -122,7 +129,7 @@ export function MobileTop({
             <button className="mt-back" onClick={back} aria-label={t('Back')}>
               <ChevronLeft size={24} />
             </button>
-          ) : onMenu ? (
+          ) : titleOpensMenu ? null : onMenu ? (
             <button type="button" className="icon-btn mt-launch" onClick={onMenu} aria-label={t('Open menu')} title={t('Menu')}>
               <Menu size={24} />
             </button>
@@ -134,7 +141,12 @@ export function MobileTop({
             </button>
           )}
           <span className="mt-slot" ref={titleSlot} />
-          {claim?.title ? null : switches && !large?.large ? (
+          {claim?.title ? null : titleOpensMenu && !large?.large ? (
+            <button type="button" className="mt-title" onClick={onMenu} aria-haspopup="dialog" aria-label={t('{title}: open the menu', { title: shownTitle })}>
+              <span className="mt-title-text">{shownTitle}</span>
+              <ChevronDown size={16} className="mt-chev" />
+            </button>
+          ) : switches && !large?.large ? (
             <button type="button" className={`mt-title${titleOpen ? ' open' : ''}`} onClick={() => setTitleOpen(true)} aria-haspopup="dialog" aria-label={menu ? `${menu.label}: ${shownTitle}` : t('{title}: settings', { title })}>
               <span className="mt-title-text">{shownTitle}</span>
               <ChevronDown size={16} className="mt-chev" />

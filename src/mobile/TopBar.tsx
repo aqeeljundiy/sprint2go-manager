@@ -1,9 +1,9 @@
 import { type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ChevronLeft, type LucideIcon } from 'lucide-react';
 import { t } from '../i18n';
 import type { AppId } from '../types';
-import { useTopBarClaim, useTopTargets } from './chrome';
+import { openAppMenu, useAppMenu, useTopBarClaim, useTopTargets } from './chrome';
 
 /**
  * An app takes over parts of the phone's top bar (docs/mobile-kit.md, section 3). Render it anywhere in the app's own
@@ -45,5 +45,23 @@ export function TopBarBack({ label, onClick }: { label?: string; onClick: () => 
       <ChevronLeft size={24} />
       {label && <span>{label}</span>}
     </button>
+  );
+}
+
+/** An app's own title in the bar. On Clear glass phones a main screen's title opens the app's sidebar, like the
+ * shell's (board 07.0b); a sub-screen's title (small, next to Back) and everywhere else stays a heading. */
+export function TopBarTitle({ text, small = false }: { text: string; small?: boolean }) {
+  const menu = useAppMenu();
+  if (menu && !small)
+    return (
+      <button type="button" className="mt-title" onClick={openAppMenu} aria-haspopup="dialog" aria-label={t('{title}: open the menu', { title: text })}>
+        <span className="mt-title-text">{text}</span>
+        <ChevronDown size={16} className="mt-chev" />
+      </button>
+    );
+  return (
+    <h1 className={`mt-title plain${small ? ' small' : ''}`}>
+      <span className="mt-title-text">{text}</span>
+    </h1>
   );
 }

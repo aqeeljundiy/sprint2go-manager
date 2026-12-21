@@ -20,7 +20,7 @@ import { Select } from '../ui/Select';
 import { SmoothHeight, TabPane } from '../ui/Smooth';
 import { useCreateAction, useFocusedScreen, useTitleMenu } from '../../mobile/chrome';
 import { toastUndo } from '../../toast';
-import { TopBar } from '../../mobile/TopBar';
+import { TopBar, TopBarTitle } from '../../mobile/TopBar';
 import { IconTile } from '../ui/IconTile';
 import { term } from '../../terms';
 import { t, tn, tx } from '../../i18n';
@@ -149,7 +149,7 @@ export function TeamsHome({ teams, users, tasks, me, canCreate, actions, onOpen,
     return (
       <section className="tasks-pane view-enter tdir-pane">
         {/* one search: the field in the list. v2: the title names the bar's tab (Teams, People or Guests). */}
-        <TopBar app="teams" search={false} title={barTabs ? <h1 className="mt-title plain"><span className="mt-title-text">{part === 'guests' ? term.Whos : part === 'people' ? t('People') : t('Teams')}</span></h1> : undefined} />
+        <TopBar app="teams" search={false} title={barTabs ? <TopBarTitle text={part === 'guests' ? term.Whos : part === 'people' ? t('People') : t('Teams')} /> : undefined} />
         {/* Teams and People: one segmented control under the bar (a two-item bottom bar isn't an iPhone pattern). */}
         {onPart && !barTabs && (
           <div className="segmented tdir-seg" role="tablist" aria-label={t('Teams')}>

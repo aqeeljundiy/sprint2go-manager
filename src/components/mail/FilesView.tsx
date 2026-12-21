@@ -3,7 +3,7 @@ import { CalendarDays, Check, ChevronDown, Menu, Paperclip, Search, User, X } fr
 import type { DriveItem, Thread } from '../../types';
 import { mailFiles, type FileKind, type MailFile } from '../../mailAttachments';
 import { Popover } from '../ui/Popover';
-import { TopBar } from '../../mobile/TopBar';
+import { TopBar, TopBarTitle } from '../../mobile/TopBar';
 import { EmptyState } from '../ui/EmptyState';
 import { PersonCell } from '../ui/Person';
 import { FileIcon } from '../FileIcon';
@@ -82,7 +82,7 @@ export function FilesView({ threads, onOpenThread, onMenu }: { threads: Thread[]
   return (
     <section className="tracking-pane files-pane view-enter">
       {/* Phones: the bar's title says Files (not "Mail"), so no second "Files" heading here. */}
-      {phone && <TopBar app="mail" title={<h1 className="mt-title">{t('Files')}</h1>} search={false} />}
+      {phone && <TopBar app="mail" title={<TopBarTitle text={t('Files')} />} search={false} />}
       {!phone && (
         <header className="tracking-head">
           <button className="icon-btn menu-btn" onClick={onMenu} aria-label={t('Open menu')}>

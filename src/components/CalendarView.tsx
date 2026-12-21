@@ -5,7 +5,7 @@ import type { CalEvent, CalendarDef, Person, RsvpStatus, User, Workspace } from 
 import { addDays, eventsOn, monthGrid, sameDay, startOfDay } from '../calendarUtils';
 import { expandEvents, findEvent, type Scope } from '../repeat';
 import { askScope, type ScopeAt } from './calendar/RepeatScope';
-import { useCreateAction } from '../mobile/chrome';
+import { openAppMenu, useAppMenu, useCreateAction } from '../mobile/chrome';
 import { TopBar } from '../mobile/TopBar';
 import type { CalDrawer } from './CalendarSidebar';
 import { EventEditor, type EditorKind } from './EventEditor';
@@ -196,6 +196,7 @@ export function CalendarView(props: Props) {
   /* ---------- phones: the drawer (views, calendars, settings) from the Calendars button (the launcher button and the
      left edge go back to the launcher, research/launcher/plan.md) ---------- */
   const [drawer, setDrawer] = useState(false);
+  const appMenu = useAppMenu();
   // The top bar's menu button opens this drawer, not the desktop side panel (App.tsx sends the event).
   useEffect(() => {
     const open = () => setDrawer(true);
@@ -366,7 +367,30 @@ export function CalendarView(props: Props) {
   };
 
   // The drawer is the side panel's data in Google Calendar's drawer shape (CalendarSidebar's `drawer`).
-  const drawerBits: CalDrawer = { open: drawer, onClose: () => setDrawer(false), view, views, onView: props.onView, company: props.company, settings: props.appSettings ?? [] };
+  const drawerBits: CalDrawer = {
+    open: drawer,
+    onClose: () => setDrawer(false),
+    view,
+    views,
+    onView: props.onView,
+    company: props.company,
+    settings: props.appSettings ?? [],
+    datePick: appMenu ? (
+      <MonthDrop
+        open
+        cursor={cursor}
+        busyOf={busyOf}
+        months={false}
+        bare
+        chipsOnly={false}
+        onMonth={() => {}}
+        onPick={(d) => {
+          setDrawer(false);
+          props.onCursor(d);
+        }}
+      />
+    ) : undefined,
+  };
   const panel = phone && isValidElement(props.calendarsPanel) ? cloneElement(props.calendarsPanel as ReactElement<{ drawer?: CalDrawer }>, { drawer: drawerBits }) : null;
   // The month on the bar follows the mini month while it's open.
   const [browsed, setBrowsed] = useState<Date | null>(null);
@@ -379,7 +403,9 @@ export function CalendarView(props: Props) {
           app="calendar"
           search={false}
           title={
-            <button type="button" className={`cal-title mt-cal-title${drop ? ' open' : ''}`} onClick={() => setDrop((o) => !o)} aria-expanded={drop} aria-label={t('{title}. Pick a date', { title: barTitle })}>
+            // Clear glass (board 07.0b): the month opens the calendar's drawer like every app's title; the drawer has the
+            // same mini month for picking a date, with the calendars and settings under it.
+            <button type="button" className={`cal-title mt-cal-title${drop ? ' open' : ''}`} onClick={() => (appMenu ? openAppMenu() : setDrop((o) => !o))} aria-expanded={appMenu ? undefined : drop} aria-haspopup={appMenu ? 'dialog' : undefined} aria-label={appMenu ? t('{title}: open the menu', { title: barTitle }) : t('{title}. Pick a date', { title: barTitle })}>
               <span className="mt-cal-text">{barTitle}</span>
               <ChevronDown size={16} className="cal-title-chev" />
             </button>

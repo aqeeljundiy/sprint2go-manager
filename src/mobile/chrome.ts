@@ -286,3 +286,26 @@ export function useChrome(app: AppId | 'settings') {
     sections: isApp ? sb.latest(app) : null,
   };
 }
+
+/* ---------- The app's menu (its sidebar), opened from the title on Clear glass phones (board 07.0b) ---------- */
+
+let appMenu: (() => void) | null = null;
+const appMenuSubs = new Set<() => void>();
+/** Used by the shell's top bar: what opens the app's sidebar, or null where the title doesn't open it. */
+export function setAppMenu(open: (() => void) | null) {
+  const changed = !!open !== !!appMenu;
+  appMenu = open;
+  if (changed) appMenuSubs.forEach((f) => f());
+}
+/** Opens the app's sidebar (what the shell's title opens), from a title an app draws itself. */
+export function openAppMenu() {
+  appMenu?.();
+}
+/** Whether a title should open the app's sidebar right now. */
+export function useAppMenu() {
+  return useSyncExternalStore(
+    (f) => (appMenuSubs.add(f), () => void appMenuSubs.delete(f)),
+    () => !!appMenu,
+    () => false,
+  );
+}

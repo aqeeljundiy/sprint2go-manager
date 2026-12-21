@@ -456,6 +456,7 @@ const id: Record<string, string> = {
   // Clear glass phones: the one bottom bar, and an app's places as tabs under its title.
   Places: 'Tempat',
   Views: 'Tampilan',
+  '{title}: open the menu': '{title}: buka menu',
 };
 
 export default id;
