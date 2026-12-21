@@ -1,0 +1,794 @@
+/* ==========================================================================
+   v2, Clear glass: sign-in, sign-up, the code, forgot password, two-step and the invite (boards 08.2 to 08.10;
+   design/BUILD-V2.md, phase 7). Markup: src/components/SignInGlass.tsx (and TwoStepGate, CodeField in TwoStep.tsx).
+   Its own root class (.gx-auth), so v1's sign-in layers (the sky gradient, brand.css, polish.css) never reach it.
+   A card on the flat ground on a computer; on a phone the card is the page and its button sits at the bottom.
+   ========================================================================== */
+
+:root.s2glass .gx-auth {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+}
+.gx-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 24px 32px;
+}
+.gx-top-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.gx-top-q {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.gx-main {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 16px 24px 32px;
+}
+.gx-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 32px 24px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.gx-foot .signin-lang {
+  margin: 0;
+}
+
+/* ---------- the card ---------- */
+.gx-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 400px);
+  padding: 32px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-lg);
+  animation: gx-in var(--dur-in) var(--ease-out-motion) backwards;
+}
+.gx-card.wide {
+  width: min(100%, 520px);
+}
+@keyframes gx-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.gx-card h1 {
+  margin: 0;
+  font: 700 22px/28px var(--font);
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.gx-sub,
+.gx-card .signin-sub {
+  margin: 8px 0 0;
+  text-wrap: pretty;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-2);
+}
+.gx-back {
+  align-self: flex-start;
+  width: 36px;
+  height: 36px;
+  margin: -8px 0 8px -8px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--text-2);
+}
+.gx-tile {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.gx-note {
+  margin: 16px 0 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--ai-soft);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text);
+}
+
+/* ---------- the form ---------- */
+.gx-form,
+.gx-card .signin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 24px;
+}
+.gx-auth .gx-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+.gx-auth .gx-field > label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.gx-auth .gx-field input,
+.gx-auth .ts-code.backup {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  font: 400 15px var(--font);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--field-stroke);
+  border-radius: 10px;
+  box-shadow: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.gx-auth .gx-field input:hover,
+.gx-auth .ts-code.backup:hover {
+  border-color: var(--line-2);
+}
+.gx-auth .gx-field input:focus,
+.gx-auth .ts-code.backup:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.gx-auth .gx-field input::placeholder {
+  color: var(--faint);
+}
+.gx-auth .gx-field.bad input,
+.gx-auth .gx-pw.bad input {
+  border-color: var(--danger);
+}
+.gx-auth .gx-field.bad input:focus,
+.gx-auth .gx-pw.bad input:focus {
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+.gx-err,
+.gx-card .signin-error {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--danger);
+}
+.gx-hint {
+  margin: 0;
+  text-wrap: pretty;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--text-3);
+}
+.gx-err .link-btn {
+  font-size: inherit;
+}
+/* The password and its eye */
+.gx-pw {
+  position: relative;
+}
+.gx-auth .gx-pw input {
+  padding-right: 44px;
+}
+.gx-eye {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background 0.15s, color 0.15s;
+}
+.gx-eye:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.gx-eye:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.gx-forgot {
+  align-self: flex-start;
+  margin-top: -4px;
+  font-size: 13px;
+}
+/* The button and the line under it; on a phone they sit at the bottom. */
+.gx-push {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 8px;
+}
+.gx-auth .gx-btn,
+.gx-card .signin-btn,
+.gx-card .ts-submit {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font: 600 15px/20px var(--font);
+}
+.gx-switch {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-2);
+}
+
+/* Google and Microsoft, switched off until the server turns them on */
+.gx-soon {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+.gx-soon button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font: 600 13px var(--font);
+  color: var(--faint);
+  cursor: not-allowed;
+}
+.gx-soon-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 11px;
+}
+.gx-soon small {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 500;
+}
+.gx-soon-short {
+  display: none;
+}
+/* "or with your email" between them and the fields */
+.gx-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.gx-or::before,
+.gx-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* A fold in the form adds no gap while it's closed: its own padding grows with it. */
+.gx-form > .fold {
+  margin-top: -16px;
+}
+.gx-form > .fold .fold-in > * {
+  padding-top: 16px;
+}
+.gx-boxes + .gx-err {
+  margin-top: -8px;
+}
+
+/* ---------- the six boxes (CodeField) ---------- */
+.gx-boxes {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 336px;
+}
+.gx-boxes-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  cursor: text;
+}
+.gx-box {
+  display: grid;
+  place-items: center;
+  height: 52px;
+  border: 1px solid var(--field-stroke);
+  border-radius: 10px;
+  background: var(--surface);
+  font: 600 22px var(--font);
+  color: var(--text);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.gx-boxes:focus-within .gx-box.at {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.gx-boxes.bad .gx-box {
+  border-color: var(--danger);
+}
+.gx-boxes.compact .gx-box {
+  height: 44px;
+  font-size: 18px;
+}
+.gx-resend {
+  text-align: center;
+}
+
+/* ---------- choose an account ---------- */
+.gx-accounts {
+  display: grid;
+  gap: 4px;
+  margin-top: 20px;
+}
+.gx-account {
+  position: relative;
+}
+.gx-account-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.gx-account-pick:hover {
+  background: var(--hover);
+}
+.gx-account-pick:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.gx-account-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.gx-account-text strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.gx-account-text small {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gx-account-go {
+  flex: none;
+  color: var(--text-3);
+  transition: opacity 0.15s;
+}
+.gx-account-plus {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+/* Forget this account: the x takes the chevron's place on hover (always there on a touch screen). */
+.gx-account-x {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 0.15s;
+}
+.gx-account:hover .gx-account-x,
+.gx-account:focus-within .gx-account-x {
+  opacity: 1;
+}
+.gx-account:hover .gx-account-go,
+.gx-account:focus-within .gx-account-go {
+  opacity: 0;
+}
+@media (hover: none) {
+  .gx-account-x {
+    opacity: 1;
+  }
+  .gx-account-go {
+    opacity: 0;
+  }
+}
+.gx-rule {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- two-step at the door (TwoStep.tsx, its own classes inside the card) ---------- */
+.gx-card .ts-switch {
+  align-self: center;
+  font-size: 13px;
+}
+.gx-card .signin-switch {
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-2);
+  text-align: left;
+}
+.gx-card .ts-remember {
+  border-radius: 10px;
+}
+
+/* ---------- sign-up: the form beside the picture ---------- */
+.gx-pair {
+  display: grid;
+  grid-template-columns: 416px minmax(0, 520px);
+  gap: 64px;
+  align-items: center;
+}
+.gx-pair.one {
+  grid-template-columns: auto;
+}
+.gx-pair .gx-card {
+  width: 100%;
+}
+.gx-pair .gx-soon {
+  grid-template-columns: 1fr 1fr;
+}
+.gx-pair .gx-soon button {
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+.gx-pair .gx-soon-long {
+  display: none;
+}
+.gx-pair .gx-soon-short {
+  display: inline;
+}
+.gx-day {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.gx-day h2 {
+  margin: 0;
+  font: 700 32px/40px var(--font);
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+.gx-day .gx-sub {
+  margin: -8px 0 0;
+}
+.gx-day-meet,
+.gx-day-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.gx-day-meet {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.gx-day-ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--ai-soft);
+  color: var(--ai);
+}
+.gx-day-ico.sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.gx-day-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.gx-day-text b {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gx-day-text small {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.gx-day-text small.late {
+  color: var(--danger);
+}
+.gx-day-bot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.gx-day-switch {
+  position: relative;
+  width: 32px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+}
+.gx-day-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--on-accent-fill);
+}
+.gx-day-join {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: var(--on-accent-fill);
+  font-size: 13px;
+  font-weight: 600;
+}
+.gx-day-card {
+  padding: 4px 16px;
+}
+.gx-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 8px;
+}
+.gx-day-head b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.gx-day-head span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+.gx-day-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.gx-day-act {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 26px;
+  color: var(--text);
+}
+.gx-day-points {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gx-day-points li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.gx-day-points svg {
+  flex: none;
+  color: var(--ok);
+}
+
+/* ---------- narrower ---------- */
+@media (max-width: 1099px) {
+  .gx-pair {
+    grid-template-columns: 416px minmax(0, 440px);
+    gap: 40px;
+  }
+  .gx-day-bot {
+    display: none;
+  }
+}
+@media (max-width: 979px) {
+  .gx-pair {
+    grid-template-columns: minmax(0, 416px);
+  }
+  .gx-day {
+    display: none;
+  }
+}
+
+/* ---------- phones: the card is the page, its button at the bottom within thumb reach ---------- */
+@media (max-width: 767px) {
+  :root.s2glass .gx-auth {
+    background: var(--surface);
+  }
+  .gx-top {
+    min-height: 52px;
+    padding: 12px 16px;
+  }
+  .gx-top-q {
+    display: none;
+  }
+  .gx-main {
+    display: flex;
+    flex-direction: column;
+    padding: 0 16px 16px;
+  }
+  .gx-pair,
+  .gx-pair.one {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .gx-card,
+  .gx-card.wide {
+    flex: 1;
+    width: 100%;
+    padding: 8px 0 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .gx-form {
+    flex: 1;
+  }
+  .gx-push {
+    margin-top: auto;
+    padding-top: 16px;
+  }
+  .gx-pair .gx-soon {
+    grid-template-columns: 1fr;
+  }
+  .gx-pair .gx-soon-long {
+    display: inline;
+  }
+  .gx-pair .gx-soon-short {
+    display: none;
+  }
+  .gx-soon button {
+    height: 44px;
+  }
+  .gx-auth .gx-field input,
+  .gx-auth .ts-code.backup {
+    font-size: var(--fs-field); /* no zoom on focus */
+  }
+  .gx-box {
+    height: 48px;
+  }
+  .gx-boxes {
+    max-width: none;
+  }
+  .gx-foot {
+    justify-content: center;
+    padding: 8px 16px 16px;
+  }
+  .gx-foot > span {
+    display: none;
+  }
+  .gx-forgot,
+  .gx-card .ts-switch {
+    min-height: 44px;
+  }
+  .gx-account-x {
+    width: 44px;
+    height: 44px;
+  }
+  /* Taps of 44 px without making the small things look big: a wider hit area around them. */
+  .gx-eye {
+    right: 0;
+    width: 44px;
+    height: 44px;
+  }
+  .gx-top .ghost-btn,
+  .gx-auth .link-btn {
+    position: relative;
+  }
+  .gx-top .ghost-btn::after,
+  .gx-auth .link-btn::after {
+    content: '';
+    position: absolute;
+    inset: -12px -4px;
+  }
+  .gx-top .ghost-btn::after {
+    inset: -7px -4px;
+  }
+  .gx-foot .segmented button {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gx-card {
+    animation: none;
+  }
+  .gx-box,
+  .gx-eye,
+  .gx-account-pick,
+  .gx-account-x,
+  .gx-account-go {
+    transition: none;
+  }
+}
+
+/* The mark is flat in Clear glass: no gradient (as on the landing page). */
+.gx-top .s2g-mark rect {
+  fill: var(--brand);
+}

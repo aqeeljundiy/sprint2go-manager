@@ -8,6 +8,11 @@ import { brand as product, setBrandName } from '../terms';
 import { CodeField, codeReady } from './TwoStep';
 import { LANGS, rememberLang, setLang, t, type Lang } from '../i18n';
 import { useLang } from '../i18n/useLang';
+import { adminGlass, glass } from '../surface';
+import { GlassAcceptInvite, GlassSignIn, GlassSignUp } from './SignInGlass';
+
+/** Clear glass (/v2 and /admin/v2) has its own sign-in screens (SignInGlass.tsx); the app at / keeps these. */
+export const authGlass = glass || adminGlass;
 
 /** The brand at this address: an agency's (white label), or ours. Read once and shared by the sign-in screens. */
 type BrandInfo = { name?: string; logo?: string; color?: string };
@@ -48,9 +53,9 @@ export function LangSwitch() {
 }
 
 /** Our wordmark, or the agency's logo and name. */
-export function BrandMark() {
+export function BrandMark({ height = 30 }: { height?: number }) {
   const b = useBrandAt();
-  if (!b.name) return <Wordmark height={30} />;
+  if (!b.name) return <Wordmark height={height} />;
   return (
     <span className="signin-brand">
       {b.logo && <img src={b.logo} alt="" />}
@@ -71,7 +76,10 @@ interface Props {
 }
 
 /** "Choose an account", like Google's account chooser. */
-export function SignIn({ signedIn, onPick, onSignIn, onForget, realPasswords, onCreate, sub }: Props) {
+export function SignIn(props: Props) {
+  return authGlass ? <GlassSignIn {...props} /> : <OldSignIn {...props} />;
+}
+function OldSignIn({ signedIn, onPick, onSignIn, onForget, realPasswords, onCreate, sub }: Props) {
   const [adding, setAdding] = useState(signedIn.length === 0);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -170,7 +178,10 @@ export function SignIn({ signedIn, onPick, onSignIn, onForget, realPasswords, on
  * A new account: name, email and password, then the 6-digit code we email. Until email is wired up, the code shows on
  * screen (outside production) and in the server log.
  */
-export function SignUp({ onDone, onSignIn }: { onDone: () => void; onSignIn: () => void }) {
+export function SignUp(props: { onDone: () => void; onSignIn: () => void }) {
+  return authGlass ? <GlassSignUp {...props} /> : <OldSignUp {...props} />;
+}
+function OldSignUp({ onDone, onSignIn }: { onDone: () => void; onSignIn: () => void }) {
   const [step, setStep] = useState<'details' | 'code'>('details');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -276,7 +287,10 @@ export function SignUp({ onDone, onSignIn }: { onDone: () => void; onSignIn: () 
 }
 
 /** Opened from an invite link: the new person picks a password and is signed in. */
-export function AcceptInvite({ token, onDone }: { token: string; onDone: () => void }) {
+export function AcceptInvite(props: { token: string; onDone: () => void }) {
+  return authGlass ? <GlassAcceptInvite {...props} /> : <OldAcceptInvite {...props} />;
+}
+function OldAcceptInvite({ token, onDone }: { token: string; onDone: () => void }) {
   const [email, setEmail] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pw, setPw] = useState('');

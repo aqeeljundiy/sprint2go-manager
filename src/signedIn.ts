@@ -2,6 +2,7 @@
 // emails switches between them from the company menu or their picture, without signing out.
 import { lsKey } from './settings';
 import { clearOffline } from './components/mail/offline';
+import { appHome } from './surface';
 
 export interface OtherSignIn {
   id: string;
@@ -30,7 +31,7 @@ export async function switchSignIn(userId: string, workspaceId?: string): Promis
       /* private window: it opens on their last company */
     }
   await clearOffline().catch(() => {}); // the mail kept for offline belongs to the person who was signed in
-  location.assign('/');
+  location.assign(appHome); // stays on the surface it was opened from (/v2 stays /v2)
   return null;
 }
 
@@ -39,7 +40,7 @@ export async function addSignIn(): Promise<string | null> {
   const r = await fetch('/api/signed-in/add', { method: 'POST' }).catch(() => null);
   if (!r?.ok) return ((await r?.json().catch(() => null)) as { error?: string } | null)?.error ?? 'No connection. Try again.';
   await clearOffline().catch(() => {});
-  location.assign('/signin');
+  location.assign(`${appHome === '/' ? '' : appHome}/signin`);
   return null;
 }
 

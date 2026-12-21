@@ -193,7 +193,8 @@ function Suspended({ reason }: { reason: string }) {
 
 /** Signed in to the local server: one person per browser, everything saved in the database. */
 /** Another signed-in account as the app's person list shows it. */
-const asUser = (o: OtherSignIn): User => ({ id: o.id, name: o.name || o.email, email: o.email, title: '', color: o.color ?? '#64748b', photo: o.photo });
+// title: the companies, shown after the email on the account chooser ("james@rimba.co, Rimba Group").
+const asUser = (o: OtherSignIn): User => ({ id: o.id, name: o.name || o.email, email: o.email, title: fmtList(o.companies.map((c) => c.name)), color: o.color ?? '#64748b', photo: o.photo });
 
 function ServerRoot({ me, others }: { me: string; others: OtherSignIn[] }) {
   const joinReqs = useJoinRequests();

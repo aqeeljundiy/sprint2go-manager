@@ -4,7 +4,8 @@ import { Check, Copy, Download, ShieldCheck, X } from 'lucide-react';
 import { SmoothHeight, TabPane, useLeaving } from './ui/Smooth';
 import { brand as product } from '../terms';
 import { server, signOut } from '../sync';
-import { BrandMark, LangSwitch } from './SignIn';
+import { authGlass, BrandMark, LangSwitch } from './SignIn';
+import { AuthFrame, IconTile } from './SignInGlass';
 import { Badge } from './ui/Person';
 import { mark, t, tn } from '../i18n';
 import { usePhone } from '../mobile/media';
@@ -70,11 +71,38 @@ export const requiredText = (r: NonNullable<TwoStepStatus['required']>) => {
 
 export const codeReady = (v: string, backup: boolean) => (backup ? v.replace(/[^a-z0-9]/g, '').length === 10 : v.replace(/\D/g, '').length === 6);
 
-export function CodeField({ backup, value, onChange, onComplete, autoFocus, compact }: { backup: boolean; value: string; onChange: (v: string) => void; onComplete?: (v: string) => void; autoFocus?: boolean; compact?: boolean }) {
+export function CodeField({ backup, value, onChange, onComplete, autoFocus, compact, invalid }: { backup: boolean; value: string; onChange: (v: string) => void; onComplete?: (v: string) => void; autoFocus?: boolean; compact?: boolean; invalid?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (autoFocus) ref.current?.focus();
   }, [backup, autoFocus]);
+  // Clear glass: six boxes (boards 08.3, 08.7, 08.8). One real input lies over them, so typing, pasting a whole code and
+  // the phone filling it in from the message all work as before; the boxes only show it.
+  if (authGlass && !backup)
+    return (
+      <div className={`gx-boxes${invalid ? ' bad' : ''}${compact ? ' compact' : ''}`}>
+        <input
+          ref={ref}
+          className="gx-boxes-input"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          value={value}
+          maxLength={6}
+          onChange={(e) => {
+            const v = e.target.value.replace(/\D/g, '').slice(0, 6);
+            onChange(v);
+            if (v.length === 6 && value.length < 6) onComplete?.(v);
+          }}
+          aria-label={t('Six-digit code')}
+          aria-invalid={invalid || undefined}
+        />
+        {Array.from({ length: 6 }, (_, i) => (
+          <span key={i} className={`gx-box${value[i] ? ' on' : ''}${i === Math.min(value.length, 5) ? ' at' : ''}`} aria-hidden="true">
+            {value[i] ?? ''}
+          </span>
+        ))}
+      </div>
+    );
   return backup ? (
     <input
       ref={ref}
@@ -273,6 +301,17 @@ export function SetupFlow({ again, onEnabled, onDone, doneLabel }: { again?: boo
 /* ---------- the full screen after the password ---------- */
 
 export function TwoStepGate({ need, email, companies }: { need: 'code' | 'setup'; email?: string; companies?: string[] }) {
+  if (authGlass)
+    return (
+      <AuthFrame top={email && <span className="gx-top-q">{t('Signing in as {email}', { email })}</span>}>
+        <div className={`gx-card ts-card${need === 'setup' ? ' wide' : ''}`}>
+          <IconTile>
+            <ShieldCheck size={20} />
+          </IconTile>
+          {need === 'code' ? <CodeGate email={email} /> : <SetupGate companies={companies ?? []} />}
+        </div>
+      </AuthFrame>
+    );
   return (
     <div className="signin">
       <div className={`signin-card ts-card ${need === 'setup' ? 'wide' : ''}`}>
@@ -342,7 +381,7 @@ function CodeGate({ email }: { email?: string }) {
             submit();
           }}
         >
-          <CodeField backup={backup} value={code} onChange={setCode} onComplete={submit} autoFocus />
+          <CodeField backup={backup} value={code} onChange={setCode} onComplete={submit} autoFocus invalid={!!error} />
           {error && <p className="signin-error">{t(error)}</p>}
           <RememberBox on={remember} onChange={setRemember} />
           <button className="primary-btn signin-btn" disabled={!codeReady(code, backup) || busy}>

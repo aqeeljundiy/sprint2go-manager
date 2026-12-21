@@ -114,6 +114,14 @@ are answered, the code keeps today's behaviour and the boards' placeholders stay
   AI, clients, email, pricing (AI included or own keys, monthly or yearly; one plan at a time on phones), FAQ, the
   final call and the footer; the phone menu sheet and the 14 days free bar. Prices, add-ons and notetaker hours come
   from `src/data/pricing.ts`. Left out until they exist: privacy, terms and a contact route (no pages or address yet).
-- Not yet: Phase 7, the sign-in and sign-up boards (08). Sign-up at /v2/signup still says "Free for up to 5 people"
-  where the boards say the 14-day Studio trial.
+- Phase 7, sign-in and sign-up (boards 08.2 to 08.10), on /v2 and /admin/v2 only (`src/components/SignInGlass.tsx`,
+  `src/v2-auth.css`; the app at / keeps its own): choose an account, sign in, forgot password, sign-up with the team's
+  day beside it, the six-box code, two-step at the door and the invite. Errors sit under their own field. Google and
+  Microsoft show switched off as Coming soon until they are built. Left out: the Terms checkbox (no terms page yet) and
+  keeping a plan picked on the landing page (sign-up doesn't take a plan yet). Checked at 1440, 1024, 768 and 375, in
+  English and Indonesian, light and dark. The two-step screens use the same card but weren't seen live (no local
+  account with two-step on).
+- The browser's own controls follow the system on every surface (`src/system.css`): thin round scrollbars without
+  arrows, sliders, number fields without spinners, the search clear button, colour wells, the fold arrow of
+  `<details>`, autofill and text selection.
 

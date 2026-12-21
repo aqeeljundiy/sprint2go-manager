@@ -100,7 +100,7 @@ function Speaking() {
 // three download at once: each import() adds its <link> when it is called, so calling them in this order keeps this
 // order on the page. v1 never downloads any of them.
 // Clear glass (/v2, and the console's /admin/v2) adds its own layer after v2's (src/surface.ts `glass`, `adminGlass`).
-const v2Styles = v2 ? Promise.all([import('./v2-scale.css'), import('./v2.css'), import('./v2-flex.css'), ...(glass ? [import('./v2-glass.css'), import('./v2-parts.css'), import('./v2-apps.css'), import('./v2-phone.css')] : []), ...(adminGlass ? [import('./v2-glass.css'), import('./v2-parts.css'), import('./v2-admin.css')] : [])]) : Promise.resolve();
+const v2Styles = v2 ? Promise.all([import('./v2-scale.css'), import('./v2.css'), import('./v2-flex.css'), ...(glass ? [import('./v2-glass.css'), import('./v2-parts.css'), import('./v2-apps.css'), import('./v2-phone.css'), import('./v2-auth.css')] : []), ...(adminGlass ? [import('./v2-glass.css'), import('./v2-parts.css'), import('./v2-admin.css'), import('./v2-auth.css')] : [])]) : Promise.resolve();
 
 // The words first (only Indonesian has any to fetch), then the app: nobody sees English flash before their language.
 // appStyles: the app's own stylesheets, downloading since the page arrived (src/splash.ts).
