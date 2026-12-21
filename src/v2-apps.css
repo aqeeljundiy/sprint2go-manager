@@ -882,3 +882,47 @@
   background: var(--accent-soft, var(--hover));
   color: var(--text);
 }
+
+/* Chat's status in its sidebar: a plain row like the rows under it, not a dashed box (no box inside a box). The emoji
+   takes the icon's place, so the words line up with the rows' labels. */
+:root.s2glass .sidebar .status-btn {
+  width: 100%;
+  min-height: 36px;
+  margin: 0 0 var(--sp-1);
+  padding: 0 var(--sp-2);
+  gap: var(--sp-3);
+  border: 0;
+  border-radius: var(--r-row);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px; /* the sidebar rows' size on desktop */
+  transition: background 0.15s ease-out, color 0.15s ease-out;
+}
+:root.s2glass .sidebar .status-btn:hover {
+  background: var(--hover);
+}
+:root.s2glass .sidebar .status-btn .st-emoji {
+  flex: none;
+  width: 18px;
+  display: inline-flex;
+  justify-content: center;
+}
+:root.s2glass.phone-sidebar .sidebar .status-btn {
+  width: calc(100% - 2 * var(--sp-2));
+  min-height: 48px;
+  margin: 0 var(--sp-2);
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);
+  border-radius: var(--r-control);
+  color: var(--text-2);
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+:root.s2glass.phone-sidebar .sidebar .status-btn .st-emoji {
+  width: 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root.s2glass .sidebar .status-btn {
+    transition: none;
+  }
+}
