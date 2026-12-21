@@ -13,7 +13,8 @@ import type { SheetAction } from '../components/ui/ActionSheet';
  *   useAppSettings('tasks', { id, label, hint, render })                         a row at the bottom of that switcher
  *   useAppSections('tasks', { sections, current, onChange })                     the app's own bottom bar of sections
  *   useFocusedScreen(open, back?)                                                 the tab bar steps aside
- *   useSidebarDrawer(on)                                                          the app's Sidebar opens as a left drawer
+ *   useSidebarDrawer(on, { open, onClose, label })                                the app's Sidebar opens as a left drawer (a dialog)
+ *   useDrawerModal(panel, open, onClose)                                          a phone drawer: focus in, Tab kept inside, Escape closes
  *   <TopBar lead={…} title={…} actions={…} search={false} />  (src/mobile/TopBar.tsx)  the app owns parts of the top bar
  *
  * Registrations follow the component: they're there while it's mounted and gone when it unmounts. When two parts of an
@@ -233,7 +234,7 @@ function takeOpener(panel: HTMLElement | null) {
   return a instanceof HTMLElement && a !== document.body && !panel?.contains(a) ? a : null;
 }
 const shown = (el: HTMLElement) => el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), [tabindex], [contenteditable="true"]';
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), summary, iframe, audio[controls], video[controls], [tabindex], [contenteditable="true"]';
 function focusables(panel: HTMLElement) {
   return [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.tabIndex >= 0 && !el.closest('[inert], [aria-hidden="true"]') && shown(el));
 }
@@ -287,7 +288,7 @@ export function useDrawerModal(panel: () => HTMLElement | null, open: boolean, o
       // Back to the title, unless something else (a sheet or dialog the row opened) has taken focus since.
       const a = document.activeElement;
       if (a && a !== document.body && !el.contains(a)) return;
-      const to = back && shown(back) ? back : document.querySelector<HTMLElement>('.mobile-top button.mt-title, .mobile-top button.mt-cal-title, .mobile-top .mt-launch');
+      const to = back && shown(back) ? back : ['.mobile-top button.mt-title', '.mobile-top button.mt-cal-title', '.mobile-top .mt-launch'].map((q) => document.querySelector<HTMLElement>(q)).find(Boolean) ?? null;
       to?.focus({ preventScroll: true });
     };
   }, [open, panel]);

@@ -307,7 +307,7 @@
   :root.s2glass .st-ai {
     color: var(--ai);
   }
-  :root.s2glass .st-dot {
+  :root.s2glass .st-top .st-dot {
     position: absolute;
     top: 10px;
     right: 10px;
@@ -851,8 +851,10 @@
      pills (no box inside a box), the current one in the selected tint like the current row. 32 to see; the ::after in
      mobile/projects.css makes each 44 to tap, and the rows of chips sit 12 apart so those areas never overlap. */
   :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar .type-chips {
+    overflow: visible; /* .sb-label clips, and the chips' 44 px tap areas reach 6 px above them */
     gap: var(--sp-3) var(--sp-2);
-    padding: var(--sp-1) var(--gutter) var(--sp-2);
+    /* Under their heading, on the label column (x 48), so the chips read as the heading's own controls. */
+    padding: var(--sp-1) var(--gutter) var(--sp-2) calc(var(--gutter) + var(--icon-m) + var(--sp-3));
   }
   :root.s2glass.phone-sidebar .app:not(.mode-mail):not(.mode-calendar) .sidebar .type-chips button {
     min-height: 32px;
@@ -891,6 +893,29 @@
     min-height: var(--tap);
     margin: var(--sp-1) var(--sp-2);
     padding: 0 var(--sp-2);
+    border-radius: var(--r-control);
+  }
+  /* Starred's small star sits on the label column with the word 4 after it, like every section name. */
+  :root.s2glass.phone-sidebar .sidebar .chat-section .sec-head > svg:not(.rot-chev) {
+    margin-inline-end: calc(var(--sp-1) - var(--sp-3));
+  }
+  /* Touch screens have no hover, so a row's and a section's "..." stay shown (24 to see, 44 to tap) and the row's
+     count moves in front of it instead of under it. */
+  @media (hover: none) {
+    :root.s2glass.phone-sidebar .sidebar :is(.nav-row, .sec-head-row) > :is(.nav-more, .sec-more) {
+      opacity: 1;
+    }
+    :root.s2glass.phone-sidebar .sidebar .sec-head-row > .sec-more {
+      position: relative; /* holds its tap area (.nav-more is already placed) */
+    }
+    :root.s2glass.phone-sidebar .sidebar :is(.nav-row, .sec-head-row) > :is(.nav-more, .sec-more)::after {
+      content: '';
+      position: absolute;
+      inset: calc((var(--icon-l) - var(--tap)) / 2);
+    }
+    :root.s2glass.phone-sidebar .sidebar .nav-row:has(> .nav-more) > .nav-item {
+      padding-right: calc(var(--tap) - var(--sp-1));
+    }
   }
   :root.s2glass.phone-sidebar .sidebar .chat-section .sec-empty {
     margin: 0;
@@ -951,7 +976,7 @@
     min-height: var(--row-1);
     gap: var(--sp-3);
     margin: 0 var(--sp-2);
-    padding: var(--sp-1) 0 var(--sp-1) var(--sp-2);
+    padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-2);
   }
   :root.s2glass.phone-sidebar .sidebar .browse-row > span {
     grid-template-columns: var(--icon-m) minmax(0, 1fr);
@@ -1006,7 +1031,7 @@
   :root.s2glass .st-btn {
     width: var(--tap);
   }
-  :root.s2glass .st-dot {
+  :root.s2glass .st-top .st-dot {
     right: var(--sp-3);
   }
   :root.s2glass .st-me {

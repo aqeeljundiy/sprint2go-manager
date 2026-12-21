@@ -3151,7 +3151,7 @@
   :root.s2glass.phone-sidebar .sidebar .gm-switch .inbox-switch-btn {
     min-height: var(--row-1);
     gap: var(--sp-3);
-    padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);
+    padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-2); /* two lines (20 + 18) in a 48 row */
     border: 0;
     border-radius: var(--r-control);
     background: none;
@@ -3231,7 +3231,7 @@
   /* Section labels (Saved searches, Labels, Projects): the drawers' label style, 12/600 in --text-3, on the 16
      gutter, 24 above. After a divider the line already gives 17, so 8 more. */
   :root.s2glass.phone-sidebar .sidebar .gm-head {
-    padding: var(--sp-6) var(--gutter) var(--sp-1);
+    padding: var(--sp-6) var(--gutter) var(--sp-1) calc(var(--gutter) + var(--icon-m) + var(--sp-3)); /* words on x 48 */
     font: var(--t-chip);
     color: var(--text-3);
   }

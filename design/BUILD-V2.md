@@ -152,6 +152,13 @@ are answered, the code keeps today's behaviour and the boards' placeholders stay
   chevron) opens the drawer that holds every place the old title list had plus the app's settings. Apps that draw
   their own title use `TopBarTitle` (`src/mobile/TopBar.tsx`); Calendar's month opens its drawer, which now starts with
   the month picker the title used to open. Screens without a sidebar (Home, Vault, Settings) keep what they had.
+- Every phone drawer uses one row system (21 Dec audit, two swarms): rows 48 tall from x 8 and 288 wide, the icon on
+  x 16, the label on x 48, headings 12/600 with their words on x 48, no sideways scroll and no scrollbar taking width.
+  Mail and Calendar follow it too; two-line rows are 64. Drawers act as dialogs: Escape closes, Tab stays inside,
+  focus goes back to the title. In dark, the selected row's text reads at 7:1. On touch, a row's "..." stays shown
+  with a 44 tap. Chat's Away row is a plain row; Notes hides empty counts; Projects' chips sit under their heading.
+  Desktop sidebars put every icon in one 18 column, so labels and headings start at +38. Chat tabs at 768 fade where
+  they scroll. Home's top buttons are 44 x 44.
 - The browser's own controls follow the system on every surface (`src/system.css`): thin round scrollbars without
   arrows, sliders, number fields without spinners, the search clear button, colour wells, the fold arrow of
   `<details>`, autofill and text selection.

@@ -1857,8 +1857,21 @@
    an account's logo (24) starts at the 16 gutter with 8 after it. .cal-drawer only wraps Calendar's rows (Meet's
    drawer keeps its own). */
 @media (max-width: 767px) {
-  .cal-drawer {
+  :root.s2glass .cal-drawer {
     display: contents;
+  }
+  :root.s2glass .cal-drawer .ad-row svg.lucide-calendar-plus {
+    width: var(--icon-m);
+    height: var(--icon-m);
+  }
+  /* The company row at the top: from x 8 like the rows, the logo on x 16 and the name on x 60, the same as every
+     other drawer's company switcher. */
+  :root.s2glass .app-drawer:has(.cal-drawer) .ad-company {
+    min-height: var(--row-1);
+    margin: var(--sp-1) var(--sp-2);
+    padding: 0 var(--sp-3) 0 var(--sp-2);
+    gap: var(--sp-4);
+    border-radius: var(--r-control);
   }
   :root.s2glass .cal-drawer .ad-row {
     min-height: var(--row-1);
@@ -1984,5 +1997,22 @@
   :root.s2glass .cal-drawer .ad-main,
   :root.s2glass .mt-cal-title .cal-title-chev {
     transition: none;
+  }
+}
+
+/* Clear glass phones: Calendar's and Mail's drawers scroll without a classic scrollbar taking 10 px from the rows (the
+   other drawers' .sb-scroll already hides it; phones show an overlay bar anyway), and a two-line calendar row is the
+   system's 64 row instead of 51. */
+@media (max-width: 767px) {
+  :root.s2glass .side-drawer.app-drawer:has(.cal-drawer),
+  :root.s2glass.phone-sidebar .sidebar .gm-drawer-scroll {
+    scrollbar-width: none;
+  }
+  :root.s2glass .side-drawer.app-drawer:has(.cal-drawer)::-webkit-scrollbar,
+  :root.s2glass.phone-sidebar .sidebar .gm-drawer-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  :root.s2glass .cal-drawer .ad-main:has(.ad-sub) {
+    min-height: var(--row-2);
   }
 }

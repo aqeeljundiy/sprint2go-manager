@@ -456,6 +456,12 @@
       animation-timeline: scroll(self inline);
     }
   }
+  /* The fade follows the scroll and never plays by itself, so it stays under reduced motion. */
+  @media (min-width: 768px) and (prefers-reduced-motion: reduce) {
+    :root.s2glass .chan-tabs {
+      animation-duration: auto !important;
+    }
+  }
 }
 
 /* Every row of a desktop sidebar (Mail, Chat, Tasks, Projects, Notes, Meetings, Drive, Teams, and Calendar and Vault,
@@ -518,6 +524,10 @@
   :root.s2glass .sidebar:not(.collapsed) :is(.chat-section .sec-head, .nav-more-head) {
     gap: var(--sp-1);
     padding-inline: var(--sp-2);
+  }
+  /* Headings without a fold put their words on the same +38 column, so one sidebar has one heading column. */
+  :root.s2glass .sidebar:not(.collapsed) .nav-heading:not(.sec-head) {
+    padding-inline: calc(var(--sp-2) + var(--sb-icon) + var(--sp-3)) var(--sp-3);
   }
   :root.s2glass .sidebar:not(.collapsed) :is(.chat-section .sec-head, .nav-more-head) > .rot-chev:first-child {
     flex: none;

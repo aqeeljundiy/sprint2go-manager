@@ -7,7 +7,7 @@ import { t } from '../i18n';
 /**
  * Home's top bar on Clear glass phones (board 07.0), the computer's top bar narrowed: the company switcher on the left
  * (logo, name, chevron), then search, Ask AI, the bell and you. The logo and the avatar sit on the 16 px edge, like
- * everything under them. The buttons are 40 wide and 44 high with no gap between them, so every point is a tap.
+ * everything under them. The buttons are 44 x 44 with no gap between them, so every point is a tap; the avatar button reaches 8 into the gutter so the face stays on the 16 px edge.
  */
 export function StartTop(p: { ws: Workspace; me: Person & { color?: string }; ai: boolean; unread: number; onCompany: () => void; onSearch: () => void; onAsk: () => void; onBell: () => void; onAccount: () => void }) {
   return (

@@ -474,7 +474,7 @@ function CalendarDrawerView(p: Props & { drawer: CalDrawer; calMenu: React.React
               {p.toPlan.slice(0, 6).map((tk) => (
                 <DrawerRow
                   key={tk.id}
-                  icon={<CalendarPlus size={20} />}
+                  icon={<CalendarPlus size={16} />}
                   label={tk.title}
                   sub={tk.sub}
                   onClick={() => (d.onClose(), p.onPlan!(tk.id))}
