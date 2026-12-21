@@ -81,6 +81,8 @@ export function Launcher(p: {
   onHide: (id: LauncherId) => void;
   onEdit: () => void;
   onNew: () => void;
+  /** Clear glass (board 07.0): the start layer shows Home or More, with the bottom bar. */
+  start?: { view: 'home' | 'more'; home: ReactNode; bar: ReactNode };
 }) {
   const hour = new Date().getHours();
   const name = p.firstName;
@@ -110,6 +112,63 @@ export function Launcher(p: {
         { label: t('Edit apps'), icon: LayoutGrid, run: p.onEdit },
       ]
     : [];
+  if (p.start) {
+    const appName = (id: LauncherId) => p.apps.find((a) => a.id === id)?.name ?? '';
+    return (
+      <div className={`launcher start${p.open ? ' on' : ''}`} aria-hidden={!p.open} inert={!p.open || undefined}>
+        <div className="st-view" key={p.start.view}>
+          {p.start.view === 'home' ? (
+            p.start.home
+          ) : (
+            <div className="ln-scroll st-more">
+              <header className="st-more-top">
+                <h1>{t('More')}</h1>
+                <button type="button" className="st-btn" onClick={p.onSearch} aria-label={t('Search apps and people')} title={t('Search')}>
+                  <Search size={20} />
+                </button>
+              </header>
+              <section className="ln-sec" aria-label={t('Apps')}>
+                <h2 className="ln-h">
+                  <span>{t('Apps')}</span>
+                  <button type="button" className="link-btn" onClick={p.onEdit}>
+                    {t('Edit')}
+                  </button>
+                </h2>
+                <div className="ln-grid">
+                  {p.apps.map((a) => (
+                    <PressTile key={a.id} app={a} onOpen={(el) => p.onApp(a.id, el)} onMenu={(el) => setMenuFor({ app: a, anchor: el })} />
+                  ))}
+                </div>
+              </section>
+              {p.recents.length > 0 && (
+                <section className="ln-sec" aria-label={t('Continue where you left off')}>
+                  <h2 className="ln-h">
+                    <span>{t('Continue where you left off')}</span>
+                  </h2>
+                  <div className="st-recents">
+                    {p.recents.slice(0, 5).map((r) => (
+                      <button key={r.key} type="button" className="st-recent" data-app={r.app} onClick={r.run}>
+                        <r.icon size={20} />
+                        <span>
+                          <strong>{r.title}</strong>
+                          <small>{appName(r.app)}</small>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
+        </div>
+        {p.start.bar}
+        <button type="button" className={`fab st-fab${p.open ? ' on' : ''}`} onClick={p.onNew} aria-label={t('New')} title={t('New')} tabIndex={p.open ? 0 : -1}>
+          <Plus size={24} />
+        </button>
+        <ActionSheet open={!!menuFor} onClose={() => setMenuFor(null)} title={menuFor?.app.name ?? ''} anchor={anchor} actions={actions} />
+      </div>
+    );
+  }
   return (
     <div className={`launcher home-phone${p.open ? ' on' : ''}`} aria-hidden={!p.open} inert={!p.open || undefined}>
       <div className="ln-scroll" onScroll={(e) => { const top = e.currentTarget.firstElementChild; const on = e.currentTarget.scrollTop > 4; if (top && top.classList.contains('scrolled') !== on) top.classList.toggle('scrolled', on); }}>

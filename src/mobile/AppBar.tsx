@@ -31,6 +31,12 @@ export function AppBar({ bar, label }: { bar: AppSections; label: string }) {
                 <Icon size={24} strokeWidth={on ? 2.25 : 1.75} />
                 {badge ? <i aria-label={tn(badge, '{n} new', '{n} new')}>{count(badge)}</i> : dot ? <i className="dot" aria-hidden="true" /> : null}
               </span>
+              {/* Clear glass (boards 07): every tab says its name under its icon. */}
+              {glass && (
+                <span className="tab-label" aria-hidden="true">
+                  {name}
+                </span>
+              )}
             </button>
           );
         })}

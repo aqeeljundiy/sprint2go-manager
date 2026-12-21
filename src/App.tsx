@@ -18,7 +18,7 @@ import { ProjectsCtx } from './components/ProjectPicker';
 import { ProjectsSidebar } from './components/ProjectsSidebar';
 import { ProjectsHome } from './components/ProjectsHome';
 import { Popover } from './components/ui/Popover';
-import { Brain, SlidersHorizontal, Briefcase, Building2, CalendarPlus, Copy, FileText, Hash, ListChecks, ListTodo, Mail, PenLine, Send, Sparkles, Timer, Trash2, Undo2, Upload, User as UserIcon, Video, Table2, MessagesSquare, AlertTriangle, Menu, Inbox, Search as Paperclip, Contact, Clock, History, MessageCircle, Bell, Sun, CalendarRange, CircleCheck, Layers, List, CalendarDays, Users, Star, Folder, UserRound, Archive, NotebookText, LayoutGrid, Pin, Columns3, type LucideIcon, type LucideProps } from 'lucide-react';
+import { Brain, SlidersHorizontal, Briefcase, Building2, CalendarPlus, Copy, FileText, Hash, ListChecks, ListTodo, Mail, PenLine, Send, Sparkles, Timer, Trash2, Undo2, Upload, User as UserIcon, Video, Table2, MessagesSquare, AlertTriangle, Menu, Inbox, Search as Paperclip, Contact, Clock, History, MessageCircle, Bell, Sun, CalendarRange, CircleCheck, Layers, List, CalendarDays, Users, Star, Folder, UserRound, Archive, NotebookText, LayoutGrid, House, Pin, Columns3, type LucideIcon, type LucideProps } from 'lucide-react';
 import { DEFAULT_PERMISSIONS } from './types';
 import type { Quote, Team, Note, Account, AppId, Attachment, BlockRule, CalEvent, Channel, ChannelCategory, Client, ClientPerson, ChatFile, ChatMessage, CommentFile, Meeting, Message, Notice, RsvpStatus, TaskEvent, TaskStatus, Todo, DriveItem, DriveSection, Location, Person, Thread, User, View, Workspace, FolderId, Role } from './types';
 import { useMailOrganize } from './components/mail/Organize';
@@ -122,6 +122,7 @@ import { Sheet } from './components/ui/Sheet';
 import { offerInstall } from './components/InstallPrompt';
 import { AppBar, CreateFab } from './mobile/AppBar';
 import { Launcher, type LauncherApp, type Recent } from './mobile/Launcher';
+import { StartTop } from './mobile/StartTop';
 import { EditApps } from './mobile/EditApps';
 import { launchGrow, launchShrink } from './mobile/launchMotion';
 import { duplicateOf } from './components/tasks/taskOps';
@@ -465,7 +466,10 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   const [mode, setMode] = useState<Mode>(() => (APP_IDS.includes(boot.mode) || boot.mode === 'settings' ? (boot.mode as Mode) : 'home'));
   const [lastMode, setLastMode] = useState<AppId>(() => (boot.mode === 'settings' || !APP_IDS.includes(boot.mode) ? 'home' : (boot.mode as AppId)));
   // Phones: the launcher is on screen (research/launcher/plan.md). The app under it stays as it was.
-  const [launcher, setLauncherState] = useState(boot.launcher);
+  // Clear glass phones: the start layer is Home (board 07.0), and /home opens it too.
+  const [launcher, setLauncherState] = useState(boot.launcher || (glass && isPhone() && boot.mode === 'home'));
+  // Clear glass phones: what the start layer shows. Home when you arrive; More from an app's bar.
+  const [startView, setStartView] = useState<'home' | 'more'>('home');
   const launcherRef = useRef(launcher);
   launcherRef.current = launcher;
   // Tablets (iPad portrait, small landscape): the sidebar starts folded to icons so the page gets the room.
@@ -742,6 +746,8 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   const openSendBot = () => (botOn ? (setSendBotSeed(null), setSendBotOpen(true)) : explainOff(t('The meeting notetaker isn’t available yet. Recordings and notes start working as soon as it is.')));
   const calendarsOn = !server.on || caps.demo || inSandbox || caps.googleCalendar || caps.microsoftCalendar || caps.calendarLinks;
   const go = (m: Mode) => {
+    // Clear glass phones: Home lives in the start layer, over whichever app was open.
+    if (glass && m === 'home' && isPhone()) return (setStartView('home'), setLauncherState(true), setSidebarOpen(false), setAccountOpen(false), setNoticesOpen(false));
     if (m !== 'settings') setLastMode(m);
     if (m !== mode) window.dispatchEvent(new CustomEvent('s2g:app', { detail: m })); // a calm moment (the install prompt waits for one)
     setMode(m);
@@ -878,7 +884,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
     setSelectedEventId(null);
     setSidebarOpen(false);
     if (mode === 'settings' && !keepSettings) setMode(lastMode);
-    if (isPhone() && !keepSettings) setLauncherState(true); // phones: the new company opens on its launcher
+    if (isPhone() && !keepSettings) (setStartView('home'), setLauncherState(true)); // phones: the new company opens on its launcher
   };
 
   /* ---------------- The demo company (src/sandbox.ts, server/sandbox.ts) ---------------- */
@@ -4500,7 +4506,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   };
   /** Shows what a route names: the launcher, or the app, its section and the thing open in it. */
   const applyRoute = (r: Route, clear: boolean): boolean => {
-    if (r.launcher) return (setLauncherState(true), true);
+    if (r.launcher || (glass && r.mode === 'home' && isPhone())) return (setLauncherState(true), true);
     const m = (r.mode === 'settings' || APP_IDS.includes(r.mode) ? r.mode : 'home') as Mode;
     if (m !== 'settings' && m !== 'home' && !enabled.has(m)) return true;
     if (m !== mode) setMode(m);
@@ -4695,7 +4701,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
     save();
     const vis = () => {
       if (document.visibilityState === 'hidden') return (save(), void (hiddenAt.current = Date.now()));
-      if (hiddenAt.current && Date.now() - hiddenAt.current > RESUME_MS && isPhone()) setLauncherState(true);
+      if (hiddenAt.current && Date.now() - hiddenAt.current > RESUME_MS && isPhone()) (setStartView('home'), setLauncherState(true));
       hiddenAt.current = 0;
     };
     document.addEventListener('visibilitychange', vis);
@@ -4704,7 +4710,8 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   }, [pathWanted]);
 
   /** Back to the launcher: the app shrinks into its own tile. Each app keeps its section and scroll meanwhile. */
-  const toLauncher = () => {
+  const toLauncher = (view?: 'more') => {
+    if (view) setStartView(view); // an app bar's More: the app grid; the edge swipe: back to where you came from
     if (launcher) return;
     launchShrink(document.querySelector<HTMLElement>(`.launcher [data-tile="${mode}"]`));
     setNoticesOpen(false);
@@ -4731,7 +4738,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
   // From the left edge on an app's first screen of a section: back to the launcher (inside a pushed screen the same
   // swipe is that screen's Back).
   const subScreen = (mode === 'tasks' && !taskBrowse && !['today', 'upcoming', 'mine'].includes(taskScope.kind)) || (mode === 'drive' && !!driveFolder) || (mode === 'teams' && !!teamId) || (mode === 'meet' && meetPage.kind !== 'list') || (mode === 'mail' && readerOpen);
-  useEdgeSwipe(toLauncher, mobile && !launcher && !chrome.focused && !subScreen && !guestView);
+  useEdgeSwipe(() => toLauncher(), mobile && !launcher && !chrome.focused && !subScreen && !guestView);
 
   // ⌘K: everything you can jump to
   const today0 = localDay();
@@ -5008,6 +5015,134 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
             )}
           </div>);
   const railNotices = <Notifications notices={myNotices} onOpen={openNotice} onReadAll={() => setNotices((ns) => ns.map((n) => (n.userId === user.id && n.workspaceId === ws.id ? { ...n, read: true } : n)))} onClose={() => setNoticesOpen(false)} />;
+  // Clear glass phones: Home is the start screen, drawn in the start layer (Launcher) with its own top bar (board 07.0).
+  const startTop = glass && mobile ? (
+    <StartTop ws={ws} me={ME} ai={aiOn} unread={myNotices.filter((n) => !n.read).length} onCompany={openCompanySheet} onSearch={() => openSearch(null)} onAsk={toggleAsk} onBell={() => setNoticesOpen(true)} onAccount={() => (setSettingsSection('account'), go('settings'))} />
+  ) : undefined;
+  const homeEl = (
+          <HomeView
+            startTop={startTop}
+            key={ws.id}
+            me={user}
+            firstName={myFirst}
+            isOwner={ws.members.some((m) => m.userId === user.id && m.role === 'owner')}
+            workspaceId={ws.id}
+            defaultTemplate={ws.teamHome?.[wsTeams.find((t) => t.members.includes(user.id))?.id ?? '']}
+            tasks={wsTasks}
+            clients={wsClients}
+            teams={wsTeams}
+            users={members}
+            onAssign={(id, uid2) => patchTask(id, { userId: uid2 })}
+            onSearch={() => setPaletteOpen(true)}
+            onNudge={(id) => {
+              const task = todos.find((x) => x.id === id);
+              if (!task) return;
+              doersOf(task).filter((x) => x !== user.id).forEach((x) => notify(x, 'task', task.due ? msg('{name} is checking on “{title}”, it was due {due}', { name: myFirst, title: task.title, due: phrase(dueWords(task.due)) }) : msg('{name} is checking on “{title}”', { name: myFirst, title: task.title }), { app: 'tasks', id }));
+              logTask(id, 'comment', msg('sent a reminder'));
+              showToast({ text: t('Reminded {names}', { names: fmtList(doersOf(task).map(firstOf)) }) });
+            }}
+            onOpenTask={openTask}
+            onOpenTeam={(id) => openTasks({ kind: 'team', id })}
+            onOpenPerson={(id) => openTasks({ kind: 'person', id })}
+            onOpenBriefs={() => openTasks({ kind: 'briefs' })}
+            onOpenGrid={() => openTasks({ kind: 'grid' })}
+            threads={scoped}
+            events={myNear}
+            meetings={wsMeetings}
+            notices={myNotices}
+            kudos={messages
+              .filter((m) => m.kind === 'kudos' && m.kudosFor && channels.some((c) => c.id === m.channelId && c.workspaceId === ws.id) && m.at > new Date(Date.now() - 7 * 86_400_000).toISOString())
+              .sort((a, b) => b.at.localeCompare(a.at))
+              .map((m) => ({ id: m.id, to: m.kudosFor!, from: m.userId, text: m.text, at: m.at }))}
+            enabled={enabled}
+            ai={aiOn}
+            onDump={(text) => openDump(text ?? '')}
+            onToggleTask={toggleTodo}
+            onOpenTasks={() => openTasks({ kind: 'mine' })}
+            onOpenThread={openThread}
+            onOpenMail={() => go('mail')}
+            onOpenCalendar={(id) => {
+              go('calendar');
+              if (id) setSelectedEventId(id);
+            }}
+            onOpenClient={openClient}
+            onOpenMeeting={openMeeting}
+            onNotice={openNotice}
+            onStart={(id) => {
+              const t = todos.find((x) => x.id === id);
+              if (t) setTaskStatus(id, stageIdFor(t, 'active'));
+            }}
+            onReschedule={(id, day) => patchTask(id, { due: day || undefined })}
+            onReadNotices={(ids) => setNotices((ns) => ns.map((n) => (ids.includes(n.id) ? { ...n, read: true } : n)))}
+            onAllNotices={() => setNoticesOpen(true)}
+            calls={wsChannels
+              .filter((c) => c.huddle && c.huddle.members.some((m) => m !== user.id) && huddleId !== c.id)
+              .map((c) => ({ id: c.id, name: c.name, people: c.huddle!.members.filter((m) => m !== user.id).map((m) => allUsers.find((u) => u.id === m)).filter((u): u is User => !!u) }))}
+            onJoinHuddle={
+              server.on
+                ? (id) => {
+                    if (huddleId && huddleId !== id) leaveHuddle();
+                    setChannels((cs) => cs.map((c) => (c.id === id ? { ...c, huddle: { by: c.huddle?.by ?? user.id, at: c.huddle?.at ?? nowIso(), members: [...new Set([...(c.huddle?.members ?? []), user.id])] } } : c)));
+                    setHuddleId(id);
+                    openChannel(id);
+                  }
+                : (id) => openChannel(id)
+            }
+            botWillJoin={autoJoin === 'live' ? (e) => !sentFor[e.id] && botWillJoin(e) : undefined}
+            onBotJoin={
+              autoJoin === 'live'
+                ? (e, join) => {
+                    const byRule = botJoins(e, meetSettings.joinMode, {}, isMine);
+                    setBotJoin(e.id, join === byRule ? null : join);
+                    showToast({ text: join ? t('The notetaker will join “{title}”', { title: e.title }) : t('The notetaker won’t join “{title}”', { title: e.title }), action: { label: t('Undo'), run: () => setBotJoin(e.id, e.id in joinOverrides ? joinOverrides[e.id] : null) } });
+                  }
+                : undefined
+            }
+            onSendNotetaker={botOn && autoJoin !== 'live' ? sendNotetakerTo : undefined}
+            notetakerSent={sentFor}
+            onMenu={() => setSidebarOpen(true)}
+            onNew={() => setNewOpen(true)}
+            topRow={inSandbox && ws.sandbox && !ws.sandbox.listOff ? { title: t('Try the demo'), sub: t('{n} of {total} done', { n: TRY_KEYS.filter((k) => ws.sandbox!.tried?.includes(k)).length, total: TRY_KEYS.length }) } : undefined}
+            news={news.filter((n) => !newsSeen.includes(n.id))}
+            onDismissNews={(id) => setNewsSeen((s) => [...s.slice(-50), id])}
+            top={
+              inSandbox && ws.sandbox && !ws.sandbox.listOff ? (
+                <TryList
+                  tried={ws.sandbox.tried ?? []}
+                  onGo={goTry}
+                  onClose={() => (patchWorkspace(ws.id, { sandbox: { ...ws.sandbox!, listOff: true } }), showToast({ text: t('The list is in Help & support whenever you want it') }))}
+                  onDone={(() => {
+                    const realWs = workspaces.find((w) => !isSandbox(w));
+                    return realWs ? { label: t('Go to {name}', { name: realWs.name }), run: () => switchWorkspace(realWs.id) } : { label: t('Set up your company'), run: () => setNewWs(true) };
+                  })()}
+                />
+              ) : !inSandbox && demo?.allowed && demo.state === 'none' && !demoInviteOff && !allWsTasks.length && !wsClientsAll.length ? (
+                <DemoInvite busy={demoBusy} onOpen={() => void openDemo()} onClose={() => setDemoInviteOff(true)} />
+              ) : undefined
+            }
+            setup={
+              !inSandbox && ws.members.some((m) => m.userId === user.id && m.role !== 'member')
+                ? [
+                    {
+                      key: 'email',
+                      label: t('Email'),
+                      hint:
+                        ws.emailSetup === 'none'
+                          ? t('Mail is off for this company')
+                          : mailIn && mailOut
+                            ? t('Receiving and sending work')
+                            : [mailIn ? t('Receiving works.') : '', mailOut ? t('Sending works.') : '', t((!mailIn ? mailWhy.receive : mailWhy.send) ?? 'Add the records for your domain')].filter(Boolean).join(' '),
+                      done: ws.emailSetup === 'none' || (mailIn && mailOut),
+                      onOpen: () => (setSettingsSection('email'), go('settings')),
+                    },
+                    { key: 'people', label: t('Your team'), hint: ws.members.length > 1 ? tn(ws.members.length, '{n} person in', '{n} people in') : t('Invite the people you work with'), done: ws.members.length > 1, onOpen: () => (setSettingsSection('members'), go('settings')) },
+                    { key: 'brand', label: t('Logo and colour'), hint: ws.logo ? t('Set') : t('Your logo on the app and in shared spaces'), done: !!ws.logo, onOpen: () => (setSettingsSection('workspace'), go('settings')) },
+                    { key: 'plan', label: t('Plan'), hint: ws.plan?.unlimited ? t('Unlimited') : ws.plan?.payment ? t('Payment set up') : ws.plan?.trialEnds ? t('Trial ends {date}; pick a plan before then', { date: fmtDay(ws.plan.trialEnds) }) : t('Pick a plan'), done: !!ws.plan?.payment || ws.plan?.tier === 'free' || !!ws.plan?.unlimited, onOpen: () => (setSettingsSection('billing'), go('settings')) },
+                  ]
+                : undefined
+            }
+          />
+  );
   return (
     <TabDefaultsCtx.Provider value={tabDefaults}>
     <ProjectsCtx.Provider value={projectsCtx}>
@@ -5305,7 +5440,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
             menu={chrome.title ?? mobileSwitcher}
             settings={mode === 'chat' || mode === 'tasks' ? [] : settingsRows}
             back={chrome.back /* Home is a main screen: the launcher button, never a back arrow */}
-            onLauncher={showAppBar ? undefined : toLauncher}
+            onLauncher={showAppBar ? undefined : () => toLauncher()}
             launcherDot={launcherDot}
             onMenu={appDrawer ? () => (mode === 'calendar' ? window.dispatchEvent(new Event('calendar-drawer')) : setSidebarOpen(true)) : undefined /* Calendar: its own phone drawer (CalendarView) */}
             workspaces={workspaces}
@@ -5446,129 +5581,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
           />
         )}
 
-        {mode === 'home' && (
-          <HomeView
-            key={ws.id}
-            me={user}
-            firstName={myFirst}
-            isOwner={ws.members.some((m) => m.userId === user.id && m.role === 'owner')}
-            workspaceId={ws.id}
-            defaultTemplate={ws.teamHome?.[wsTeams.find((t) => t.members.includes(user.id))?.id ?? '']}
-            tasks={wsTasks}
-            clients={wsClients}
-            teams={wsTeams}
-            users={members}
-            onAssign={(id, uid2) => patchTask(id, { userId: uid2 })}
-            onSearch={() => setPaletteOpen(true)}
-            onNudge={(id) => {
-              const task = todos.find((x) => x.id === id);
-              if (!task) return;
-              doersOf(task).filter((x) => x !== user.id).forEach((x) => notify(x, 'task', task.due ? msg('{name} is checking on “{title}”, it was due {due}', { name: myFirst, title: task.title, due: phrase(dueWords(task.due)) }) : msg('{name} is checking on “{title}”', { name: myFirst, title: task.title }), { app: 'tasks', id }));
-              logTask(id, 'comment', msg('sent a reminder'));
-              showToast({ text: t('Reminded {names}', { names: fmtList(doersOf(task).map(firstOf)) }) });
-            }}
-            onOpenTask={openTask}
-            onOpenTeam={(id) => openTasks({ kind: 'team', id })}
-            onOpenPerson={(id) => openTasks({ kind: 'person', id })}
-            onOpenBriefs={() => openTasks({ kind: 'briefs' })}
-            onOpenGrid={() => openTasks({ kind: 'grid' })}
-            threads={scoped}
-            events={myNear}
-            meetings={wsMeetings}
-            notices={myNotices}
-            kudos={messages
-              .filter((m) => m.kind === 'kudos' && m.kudosFor && channels.some((c) => c.id === m.channelId && c.workspaceId === ws.id) && m.at > new Date(Date.now() - 7 * 86_400_000).toISOString())
-              .sort((a, b) => b.at.localeCompare(a.at))
-              .map((m) => ({ id: m.id, to: m.kudosFor!, from: m.userId, text: m.text, at: m.at }))}
-            enabled={enabled}
-            ai={aiOn}
-            onDump={(text) => openDump(text ?? '')}
-            onToggleTask={toggleTodo}
-            onOpenTasks={() => openTasks({ kind: 'mine' })}
-            onOpenThread={openThread}
-            onOpenMail={() => go('mail')}
-            onOpenCalendar={(id) => {
-              go('calendar');
-              if (id) setSelectedEventId(id);
-            }}
-            onOpenClient={openClient}
-            onOpenMeeting={openMeeting}
-            onNotice={openNotice}
-            onStart={(id) => {
-              const t = todos.find((x) => x.id === id);
-              if (t) setTaskStatus(id, stageIdFor(t, 'active'));
-            }}
-            onReschedule={(id, day) => patchTask(id, { due: day || undefined })}
-            onReadNotices={(ids) => setNotices((ns) => ns.map((n) => (ids.includes(n.id) ? { ...n, read: true } : n)))}
-            onAllNotices={() => setNoticesOpen(true)}
-            calls={wsChannels
-              .filter((c) => c.huddle && c.huddle.members.some((m) => m !== user.id) && huddleId !== c.id)
-              .map((c) => ({ id: c.id, name: c.name, people: c.huddle!.members.filter((m) => m !== user.id).map((m) => allUsers.find((u) => u.id === m)).filter((u): u is User => !!u) }))}
-            onJoinHuddle={
-              server.on
-                ? (id) => {
-                    if (huddleId && huddleId !== id) leaveHuddle();
-                    setChannels((cs) => cs.map((c) => (c.id === id ? { ...c, huddle: { by: c.huddle?.by ?? user.id, at: c.huddle?.at ?? nowIso(), members: [...new Set([...(c.huddle?.members ?? []), user.id])] } } : c)));
-                    setHuddleId(id);
-                    openChannel(id);
-                  }
-                : (id) => openChannel(id)
-            }
-            botWillJoin={autoJoin === 'live' ? (e) => !sentFor[e.id] && botWillJoin(e) : undefined}
-            onBotJoin={
-              autoJoin === 'live'
-                ? (e, join) => {
-                    const byRule = botJoins(e, meetSettings.joinMode, {}, isMine);
-                    setBotJoin(e.id, join === byRule ? null : join);
-                    showToast({ text: join ? t('The notetaker will join “{title}”', { title: e.title }) : t('The notetaker won’t join “{title}”', { title: e.title }), action: { label: t('Undo'), run: () => setBotJoin(e.id, e.id in joinOverrides ? joinOverrides[e.id] : null) } });
-                  }
-                : undefined
-            }
-            onSendNotetaker={botOn && autoJoin !== 'live' ? sendNotetakerTo : undefined}
-            notetakerSent={sentFor}
-            onMenu={() => setSidebarOpen(true)}
-            onNew={() => setNewOpen(true)}
-            topRow={inSandbox && ws.sandbox && !ws.sandbox.listOff ? { title: t('Try the demo'), sub: t('{n} of {total} done', { n: TRY_KEYS.filter((k) => ws.sandbox!.tried?.includes(k)).length, total: TRY_KEYS.length }) } : undefined}
-            news={news.filter((n) => !newsSeen.includes(n.id))}
-            onDismissNews={(id) => setNewsSeen((s) => [...s.slice(-50), id])}
-            top={
-              inSandbox && ws.sandbox && !ws.sandbox.listOff ? (
-                <TryList
-                  tried={ws.sandbox.tried ?? []}
-                  onGo={goTry}
-                  onClose={() => (patchWorkspace(ws.id, { sandbox: { ...ws.sandbox!, listOff: true } }), showToast({ text: t('The list is in Help & support whenever you want it') }))}
-                  onDone={(() => {
-                    const realWs = workspaces.find((w) => !isSandbox(w));
-                    return realWs ? { label: t('Go to {name}', { name: realWs.name }), run: () => switchWorkspace(realWs.id) } : { label: t('Set up your company'), run: () => setNewWs(true) };
-                  })()}
-                />
-              ) : !inSandbox && demo?.allowed && demo.state === 'none' && !demoInviteOff && !allWsTasks.length && !wsClientsAll.length ? (
-                <DemoInvite busy={demoBusy} onOpen={() => void openDemo()} onClose={() => setDemoInviteOff(true)} />
-              ) : undefined
-            }
-            setup={
-              !inSandbox && ws.members.some((m) => m.userId === user.id && m.role !== 'member')
-                ? [
-                    {
-                      key: 'email',
-                      label: t('Email'),
-                      hint:
-                        ws.emailSetup === 'none'
-                          ? t('Mail is off for this company')
-                          : mailIn && mailOut
-                            ? t('Receiving and sending work')
-                            : [mailIn ? t('Receiving works.') : '', mailOut ? t('Sending works.') : '', t((!mailIn ? mailWhy.receive : mailWhy.send) ?? 'Add the records for your domain')].filter(Boolean).join(' '),
-                      done: ws.emailSetup === 'none' || (mailIn && mailOut),
-                      onOpen: () => (setSettingsSection('email'), go('settings')),
-                    },
-                    { key: 'people', label: t('Your team'), hint: ws.members.length > 1 ? tn(ws.members.length, '{n} person in', '{n} people in') : t('Invite the people you work with'), done: ws.members.length > 1, onOpen: () => (setSettingsSection('members'), go('settings')) },
-                    { key: 'brand', label: t('Logo and colour'), hint: ws.logo ? t('Set') : t('Your logo on the app and in shared spaces'), done: !!ws.logo, onOpen: () => (setSettingsSection('workspace'), go('settings')) },
-                    { key: 'plan', label: t('Plan'), hint: ws.plan?.unlimited ? t('Unlimited') : ws.plan?.payment ? t('Payment set up') : ws.plan?.trialEnds ? t('Trial ends {date}; pick a plan before then', { date: fmtDay(ws.plan.trialEnds) }) : t('Pick a plan'), done: !!ws.plan?.payment || ws.plan?.tier === 'free' || !!ws.plan?.unlimited, onOpen: () => (setSettingsSection('billing'), go('settings')) },
-                  ]
-                : undefined
-            }
-          />
-        )}
+        {mode === 'home' && !(glass && mobile) && homeEl}
 
         {mode === 'projects' && projScope.kind === 'projects' && (
           <ProjectsHome
@@ -6447,7 +6460,7 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
 
       {/* Phones (src/mobile/, research/launcher/plan.md): the app's own bar of sections and its create button, and the
           launcher over the app when it's open. */}
-      {showAppBar && <AppBar bar={{ ...chrome.sections!, sections: [...chrome.sections!.sections, { id: 'apps', label: t('Apps'), icon: LayoutGrid, dot: launcherDot, run: toLauncher }] }} label={APPS.find((a) => a.id === mode)?.name ?? ''} />}
+      {showAppBar && <AppBar bar={{ ...chrome.sections!, sections: [...chrome.sections!.sections, { id: 'apps', label: glass ? t('More') : t('Apps'), icon: LayoutGrid, dot: launcherDot, run: () => toLauncher('more') }] }} label={APPS.find((a) => a.id === mode)?.name ?? ''} />}
       {mobile && <CreateFab create={mode === 'settings' || launcher ? null : chrome.create} off={newOpen} />}
       {editingApps && (
         <EditApps
@@ -7025,6 +7038,33 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
         onHide={(id) => setOwnApps({ order: appsOrder.order, hidden: [...appsOrder.hidden, id] })}
         onEdit={() => setEditingApps(true)}
         onNew={() => setNewOpen(true)}
+        start={
+          glass
+            ? {
+                view: startView,
+                home: homeEl,
+                bar: (
+                  <AppBar
+                    label={t('Home')}
+                    bar={{
+                      current: startView,
+                      onChange: () => {},
+                      sections: [
+                        { id: 'home', label: t('Home'), icon: House, run: () => setStartView('home') },
+                        ...(['mail', 'chat', 'tasks'] as const)
+                          .filter((id) => enabled.has(id))
+                          .map((id) => {
+                            const tile = tileFor(id);
+                            return { id, label: tile.name, icon: tile.icon, badge: tile.badge, run: () => fromLauncher(id, null) };
+                          }),
+                        { id: 'more', label: t('More'), icon: LayoutGrid, run: () => setStartView('more') },
+                      ],
+                    }}
+                  />
+                ),
+              }
+            : undefined
+        }
       />
     )}
     </PersonCardProvider>

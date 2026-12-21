@@ -129,6 +129,13 @@ are answered, the code keeps today's behaviour and the boards' placeholders stay
   stopped is kept in this browser and it opens there again; skipped steps stay in Home's Finish setting up. New field:
   company size. Industries stay the existing six. No trial reminder is promised (none exists yet). Checked at 1440,
   1024 and 375, English and Indonesian, light and dark.
+- The phone start (board 07.0), on /v2 phones only (`src/mobile/StartTop.tsx`, the `start` view of
+  `src/mobile/Launcher.tsx`, styles at the end of `src/v2-phone.css`): the phone opens on Home, the computer's Home in
+  one column (greeting, Up next, Needs you, Today, then the cards this person has on the computer), with the company
+  switcher top left and search, Ask AI, the bell and you on the right. A bottom bar (Home, Mail, Chat, Tasks, More)
+  with the + beside it, so it never covers a row. The app grid, Edit and Continue where you left off moved to More.
+  Inside an app the bar keeps its own places with names under the icons, its last tab is More, and the + floats above
+  it (five names need the full width). /home on a phone opens the start. Checked at 375 and 390, light and dark.
 - The browser's own controls follow the system on every surface (`src/system.css`): thin round scrollbars without
   arrows, sliders, number fields without spinners, the search clear button, colour wells, the fold arrow of
   `<details>`, autofill and text selection.

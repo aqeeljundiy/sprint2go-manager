@@ -187,6 +187,9 @@ interface Props {
   onBotJoin?: (e: CalEvent, join: boolean) => void;
   onSendNotetaker?: (e: CalEvent) => void;
   notetakerSent?: Record<string, string>;
+  /** Clear glass phones (board 07.0): Home is the start screen, with this top bar (the company switcher, search, Ask AI,
+   * the bell and you), the greeting under it, and the computer's cards after Today. */
+  startTop?: ReactNode;
 }
 
 /** The template that fits a person: owners get the company view, team leads the team view, then by team. */
@@ -877,14 +880,18 @@ export function HomeView(p: Props) {
     return (
       <section className="home-pane home-phone view-enter">
         <div className="home-scroll">
-          {/* The greeting is the bar's title (24/700, no large title row); the day and what needs you sit under it. */}
-          <TopBar
-            app="home"
-            title={
-              <GreetingTitle full={greeting.replace(/\.$/, '')} short={greeting.split(',')[0]} onFit={(fits) => setNameBelow(!fits)} />
-            }
-          />
+          {/* The greeting is the bar's title (24/700, no large title row); the day and what needs you sit under it.
+              Clear glass: the start screen's own bar, then the greeting as the page's title (board 07.0). */}
+          {p.startTop ?? (
+            <TopBar
+              app="home"
+              title={
+                <GreetingTitle full={greeting.replace(/\.$/, '')} short={greeting.split(',')[0]} onFit={(fits) => setNameBelow(!fits)} />
+              }
+            />
+          )}
           <div className="home-greet">
+            {p.startTop && <h1 className="hg-title">{greeting.replace(/\.$/, '')}</h1>}
             <p className="hg-sum">
               <span className="hg-date">{nameBelow && name ? tj('{name}, {date}.', { name: <strong className="hg-name">{name}</strong>, date: fmtWeekdayLong(new Date()) }) : `${fmtWeekdayLong(new Date())}.`}</span> {summary}
             </p>
@@ -922,6 +929,28 @@ export function HomeView(p: Props) {
               onOpenCalendar={p.enabled.has('calendar') ? () => p.onOpenCalendar() : undefined}
             />
           )}
+
+          {/* Clear glass: the cards this person has on the computer's Home, in the same order (Projects at risk,
+              Workload…). Today, For you and Brain dump already have their place above or on the create button. */}
+          {p.startTop &&
+            visible
+              .filter((c) => !['today', 'foryou', 'dump', 'waiting'].includes(c.id))
+              .map((c) => {
+                const card = cards[c.id];
+                return (
+                  <section key={c.id} className="hsec hcard" aria-label={CARD_INFO[c.id].name}>
+                    <h2 className="hsec-h">
+                      <span>{CARD_INFO[c.id].name}</span>
+                      {card.link && (
+                        <button type="button" className="link-btn" onClick={card.link[1]}>
+                          {card.link[0]}
+                        </button>
+                      )}
+                    </h2>
+                    <div className="side-card home-card hcard-body">{card.body()}</div>
+                  </section>
+                );
+              })}
 
           {updates.length > 0 && <Updates notices={updates} onOpen={p.onNotice} onRead={p.onReadNotices} onAll={p.onAllNotices} limit={3} />}
 

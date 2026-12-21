@@ -222,12 +222,240 @@
 }
 
 /* ==========================================================================
-   The launcher, the phone's Home (board 04.7): one calm surface. Tiles are white with the icon in ink (no colour
-   per app), the greeting comes first with the date under it, Needs you rows have quiet icons and soft answer pills
-   (no framed button inside the card), and the + sits low with room kept under the last row.
+   The phone start (board 07.0): Home first, the computer's Home in one column, with the company switcher on top and
+   a bottom bar (Home, Mail, Chat, Tasks, More). The app grid lives in More. The create button sits beside the bar
+   in every app, so it never covers a row. Everything lines up on the 16 px edge.
    ========================================================================== */
 @media (max-width: 767px) {
+  /* ---------- The start layer: Home or More, the bar under them ---------- */
+  :root.s2glass .launcher.start {
+    background: var(--bg);
+  }
+  :root.s2glass .launcher.start .st-view {
+    height: 100%;
+    animation: st-in var(--dur-in) var(--ease-out-motion) backwards;
+  }
+  @keyframes st-in {
+    from {
+      opacity: 0;
+    }
+  }
+  :root.s2glass .launcher.start .home-pane {
+    height: 100%;
+  }
+  :root.s2glass .launcher.start .home-scroll {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: env(safe-area-inset-top) 0 calc(var(--tabbar-h) + var(--bar-bottom) + var(--sp-6));
+  }
+  :root.s2glass .launcher.start .tabbar {
+    display: block;
+  }
+
+  /* ---------- Home's top bar: the company switcher, then search, Ask AI, the bell and you ---------- */
+  :root.s2glass .st-top {
+    display: flex;
+    align-items: center;
+    height: var(--topbar-h);
+    padding: 0 var(--gutter);
+  }
+  :root.s2glass .st-company {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+    height: var(--tap);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    text-align: left;
+  }
+  :root.s2glass .st-company .ws-logo {
+    flex: none;
+  }
+  :root.s2glass .st-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font: var(--t-title);
+  }
+  :root.s2glass .st-company svg {
+    flex: none;
+    color: var(--text-2);
+  }
+  :root.s2glass .st-btn {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: var(--tap);
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: none;
+    color: var(--text);
+    transition: background 0.15s;
+  }
+  :root.s2glass .st-btn:active {
+    background: var(--press);
+  }
+  :root.s2glass .st-ai {
+    color: var(--ai);
+  }
+  :root.s2glass .st-dot {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--r-round);
+    background: var(--badge);
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+  :root.s2glass .st-me {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    width: 36px;
+    height: var(--tap);
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  /* ---------- Home: the greeting as the page's title, sections 24 apart on the 16 px edge ---------- */
+  :root.s2glass .launcher.start .home-greet {
+    padding: var(--sp-2) var(--gutter) 0;
+  }
+  :root.s2glass .hg-title {
+    margin: 0 0 var(--sp-1);
+    font: var(--t-display);
+    color: var(--text);
+  }
+  :root.s2glass .launcher.start .home-greet .hg-sum {
+    font: var(--t-body);
+    color: var(--text-2);
+  }
+  :root.s2glass .launcher.start .hg-date {
+    color: var(--text-2);
+  }
+  :root.s2glass .launcher.start .home-now {
+    margin: var(--sp-6) var(--gutter) 0;
+  }
+  /* The computer's cards: the same card, white on the ground, its rows inside it. */
+  :root.s2glass .home-phone .hcard-body {
+    margin: 0;
+    padding: var(--sp-1) var(--sp-3);
+    border-radius: var(--r-card);
+    background: var(--surface);
+    box-shadow: none;
+  }
+
+  /* The card's rows start where Needs you's rows start (12 in), with no inset of their own. */
+  :root.s2glass .home-phone .hcard-body :is(ul, li, .load-grid) {
+    margin: 0;
+    padding: 0;
+  }
+  :root.s2glass .home-phone .hcard-body :is(.risk-row, .team-row, .load) {
+    margin: 0;
+    padding-right: 0;
+    padding-left: 0;
+  }
+  /* Needs you: the divider starts at the text (icon 20 + gap 12), Show more lines up with the titles. */
+  :root.s2glass .home-phone .ny-swipe + .ny-swipe :is(.ny-row, .hupd-row) {
+    box-shadow:
+      inset 32px 0 0 var(--surface),
+      inset 0 1px 0 var(--line);
+  }
+  :root.s2glass .home-phone .ny-more {
+    margin-left: var(--sp-8);
+  }
+  /* Needs you: quiet 20 px icons (red only when late), soft answer pills, the same 16 px inside the card. */
+  :root.s2glass .home-phone .ny-row {
+    gap: var(--sp-3);
+  }
+  :root.s2glass .home-phone .ny-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 0;
+    background: none;
+    color: var(--text-2);
+  }
+  :root.s2glass .home-phone .ny-row.k-late .ny-icon {
+    color: var(--danger);
+  }
+  :root.s2glass .home-phone .ny-btn::before {
+    border: 0;
+    background: var(--surface-2);
+  }
+  :root.s2glass .home-phone .sel.ny-assign {
+    position: relative;
+    isolation: isolate;
+    gap: var(--sp-1);
+    padding: 0 var(--sp-3);
+    color: var(--text);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+  }
+  :root.s2glass .home-phone .sel.ny-assign::before {
+    content: '';
+    position: absolute;
+    inset: 6px 0;
+    z-index: -1;
+    border-radius: var(--r-pill);
+    background: var(--surface-2);
+  }
+  :root.s2glass .home-phone .sel.ny-assign :is(.sel-text, svg) {
+    color: var(--text);
+  }
+
+  /* ---------- More: every app on white tiles, Edit, and where you left off as rows ---------- */
+  :root.s2glass .st-more {
+    padding: env(safe-area-inset-top) 0 calc(var(--tabbar-h) + var(--bar-bottom) + var(--sp-6));
+  }
+  :root.s2glass .st-more-top {
+    display: flex;
+    align-items: center;
+    height: var(--topbar-h);
+    padding: 0 var(--sp-1) 0 var(--gutter);
+  }
+  :root.s2glass .st-more-top h1 {
+    flex: 1;
+    margin: 0;
+    font: var(--t-display);
+    color: var(--text);
+  }
+  :root.s2glass .st-more .ln-sec {
+    padding: var(--sp-6) var(--gutter) 0;
+  }
+  :root.s2glass .st-more .ln-sec:first-of-type {
+    padding-top: var(--sp-2);
+  }
+  :root.s2glass .st-more .ln-h {
+    margin: 0 0 var(--sp-3);
+  }
+  :root.s2glass .st-more .ln-grid {
+    grid-template-columns: repeat(4, 64px);
+    justify-content: space-between;
+    row-gap: var(--sp-4);
+    margin: 0;
+  }
+  :root.s2glass .st-more .ln-tile {
+    padding: 0;
+  }
+  :root.s2glass .st-more .ln-name {
+    max-width: calc(100% + var(--sp-6));
+    margin: 0 calc(-1 * var(--sp-3));
+  }
   :root.s2glass .ln-sq {
+    width: 64px;
+    height: 64px;
     background: var(--surface);
     color: var(--text);
     box-shadow:
@@ -237,89 +465,76 @@
   :root.s2glass .ln-tile:active .ln-sq {
     background: var(--surface-2);
   }
-  :root.s2glass .ln-recent svg {
-    color: var(--text-2);
-  }
-  /* The search pill is white on the grey ground, like every card. */
-  :root.s2glass .ln-search {
+  :root.s2glass .st-recents {
+    border-radius: var(--r-card);
     background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--line);
+    overflow: hidden;
   }
-  :root.s2glass .ln-search:active {
-    background: var(--surface-2);
-  }
-  /* Greeting first, then the date and what is next. */
-  :root.s2glass .ln-hello {
+  :root.s2glass .st-recent {
     display: flex;
-    flex-direction: column;
-    padding-top: 8px;
-  }
-  :root.s2glass .ln-date {
-    order: 1;
-    margin-top: 4px;
-    color: var(--text-2);
-  }
-  :root.s2glass .ln-lede {
-    order: 2;
-  }
-  :root.s2glass .ln-hello .join-soon {
-    order: 3;
-  }
-
-  /* Needs you: a 20 px icon in the text colour (red only when late); the title keeps one line. */
-  :root.s2glass .launcher .ln-card .ny-list {
-    padding: 0;
-  }
-  :root.s2glass .launcher .ny-row {
-    gap: 12px;
-    padding: 12px 16px;
-  }
-  :root.s2glass .launcher .ny-icon {
-    width: 20px;
-    height: 20px;
-    border-radius: 0;
+    align-items: center;
+    gap: var(--sp-3);
+    width: 100%;
+    min-height: var(--row-2);
+    padding: 0 var(--gutter);
+    border: 0;
     background: none;
     color: var(--text-2);
+    text-align: left;
+    transition: background 0.15s;
   }
-  :root.s2glass .launcher .ny-row.k-late .ny-icon {
-    color: var(--danger);
+  :root.s2glass .st-recent:active {
+    background: var(--press);
   }
-  :root.s2glass .launcher .ny-swipe + .ny-swipe :is(.ny-row, .hupd-row) {
-    box-shadow:
-      inset 48px 0 0 var(--surface),
-      inset 0 1px 0 var(--line);
+  :root.s2glass .st-recent svg {
+    flex: none;
   }
-  /* A row's answer (Reply, Done, Assign): a soft filled pill inside its 44 px tap, no border. */
-  :root.s2glass .launcher .ny-btn::before {
-    border: 0;
-    background: var(--surface-2);
+  :root.s2glass .st-recent span {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    align-self: stretch;
+    justify-content: center;
   }
-  :root.s2glass .launcher .sel.ny-assign {
-    position: relative;
-    isolation: isolate;
-    gap: 4px;
-    padding: 0 12px;
+  :root.s2glass .st-recent + .st-recent span {
+    box-shadow: inset 0 1px 0 var(--line);
+  }
+  :root.s2glass .st-recent strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font: var(--t-body);
     color: var(--text);
-    font-size: var(--fs-caption);
-    font-weight: 600;
   }
-  :root.s2glass .launcher .sel.ny-assign::before {
-    content: '';
-    position: absolute;
-    inset: 6px 0;
-    z-index: -1;
-    border-radius: var(--r-pill);
-    background: var(--surface-2);
-  }
-  :root.s2glass .launcher .sel.ny-assign :is(.sel-text, svg) {
-    color: var(--text);
+  :root.s2glass .st-recent small {
+    font: var(--t-secondary);
+    color: var(--text-3);
   }
 
-  /* The + sits low on the launcher (no tab bar under it here), and the list ends above it. */
-  :root.s2glass .ln-fab.fab {
-    bottom: calc(var(--bar-bottom) + 4px);
+  /* ---------- The bar on the 16 px edge, every tab named under its icon ---------- */
+  :root.s2glass .tabbar {
+    left: var(--gutter);
+    right: var(--gutter);
   }
-  :root.s2glass .ln-scroll {
-    padding-bottom: calc(var(--bar-bottom) + 4px + 56px + 24px);
+  :root.s2glass .tab-icon {
+    width: 40px;
+  }
+  :root.s2glass .tab-label {
+    max-width: 100%;
+  }
+  /* Home and More: the create button sits beside the bar, so it never covers a row. Inside an app the bar keeps
+     its full width for the app's names (Upcoming, Kotak masuk) and the button floats above it, away while you scroll. */
+  :root.s2glass .launcher.start .tabbar {
+    right: calc(var(--gutter) + 56px + var(--sp-2));
+  }
+  :root.s2glass .launcher.start .st-fab {
+    right: var(--gutter);
+    bottom: var(--bar-bottom);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root.s2glass .launcher.start .st-view {
+      animation: none;
+    }
   }
 }
