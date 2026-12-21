@@ -461,6 +461,7 @@ export function GlassSetup({ me, existingEmails, people: everyone = [], workspac
           <SmoothHeight>
             <TabPane key={step}>
               <p className="gx-kicker">{t('Step {n} of {total}', { n: step + 1, total: steps.length })}</p>
+              {preview && <p className="gx-note gx-note-narrow">{t('Preview, nothing is saved.')}</p>}
               <h1>{title}</h1>
               <p className="gx-sub">{sub}</p>
 

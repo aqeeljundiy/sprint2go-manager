@@ -296,6 +296,11 @@ const ChannelsIcon = forwardRef<SVGSVGElement, LucideProps>((props, ref) => <Has
 export default function App({ user, signedInUsers, allUsers, workspaces: allWorkspaces, setWorkspaces, onSwitchUser, onAddUser, onSignOut, onInvite: inviteUser, onWorkspace, onUpdateUser, topBar, otherSignIns = [], onOtherSignIn }: AppProps) {
   const [settings, updateSettings] = useSettings(user);
   const [previewOnboarding, setPreviewOnboarding] = useState(() => new URLSearchParams(location.search).get('preview') === 'onboarding');
+  /** Ends the setup preview, and takes ?preview=onboarding off the address so a reload doesn't open it again. */
+  const endPreview = () => {
+    setPreviewOnboarding(false);
+    if (new URLSearchParams(location.search).has('preview')) history.replaceState(null, '', location.pathname);
+  };
   setPhotos(allUsers); // every Avatar finds people's photos by email
 
   // Keep the user's profile in step with their settings.
@@ -6595,14 +6600,14 @@ export default function App({ user, signedInUsers, allUsers, workspaces: allWork
               }}
               onPatch={patchWorkspace}
               onInvite={inviteUser}
-              onPlans={() => (setupMark.clear(user.id), setSetupAt(null), setNewWs(false), setPreviewOnboarding(false), setSettingsSection('billing'), go('settings'))}
-              onClose={() => (setupMark.clear(user.id), setSetupAt(null), setNewWs(false), setPreviewOnboarding(false))}
+              onPlans={() => (setupMark.clear(user.id), setSetupAt(null), setNewWs(false), endPreview(), setSettingsSection('billing'), go('settings'))}
+              onClose={() => (setupMark.clear(user.id), setSetupAt(null), setNewWs(false), endPreview())}
               onDone={() => {
                 const made = setupAt && allWorkspaces.find((w) => w.id === setupAt.ws);
                 setupMark.clear(user.id);
                 setSetupAt(null);
                 setNewWs(false);
-                setPreviewOnboarding(false);
+                endPreview();
                 if (made) (switchWorkspace(made.id), go('home'), showToast({ text: t('{name} is ready', { name: made.name }) }));
               }}
             />

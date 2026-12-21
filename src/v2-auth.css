@@ -934,6 +934,9 @@ p.gx-rule {
   background: var(--accent-fill);
   color: var(--on-accent-fill);
 }
+.gx-note-narrow {
+  display: none;
+}
 .gx-steps .gx-note {
   margin: 16px 8px 0;
 }
@@ -1663,6 +1666,10 @@ p.gx-rule {
   .gx-kicker,
   .gx-step-back {
     display: none;
+  }
+  .gx-note-narrow {
+    display: block;
+    margin: 0 0 16px;
   }
   .gx-team-row,
   .gx-team-row.mix {
