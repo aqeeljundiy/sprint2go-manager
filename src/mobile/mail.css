@@ -3124,3 +3124,139 @@
     padding: 0 16px;
   }
 }
+
+/* Mail drawer on the drawer rows */
+/* Clear glass phones (the Inbox title opens the drawer, 304 wide): Mail's drawer uses the rows every other drawer
+   uses. A row sits 8 in (x 8, 288 wide), pads 8 12 8 8, so its 20 px icon is at x 16 and its label at x 48
+   (16 + 20 + 12 gap); 48 high, 15/500 in --text-2, --r-control corners, --hover under the finger, the current one
+   on --accent-soft like Tasks'. Counts and "N new" end the row, 12 in from its edge (x 284). It was Gmail's own
+   system: 44 high, 15/400, a pill run in from x 0, labels at x 52, and the inbox picker a bordered card with a
+   tinted 32 px tile inside (a box in a box, its icon at x 21). Desktop and v1 are unchanged. */
+@media (max-width: 767px) {
+  /* The head (company and account): the same 8 in row, the logo staying on x 16, the name 12 after it. */
+  :root.s2glass.phone-sidebar .sidebar .gm-drawer-head {
+    margin: var(--sp-1) var(--sp-2);
+    padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);
+    border-radius: var(--r-control);
+    transition: background-color 0.15s ease;
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-drawer-head:is(:hover, :active) {
+    background: var(--hover);
+  }
+  /* The inbox picker: one more row, no frame and no tile. It keeps the inbox's name, the unread line under it, the
+     chevron and its sheet, and the copy or remove button beside it for a temporary or delegated inbox. */
+  :root.s2glass.phone-sidebar .sidebar .gm-switch {
+    padding: 0 var(--sp-2) var(--sp-1);
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-switch .inbox-switch-btn {
+    min-height: var(--row-1);
+    gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);
+    border: 0;
+    border-radius: var(--r-control);
+    background: none;
+    box-shadow: none;
+    color: var(--text-2);
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-switch .inbox-switch-btn:is(:hover, :active, [aria-expanded='true']) {
+    background: var(--hover);
+    color: var(--text);
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-switch .inbox-switch-icon {
+    width: var(--icon-m);
+    height: var(--icon-m);
+    border-radius: 0;
+    background: none;
+    color: inherit;
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-switch .inbox-switch-icon > svg {
+    width: var(--icon-m);
+    height: var(--icon-m);
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-switch .inbox-switch-text strong {
+    font-size: var(--fs-body);
+    font-weight: 500; /* system: the drawer's rows are 500 (.nav-item in styles.css); the picker row matches them */
+    line-height: var(--lh-body);
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-switch .inbox-switch-text small {
+    font: var(--t-secondary);
+    color: var(--text-3);
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-switch .inbox-switch-chev {
+    width: var(--icon-s);
+    height: var(--icon-s);
+  }
+  /* The rows: inboxes, tabs, folders, saved searches, labels, projects, Contacts, Mail settings and Help. */
+  :root.s2glass.phone-sidebar .sidebar .gm-nav {
+    grid-template-columns: var(--icon-m) minmax(0, 1fr) auto;
+    column-gap: var(--sp-3);
+    min-height: var(--row-1);
+    margin: 0 var(--sp-2);
+    padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);
+    border-radius: var(--r-control);
+    color: var(--text-2);
+    font-size: var(--fs-body);
+    font-weight: 500; /* system: the drawer's rows are 500 (.nav-item in styles.css) */
+    line-height: var(--lh-body);
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-nav > svg {
+    width: var(--icon-m);
+    height: var(--icon-m);
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-nav:is(:hover, :active) {
+    background: var(--hover);
+    color: var(--text);
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-nav.active {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-nav.active .gm-nav-label {
+    text-shadow: none; /* the other drawers' current row keeps its weight */
+  }
+  /* Nested labels step in by 16 per level from the row's own 8. */
+  :root.s2glass.phone-sidebar .sidebar .gm-nav.ml-drawer-row {
+    padding-left: calc(var(--sp-2) + var(--depth, 0) * var(--gutter));
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-nav-count {
+    justify-self: end;
+    font: var(--t-chip);
+  }
+  /* Section labels (Saved searches, Labels, Projects): the drawers' label style, 12/600 in --text-3, on the 16
+     gutter, 24 above. After a divider the line already gives 17, so 8 more. */
+  :root.s2glass.phone-sidebar .sidebar .gm-head {
+    padding: var(--sp-6) var(--gutter) var(--sp-1);
+    font: var(--t-chip);
+    color: var(--text-3);
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-sep + .gm-head {
+    padding-top: var(--sp-2);
+  }
+  /* Dividers stop on the gutter at both ends, like the rows' 16 px columns. */
+  :root.s2glass.phone-sidebar .sidebar .gm-sep {
+    margin: var(--sp-2) var(--gutter);
+  }
+}
+@media (max-width: 767px) and (hover: none) {
+  :root.s2glass.phone-sidebar .sidebar :is(.gm-drawer-head, .gm-nav:not(.active)):hover:not(:active) {
+    background: none;
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-nav:not(.active):hover:not(:active) {
+    color: var(--text-2);
+  }
+  :root.s2glass.phone-sidebar .sidebar .gm-switch .inbox-switch-btn:not([aria-expanded='true']):hover:not(:active) {
+    background: none;
+    color: var(--text-2);
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  :root.s2glass.phone-sidebar .sidebar :is(.gm-drawer-head, .gm-nav, .gm-switch .inbox-switch-btn) {
+    transition: none;
+  }
+}
