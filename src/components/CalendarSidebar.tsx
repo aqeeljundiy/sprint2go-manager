@@ -397,7 +397,12 @@ function CalendarDrawerView(p: Props & { drawer: CalDrawer; calMenu: React.React
     <>
       {d.open && (
         <AppDrawer label={t('Calendar')} company={d.company} onClose={d.onClose}>
-          {d.datePick && <div className="ad-group ad-month">{d.datePick}</div>}
+          {d.datePick && (
+            <>
+              <div className="ad-group ad-month">{d.datePick}</div>
+              <DrawerDivider />
+            </>
+          )}
           <nav className="ad-group" aria-label={t('Views')}>
             {d.views.map((v) => {
               const Icon = VIEW_ICON[v];

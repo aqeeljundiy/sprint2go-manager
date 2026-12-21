@@ -1816,3 +1816,33 @@
     font-size: var(--fs-caption);
   }
 }
+
+/* ---------- Calendar drawer month: the mini month at the top of the drawer (Clear glass, the title opens the drawer) ----------
+   The grid and the month chips start and end on the drawer's 16 px gutter. The chips scroll edge to edge and fade out
+   over the gutter, so a chip passing the edge goes soft instead of being cut. The group sits on the drawer's own
+   surface (no block of another colour, no line of its own): the drawer's divider under it, like the views'. */
+@media (max-width: 767px) {
+  .ad-month .month-drop.bare {
+    background: transparent;
+    border-bottom: 0;
+  }
+  .ad-month .month-drop.bare .md-wrap {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  /* Margin, not padding: the grid's slide to the next month is clipped at the gutter too. */
+  .ad-month .md-swipe {
+    margin: 0 var(--gutter);
+  }
+  .ad-month .md-chips {
+    padding: 0 0 0 var(--gutter);
+    scroll-padding-inline: var(--gutter);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent 100%);
+  }
+  /* The end gutter as a spacer (a scrolling row's end padding is dropped in some browsers): 4 gap + 12 = 16. */
+  .ad-month .md-chips::after {
+    width: calc(var(--gutter) - var(--sp-1));
+  }
+}
