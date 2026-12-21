@@ -1043,3 +1043,22 @@
     scrollbar-gutter: stable both-edges;
   }
 }
+
+/* One count in every drawer: Mail's plain number at the row's end (12/600 in --text), not a dark pill (Meetings'
+   Unfiled, Notes' Recently deleted had one). Red stays for what needs you. And Settings' inner screens keep their
+   cards on the 16 gutter like the Settings list (v1's -16 bleed made them run edge to edge). */
+@media (max-width: 767px) {
+  :root.s2glass.phone-sidebar .sidebar .nav-item .count:not(.warn-count) {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--text);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+  }
+  :root.s2glass .settings-push .set-rows {
+    margin-inline: 0;
+  }
+}
