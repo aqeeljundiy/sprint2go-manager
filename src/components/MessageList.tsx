@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, forwardRef, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { lastTracked, summarize } from '../tracking';
 import { Archive, Check, Clock, Eye, EyeOff, FileText, Inbox, ListFilter, Mail, MailOpen, Menu, MessageSquare, MoreHorizontal, Paperclip, PenLine, RefreshCw, Search, ShieldAlert, Star, Tag, Trash2, X } from 'lucide-react';
@@ -19,6 +19,7 @@ import { whenWords } from '../mailRules';
 import { TopBar } from '../mobile/TopBar';
 import { MailAvatar, MailSelectBar } from './mail/MailTop';
 import { glass } from '../surface';
+import { sectionOf } from '../dateSections';
 import { usePersisted } from '../settings';
 import { MailSearch } from './mail/MailSearch';
 import { mark, t, tn } from '../i18n';
@@ -302,6 +303,8 @@ export const MessageList = forwardRef<HTMLInputElement, Props>(function MessageL
     return out;
   };
   const rows = useLeaving(threads, (t) => t.id);
+  // Day headers only when the list runs newest first (a sort by sender or importance would repeat them).
+  const daysShown = phone && glass && threads.every((th, i) => i === 0 || lastMessage(threads[i - 1]).date >= lastMessage(th).date);
   const selList = threads.filter((t) => sel.has(t.id));
   const selUnread = selList.some((t) => t.unread);
   const moreBtn = useRef<HTMLButtonElement>(null);
@@ -466,11 +469,20 @@ export const MessageList = forwardRef<HTMLInputElement, Props>(function MessageL
         </div>
       ) : (
         <ul className={`rows ${pull ? 'pulled' : ''} ${dragging ? 'dragging' : ''}`} ref={(el) => void ((listRef.current = el), (bodyRef.current = el))} style={pull ? { transform: `translateY(${pull}px)` } : undefined}>
-          {rows.map(({ item: t, leaving }) => {
+          {rows.map(({ item: t, leaving }, i) => {
             const start = swipe(swipes.right, t);
             const end = swipe(swipes.left, t);
+            // Clear glass phones (board 07.0b): a day header starts each group, so every day is its own card.
+            const sec = daysShown ? sectionOf(lastMessage(t).date) : null;
+            const head = sec && (i === 0 || sectionOf(lastMessage(rows[i - 1].item).date).key !== sec.key) ? sec.label : null;
             return (
-              <li key={t.id} className="row-li">
+              <Fragment key={t.id}>
+              {head && (
+                <li className="row-day" role="presentation">
+                  {head}
+                </li>
+              )}
+              <li className="row-li">
                 <SwipeRow leaving={leaving} disabled={selecting} start={start ? [start] : []} end={end ? [end] : []} className="mail-swipe">
                   <MailRow
                     t={t}
@@ -499,6 +511,7 @@ export const MessageList = forwardRef<HTMLInputElement, Props>(function MessageL
                   />
                 </SwipeRow>
               </li>
+              </Fragment>
             );
           })}
         </ul>
@@ -650,7 +663,7 @@ export function MailRow(p: {
         aria-label={th.unread ? t('Unread, {who}: {subject}', { who: participants(th, p.me), subject: th.subject }) : `${participants(th, p.me)}: ${th.subject}`}
       >
         <button type="button" className={`row-av${p.picked ? ' on' : ''}`} onClick={(e) => (e.stopPropagation(), p.onToggle())} aria-pressed={p.picked} aria-label={p.picked ? t('Unselect') : t('Select')}>
-          <Avatar person={isMine(last.from.email) ? th.messages[0].from : last.from} size={40} />
+          <Avatar person={isMine(last.from.email) ? th.messages[0].from : last.from} size={phone && glass ? 32 : 40} />
           <span className="row-check" aria-hidden="true">
             <Check size={20} strokeWidth={3} />
           </span>

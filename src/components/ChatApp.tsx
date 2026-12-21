@@ -302,7 +302,7 @@ export function ChatSidebar(p: SidebarProps) {
     if (c.kind === 'channel' && !c.teamId) list.push({ label: t('Leave'), icon: LogOut, danger: true, group: 'end', run: () => setRowSub({ kind: 'leave', id: c.id }) });
     return list;
   };
-  const row = (c: Channel) => <ConvoRow key={c.id} c={c} p={p} info={info[c.id]} phone={phone} starred={star.has(c.id)} draggable={c.kind === 'channel' && (active === 'custom' || (active === 'default' && (p.isAdmin || p.canManage(c))))} onDragState={setDropOn} onMenu={(where) => setRowMenu({ id: c.id, ...where })} />;
+  const row = (c: Channel) => <ConvoRow key={c.id} c={c} p={p} info={info[c.id]} phone={phone} two={phone && glass} starred={star.has(c.id)} draggable={c.kind === 'channel' && (active === 'custom' || (active === 'default' && (p.isAdmin || p.canManage(c))))} onDragState={setDropOn} onMenu={(where) => setRowMenu({ id: c.id, ...where })} />;
 
   const section = (key: string, title: ReactNode, list: Channel[], extra?: ReactNode, drop?: (channelId: string) => void, mineId?: string, icon?: ReactNode) => {
     // Empty sections still show while dragging, so a channel can be dropped into them.
@@ -982,11 +982,11 @@ function ConvoRow({ c, p, info, phone, two = false, starred, draggable, onDragSt
   const glyph = (size: number) => (c.category === 'shared' ? <Handshake size={size} /> : c.private ? <Lock size={size - 1} /> : <Hash size={size} />);
   const icon = other ? (
     <span className="dm-av">
-      <Avatar person={other} size={phone ? (two ? 40 : 20) : 20} />
+      <Avatar person={other} size={phone ? (two ? (glass ? 32 : 40) : 20) : 20} />
       <i className={`presence ${p.presence(other.id)}`} />
     </span>
   ) : group ? (
-    <GroupAvatar c={c} users={p.users} me={p.me} size={phone && two ? 40 : 20} />
+    <GroupAvatar c={c} users={p.users} me={p.me} size={phone && two ? (glass ? 32 : 40) : 20} />
   ) : (
     glyph(phone ? 18 : 15)
   );
@@ -1038,6 +1038,14 @@ function ConvoRow({ c, p, info, phone, two = false, starred, draggable, onDragSt
                 )}
               </span>
               {info?.muted && <BellOff size={13} className="cl-muted" aria-label={t('Muted')} />}
+              {live && (
+                <span className="cl-huddle" aria-hidden>
+                  <span className="clh-pill">
+                    <Headphones size={14} />
+                    {people.length}
+                  </span>
+                </span>
+              )}
               {count ? <span className="count">{count}</span> : null}
             </span>
           </span>

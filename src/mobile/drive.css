@@ -532,6 +532,8 @@
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   border-bottom: 1px solid var(--border);
 }
+/* Folded away it takes no room: its 52 minimum would otherwise hold the fold open as an empty strip above the list. */
+.d-bulk-fold:not(.open) > .d-bulk { min-height: 0; }
 .d-bulk .icon-btn { width: 40px; height: 40px; }
 .d-bulk .icon-btn:disabled { opacity: 0.4; }
 .d-bulk .icon-btn.starred { color: var(--accent-text); }

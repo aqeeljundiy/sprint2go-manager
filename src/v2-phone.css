@@ -526,6 +526,122 @@
     right: var(--gutter);
     bottom: var(--bar-bottom);
   }
+  /* ---------- Rows (board 07.0b): every app's list is white cards on the grey ground ----------
+     A card is inset 16 from the edges with 16 corners; a row has 12 inside, a 32 lead (avatar, icon or check), the
+     title with one grey line under it, and a divider that starts where the words start (12 + 32 + 12 = 56). */
+
+  /* Mail: one card per day, under its day (MessageList adds the headers when the list runs newest first). */
+  :root.s2glass .app.mode-mail:has(ul.rows) {
+    --page: var(--bg);
+  }
+  :root.s2glass .list-pane:has(ul.rows) {
+    background: transparent;
+  }
+  :root.s2glass ul.rows {
+    padding-inline: var(--gutter);
+  }
+  :root.s2glass ul.rows > .row-day {
+    padding: var(--sp-4) var(--sp-1) var(--sp-2);
+    font: var(--t-heading);
+    color: var(--text);
+    list-style: none;
+  }
+  :root.s2glass ul.rows > .row-day:first-child {
+    padding-top: var(--sp-2);
+  }
+  :root.s2glass ul.rows > .row-li {
+    overflow: hidden;
+    background: var(--surface);
+  }
+  :root.s2glass ul.rows > :is(.row-li:first-child, .row-day + .row-li) {
+    border-top-left-radius: var(--r-card);
+    border-top-right-radius: var(--r-card);
+  }
+  :root.s2glass ul.rows > :is(.row-li:last-child, .row-li:has(+ .row-day)) {
+    border-bottom-left-radius: var(--r-card);
+    border-bottom-right-radius: var(--r-card);
+  }
+  :root.s2glass ul.rows .gm-row {
+    padding: var(--sp-3);
+  }
+  /* The avatar keeps its 44 wide tap area; the picture itself sits on the row's 12 edge. */
+  :root.s2glass ul.rows .gm-row .row-av {
+    margin-inline: calc((32px - var(--tap)) / 2);
+  }
+  :root.s2glass ul.rows > .row-li + .row-li .gm-row {
+    box-shadow: inset 56px 0 0 var(--surface), inset 0 1px 0 var(--line);
+  }
+
+  /* Chat: channels get two lines too (the last message under the name), 12 inside the section's card. */
+  :root.s2glass .chat-list .chat-section .cl-row.dm-row,
+  :root.s2glass .dm-list .cl-row.dm-row {
+    padding: var(--sp-3);
+  }
+  :root.s2glass .cl-row.dm-row .dm-row-av {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    color: var(--text-3);
+  }
+  :root.s2glass .cl-row.dm-row + .cl-row.dm-row {
+    box-shadow: inset 56px 0 0 var(--surface), inset 0 1px 0 var(--line);
+  }
+
+  /* Chat's DMs tab: the same card as the channels. */
+  :root.s2glass .dm-list {
+    margin: var(--sp-2) var(--gutter) 0;
+    padding: 0;
+    overflow: hidden;
+    border-radius: var(--r-card);
+    background: var(--surface);
+  }
+  :root.s2glass .dm-list:empty {
+    display: none;
+  }
+  :root.s2glass :is(.chat-list, .dm-list) .cl-row.dm-row .cl-preview {
+    -webkit-line-clamp: 1;
+  }
+
+  /* A search field on the grey ground is white, like Projects' and Notes'. */
+  :root.s2glass .list-pane .gm-search-row,
+  :root.s2glass .drive-phone .dp-search {
+    background: var(--surface);
+  }
+
+  /* Drive: the files in one card, a 32 tile, the divider from the words. */
+  :root.s2glass .app.mode-drive:has(.drive-phone) {
+    --page: var(--bg);
+  }
+  :root.s2glass .drive-phone {
+    background: transparent;
+  }
+  :root.s2glass .drive-phone .dp-list {
+    min-height: 0; /* Mail's file view gives its own .dp-list 240 (mailFiles.css); Drive's ends with its last file */
+    margin: 0 var(--gutter);
+    padding: 0;
+    overflow: hidden;
+    border-radius: var(--r-card);
+    background: var(--surface);
+  }
+  :root.s2glass .drive-phone .dp-list:empty {
+    display: none;
+  }
+  :root.s2glass .drive-phone .dp-row {
+    padding: var(--sp-2) var(--sp-1) var(--sp-2) var(--sp-3);
+  }
+  :root.s2glass .drive-phone .dp-icon,
+  :root.s2glass .drive-phone .dp-icon .ficon {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: var(--r-tile);
+  }
+  :root.s2glass .drive-phone .dp-list > .dp-row + .dp-row::before {
+    left: 56px;
+    right: 0;
+  }
+
   /* ---------- Calendar on a phone: no stripes (board 07.0b) ----------
      Schedule rows are white with the calendar's colour as an 8 px dot before the title; the time grid's blocks keep
      a soft tint of the colour with the words in its deep shade, and lose the edge. */

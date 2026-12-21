@@ -6,7 +6,7 @@ import { term } from '../../terms';
 import { relative } from '../../utils';
 import { htmlToText } from '../../sanitize';
 import { useCreateAction, useTitleMenu } from '../../mobile/chrome';
-import { fmtDate, fmtMonth, fmtTime } from '../../i18n/format';
+import { fmtDate, fmtTime } from '../../i18n/format';
 import { Avatar } from '../Avatar';
 import { EmptyState } from '../ui/EmptyState';
 import { PushScreen } from '../ui/PushScreen';
@@ -19,6 +19,7 @@ import { noteActions, type NoteMenuCtx } from './noteMenu';
 import { useNoteMenu, type NotesApi } from './useNoteMenu';
 import { KEEP_DAYS } from './noteDraft';
 import { t, tn } from '../../i18n';
+import { sectionOf } from '../../dateSections';
 import { glass } from '../../surface';
 
 export type NotesFilter = 'all' | 'pinned' | 'private' | 'team' | 'shared' | `client:${string}`;
@@ -42,17 +43,6 @@ function inFacet(n: Note, f: Facet | null, me: string) {
   }
 }
 const matches = (n: Note, q: string) => !q || `${n.title} ${htmlToText(n.html)}`.toLowerCase().includes(q.toLowerCase());
-/** Apple Notes' sections: Today, Yesterday, Previous 7 days, Previous 30 days, then each month. */
-function sectionOf(iso: string, now = new Date()) {
-  const d = new Date(iso);
-  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((day(now) - day(d)) / 86_400_000);
-  if (diff <= 0) return { key: 'today', label: t('Today') };
-  if (diff === 1) return { key: 'yesterday', label: t('Yesterday') };
-  if (diff < 7) return { key: 'week', label: t('Previous 7 days') };
-  if (diff < 30) return { key: 'month', label: t('Previous 30 days') };
-  return { key: `${d.getFullYear()}-${d.getMonth()}`, label: d.getFullYear() === now.getFullYear() ? fmtDate(d, { month: 'long' }) : fmtMonth(d) };
-}
 /** When, the short way Apple Notes puts it before the first line: 13:05, Yesterday, Mon, 8 Oct. */
 function whenShort(iso: string, now = new Date()) {
   const d = new Date(iso);

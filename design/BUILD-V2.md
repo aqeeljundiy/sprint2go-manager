@@ -142,7 +142,12 @@ are answered, the code keeps today's behaviour and the boards' placeholders stay
   the same order, are tabs under its title (`src/mobile/ViewTabs.tsx`). Calendar has no stripes: schedule rows show
   the calendar's colour as a dot, grid blocks are a tint with the words in its deep shade (desktop too). Fixed with
   it: framed fields in dialogs get 12 px inside (the event title touched its border), and Meetings' At a glance has
-  one 32 px line per fact. The menu button stays next to the title for now; each app's own rows are not redrawn yet.
+  one 32 px line per fact. The menu button stays next to the title for now.
+- Rows on phones (board 07.0b), /v2 only: every list is white cards inset 16 on the grey ground, a 32 lead, the
+  divider from the words. Mail groups by day (Today, Yesterday, Previous 7 days, then months; `src/dateSections.ts`,
+  shared with Notes) with 32 avatars; Chat's channels show their last message like DMs, and DMs sit in a card; Drive's
+  files sit in a card with 32 tiles. Fixed with it: Drive's folded select bar no longer leaves a 52 px gap, and
+  Drive's list no longer takes Mail's 240 px minimum (shared `.dp-list` class).
 - The browser's own controls follow the system on every surface (`src/system.css`): thin round scrollbars without
   arrows, sliders, number fields without spinners, the search clear button, colour wells, the fold arrow of
   `<details>`, autofill and text selection.
