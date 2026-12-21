@@ -12,6 +12,7 @@ export function Platform({ tab }: { tab: string }) {
   return (
     <Page title={t('Platform')} sub={t('The server, its mail, its errors and its backups.')}>
       <Tabs
+        section
         value={tab}
         onChange={(id) => go(`/admin/platform/${id}`)}
         items={[

@@ -1,0 +1,347 @@
+/* ==========================================================================
+   Clear glass for the operator console, at /admin/v2 (boards 09; design/BUILD-V2.md). The same window as the app
+   (v2-glass.css): a 48 px top bar, a 72 px rail of 64 px items with names, the open group a white pill, a glass sidebar
+   with 36 px rows, and the page on a white card. Every rule sits under .s2glass .adm.ag, so /admin and /admin/v1 never
+   see it. Loads after v2-glass.css (src/main.tsx). Phones keep the console's own menu.
+   ========================================================================== */
+
+.s2glass .adm.ag .ag-top,
+.s2glass .adm.ag .ag-rail,
+.s2glass .adm.ag .ag-side {
+  display: none;
+}
+
+/* A list's views: the chips that fit, then More at the row's end (board 09.4; ViewChips in src/admin/ui.tsx). */
+.s2glass .adm-views-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.s2glass .adm-views-row .adm-views {
+  min-width: 0;
+  overflow: hidden;
+}
+/* The hidden copy every chip is measured from. */
+.s2glass .adm-views-row .adm-views-probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  width: max-content;
+  max-width: none;
+}
+.s2glass .adm-views-row > .ghost-btn {
+  flex: none;
+}
+
+@media (min-width: 768px) {
+  /* ---------- The window: the bar on top, then the rail, the group's sidebar and the page ---------- */
+  .s2glass .adm.ag {
+    position: relative;
+    grid-template-columns: 72px 232px minmax(0, 1fr);
+    gap: 12px;
+    padding: 64px 12px 12px;
+  }
+  .s2glass .adm.ag.ag-no-side {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .s2glass .adm.ag > .adm-nav {
+    display: none;
+  }
+  /* The page sits on the window's ground (boards 09): its title on the ground, each list, table and number a white card. */
+  .s2glass .adm.ag > .adm-main {
+    margin: 0;
+    border: 0;
+    border-radius: 24px;
+    background: transparent;
+    box-shadow: none;
+  }
+  .s2glass .adm.ag :is(.adm-stat, .adm-q-list, .adm-table, .adm-bars, .adm-mini-list, .adm-dkim, .adm-roles) {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }
+  .s2glass .adm.ag .adm-stat.click {
+    transition: border-color 0.18s ease-out, box-shadow 0.18s ease-out;
+  }
+  .s2glass .adm.ag .adm-stat.click:hover {
+    background: var(--surface);
+    border-color: var(--line-2);
+    box-shadow: var(--shadow-pill);
+  }
+  .s2glass .adm.ag .adm-search {
+    background: var(--surface);
+  }
+
+  /* ---------- Top bar ---------- */
+  .s2glass .adm.ag .ag-top {
+    position: absolute;
+    top: 8px;
+    left: 12px;
+    right: 12px;
+    height: 48px;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: minmax(160px, 304px) minmax(240px, 480px) minmax(160px, 304px);
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px;
+  }
+  .s2glass .ag-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    color: var(--text);
+  }
+  .s2glass .ag-tag {
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text-2);
+    font: 600 12px/16px var(--font);
+    white-space: nowrap;
+  }
+  .s2glass .ag-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    min-width: 0;
+    padding: 0 8px 0 16px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--glass-strong);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    color: var(--text-3);
+    font: 400 14px/20px var(--font);
+    cursor: pointer;
+    transition: background 0.18s ease-out, border-color 0.18s ease-out;
+  }
+  .s2glass .ag-search:hover {
+    background: var(--surface);
+  }
+  .s2glass .ag-search:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .s2glass .ag-search span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+  }
+  .s2glass .ag-search kbd {
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    color: var(--text-3);
+    font: 600 12px/16px var(--font);
+  }
+  .s2glass .ag-tools {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    min-width: 0;
+  }
+  .s2glass .ag-tools .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    color: var(--text-2);
+  }
+  .s2glass .ag-tools .icon-btn:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .s2glass .ag-me {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin-left: 4px;
+  }
+
+  /* ---------- Rail: the six groups ---------- */
+  .s2glass .adm.ag .ag-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 72px;
+    min-height: 0;
+    padding: 8px 4px;
+    border-radius: 24px;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .s2glass .ag-rail-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 64px;
+    padding: 8px 0;
+    border-radius: 14px;
+    color: var(--text-2);
+    font: 400 12px/16px var(--font);
+    text-decoration: none;
+    transition: background 0.18s ease-out, color 0.18s ease-out, box-shadow 0.18s ease-out;
+  }
+  .s2glass .ag-rail-item:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .s2glass .ag-rail-item.on {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: var(--shadow-pill), 0 0 0 1px var(--border);
+  }
+  .s2glass .ag-rail-item:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+  .s2glass .ag-rail-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+  }
+  /* Needs you: a red dot, never a number on the rail (the number is in the sidebar). */
+  .s2glass .ag-rail-icon i {
+    position: absolute;
+    top: -2px;
+    right: -4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dot);
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+  .s2glass .ag-rail-label {
+    max-width: 64px;
+    letter-spacing: -0.01em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .s2glass .ag-rail-gap {
+    flex: 1;
+  }
+
+  /* ---------- Sidebar: the open group's pages and tabs ---------- */
+  .s2glass .adm.ag .ag-side {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+    padding: 16px 12px;
+    border-radius: 24px;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    overflow-y: auto;
+  }
+  .s2glass .ag-side-title {
+    margin: 0;
+    padding: 0 8px;
+    color: var(--text);
+    font: 600 17px/24px var(--font);
+  }
+  .s2glass .ag-side-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .s2glass .ag-side-head {
+    padding: 0 8px 4px;
+    color: var(--text-3);
+    font: 600 12px/16px var(--font);
+  }
+  .s2glass .ag-side-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 36px;
+    padding: 0 8px;
+    border-radius: 12px;
+    color: var(--text);
+    font: 400 14px/20px var(--font);
+    text-decoration: none;
+    transition: background 0.18s ease-out, box-shadow 0.18s ease-out;
+  }
+  .s2glass .ag-side-item svg {
+    flex: none;
+    color: var(--text-2);
+  }
+  .s2glass .ag-side-item span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .s2glass .ag-side-item em {
+    color: var(--text-3);
+    font: 600 13px/18px var(--font);
+    font-style: normal;
+  }
+  .s2glass .ag-side-item:hover {
+    background: var(--hover);
+  }
+  .s2glass .ag-side-item.on {
+    background: var(--surface);
+    font-weight: 600;
+    box-shadow: var(--shadow-pill), 0 0 0 1px var(--border);
+  }
+  .s2glass .ag-side-item.on svg {
+    color: var(--text);
+  }
+  .s2glass .ag-side-item:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
+  /* The sidebar lists each page's parts, so the page's own row of those tabs goes (phones keep it). */
+  .s2glass .adm.ag .adm-section-tabs {
+    display: none;
+  }
+}
+
+/* Narrower computers: a slimmer sidebar, and the search gives way before anything wraps. */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .s2glass .adm.ag {
+    grid-template-columns: 72px 200px minmax(0, 1fr);
+  }
+  .s2glass .adm.ag .ag-top {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .s2glass .ag-search kbd {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s2glass .adm.ag .adm-stat.click,
+  .s2glass .ag-search,
+  .s2glass .ag-rail-item,
+  .s2glass .ag-side-item {
+    transition: none;
+  }
+}

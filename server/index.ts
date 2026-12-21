@@ -1282,11 +1282,9 @@ function ownAddress(next: any, before: any) {
   const { domain, domainStatus, domainCheck } = before ?? {};
   return { ...(next ?? before), domain, domainStatus, domainCheck };
 }
-/** Where an address from before v2 became the main version goes now: /admin/v2/x -> /admin/x, /v1/admin/x ->
- * /admin/v1/x. null: it stays where it is. The team app's /v2 is Clear glass since 21 Dec 2026 (src/surface.ts), so it
- * stays too. */
+/** Where an old address goes now: /v1/admin/x -> /admin/v1/x. null: it stays where it is. The app's /v2 and the
+ * console's /admin/v2 are Clear glass since 21 Dec 2026 (src/surface.ts), so they stay. */
 function oldV2Address(p: string): string | null {
-  if (/^\/admin\/v2(\/|$)/.test(p)) return `/admin${p.slice(9)}`;
   if (/^\/v1\/admin(\/|$)/.test(p)) return `/admin/v1${p.slice(9)}`;
   return null;
 }
@@ -2001,8 +1999,8 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
   }
   // The operator console's MCP for AI agents (any model, any MCP app): a token from Team › Agent access; signed out = 401.
   if (p === opAgents.MCP_PATH) return opAgents.mcpRoute(req, res);
-  // v2 is the main version since 15 Nov 2026 (src/surface.ts): old /admin/v2 links open the same page without the /v2
-  // (the team app's /v2 is Clear glass now), and /v1/admin… is the v1 console's other spelling (/admin/v1…). 302, not 301: browsers never keep it.
+  // /v1/admin… is the v1 console's other spelling (/admin/v1…). 302, not 301: browsers never keep it. /v2 and /admin/v2
+  // are Clear glass since 21 Dec 2026, so they stay where they are.
   const moved = oldV2Address(p);
   if (moved && (req.method === 'GET' || req.method === 'HEAD')) {
     const q = (req.url ?? '').indexOf('?');

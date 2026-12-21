@@ -1483,6 +1483,9 @@ const id: Record<string, string> = {
   "Show code": "Tampilkan kode",
   "Expired": "Kedaluwarsa",
   "Showing it is written in the audit log": "Menampilkannya dicatat di log audit",
+  // Clear glass console at /admin/v2 (src/admin/GlassShell.tsx)
+  'Growth and product': 'Pertumbuhan dan produk',
+  'Search companies, people, tickets and invoices': 'Cari perusahaan, orang, tiket, dan faktur',
 };
 
 export default id;

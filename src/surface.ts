@@ -5,10 +5,9 @@
 // Old /v2 and /admin/v2 links go to the same page without the /v2 (server/index.ts, and redirectOldV2 below).
 // No imports: tryOut.ts and the boot code read it before anything else.
 
-/** /admin/v2/tickets -> /admin/tickets (null when the address has no old /v2 in it). The team app's /v2 is Clear glass
- * since 21 Dec 2026 (`glass` below), so it stays. */
-export function withoutV2(path: string): string | null {
-  if (/^\/admin\/v2(\/|$)/.test(path)) return path.replace(/^\/admin\/v2/, '/admin');
+/** Old /v2 addresses that now live without it. None since 21 Dec 2026: the app's /v2 and the console's /admin/v2 are
+ * Clear glass (`glass` and `adminGlass` below), so they stay. Kept so an old caller still gets "stay where you are". */
+export function withoutV2(_path: string): string | null {
   return null;
 }
 /** /v1/admin… is the v1 console too: its address is /admin/v1… */
@@ -43,17 +42,23 @@ export const v2 = teamV2 || adminV2;
  * layer on top: html.s2glass for the styles, `glass` for the few markup changes. The app at / stays as it is.
  */
 export const glass = teamV2 && /^\/v2(\/|$)/.test(path);
+/** Clear glass for the operator console, at /admin/v2 (boards 09). /admin stays as it is. */
+export const adminGlass = adminV2 && /^\/admin\/v2(\/|$)/.test(path);
 /** Where "the app" is from here: / on v2, /v1 on v1, /v2 on Clear glass. */
-export const appHome = teamV1 || adminV1 ? '/v1' : glass ? '/v2' : '/';
+export const appHome = teamV1 || adminV1 ? '/v1' : glass || adminGlass ? '/v2' : '/';
 /** Where the console is from here. */
-export const adminHome = v1 ? '/admin/v1' : '/admin';
-/** A console address written the plain way (/admin/tickets) for this surface (/admin/v1/tickets on v1). */
-export const adminPath = (to: string) => (adminV1 && /^\/admin(\/|$)/.test(to) && !/^\/admin\/v1(\/|$)/.test(to) ? to.replace(/^\/admin/, '/admin/v1') : to);
+export const adminHome = v1 ? '/admin/v1' : adminGlass ? '/admin/v2' : '/admin';
+/** A console address written the plain way (/admin/tickets) for this surface (/admin/v1/tickets on v1, /admin/v2/tickets on Clear glass). */
+export const adminPath = (to: string) => {
+  const own = adminV1 ? '/admin/v1' : adminGlass ? '/admin/v2' : null;
+  if (!own || !/^\/admin(\/|$)/.test(to) || /^\/admin\/v[12](\/|$)/.test(to)) return to;
+  return to.replace(/^\/admin/, own);
+};
 
 // The v2 layer's styles all sit under html.s2v2 (html.s2v2-admin on the console), so they never touch v1.
 if (v2 && typeof document !== 'undefined') {
   document.documentElement.classList.add('s2v2');
-  if (glass) document.documentElement.classList.add('s2glass');
+  if (glass || adminGlass) document.documentElement.classList.add('s2glass');
   if (adminV2) document.documentElement.classList.add('s2v2-admin');
   // Going from one page to another fades instead of snapping (full page loads; inside the app each screen already
   // rises in). Only on v2, so v1's pages stay as they were; reduced motion turns it off.

@@ -20,9 +20,10 @@ import { LANGS, getLang, isLang, rememberLang, setLang, t, tx, type Lang } from 
 import { tj } from '../i18n/tj';
 import { useLang } from '../i18n/useLang';
 // /admin is v2 (src/surface.ts): this console with the v2 layer. v1, the backup, lives under /admin/v1.
-import { adminHome, adminPath, adminV1, adminV2, appHome } from '../surface';
+import { adminGlass, adminHome, adminPath, adminV1, adminV2, appHome } from '../surface';
+import { GlassRail, GlassSide, GlassTop, glassGroups, groupOf } from './GlassShell';
 /** The console's own address without the v1 prefix: the pages always think in /admin/… */
-const v1Path = (p: string) => (adminV1 ? p.replace(/^\/admin\/v1(?=\/|$)/, '/admin') : p);
+const v1Path = (p: string) => (adminV1 ? p.replace(/^\/admin\/v1(?=\/|$)/, '/admin') : adminGlass ? p.replace(/^\/admin\/v2(?=\/|$)/, '/admin') : p);
 
 type Item = { id: string; label: string; icon: LucideIcon; perm?: Perm };
 // Getters: each read gives the words in the console's language of the moment (docs/i18n.md).
@@ -88,6 +89,9 @@ export function AdminApp() {
   const [lang, pickLang] = useConsoleLang(me && me !== 'denied' ? me.lang : null);
   const [langOpen, setLangOpen] = useState(false);
   const langBtn = useRef<HTMLButtonElement>(null);
+  // Clear glass (/admin/v2): the same controls in the top bar on a computer, with their own language menu.
+  const [topLangOpen, setTopLangOpen] = useState(false);
+  const topLangBtn = useRef<HTMLButtonElement>(null);
   const [path, setPath] = useState(() => v1Path(location.pathname));
   // v2: signing in as a customer always asks first, with the ticket it is for (the riskiest thing an operator does).
   const [asking, setAsking] = useState<{ userId: string; ticket?: number } | null>(null);
@@ -208,6 +212,35 @@ export function AdminApp() {
             .then(() => location.assign(appHome))
             .catch((e: Error) => toast(e.message)),
   };
+  /** Theme, language, back to the app and sign out: on the nav's foot, and in the top bar on Clear glass. */
+  const meActions = (btn: React.RefObject<HTMLButtonElement | null>, open: boolean, setOpen: React.Dispatch<React.SetStateAction<boolean>>) => (
+    <>
+      <button className="icon-btn sm" onClick={nextTheme} title={t('Theme: {theme}', { theme: themeName(theme) })} aria-label={t('Theme: {theme}. Change', { theme: themeName(theme) })}>
+        {theme === 'dark' ? <Moon size={15} /> : theme === 'light' ? <Sun size={15} /> : <Monitor size={15} />}
+      </button>
+      <button ref={btn} className="icon-btn sm" onClick={() => setOpen((o) => !o)} title={t('Language')} aria-label={t('Language: {language}. Change', { language: LANGS.find((l) => l.id === lang)?.name ?? lang })} aria-haspopup="menu" aria-expanded={open}>
+        <Languages size={15} />
+      </button>
+      <Popover anchor={btn} open={open} onClose={() => setOpen(false)} width={200} align="end" title={t('Language')}>
+        <div className="adm-menu" role="menu">
+          {LANGS.map((l) => (
+            <button key={l.id} type="button" role="menuitemradio" aria-checked={l.id === getLang()} className={`adm-lang ${l.id === lang ? 'on' : ''}`} onClick={() => (setOpen(false), pickLang(l.id))} lang={l.id}>
+              <span>{l.name}</span>
+              {l.id === lang && <Check size={14} />}
+            </button>
+          ))}
+        </div>
+      </Popover>
+      <a className="icon-btn sm" href={appHome} title={t('Back to the app')} aria-label={t('Back to the app')}>
+        <ArrowLeft size={15} />
+      </a>
+      <button className="icon-btn sm" onClick={() => void signOut()} title={t('Sign out')} aria-label={t('Sign out')}>
+        <LogOut size={15} />
+      </button>
+    </>
+  );
+  const groups = glassGroups(open);
+  const here = groupOf(section, a);
   let page: ReactNode;
   if (section === 'tickets') page = a ? <TicketPage id={a} key={a} /> : <Tickets />;
   else if (section === 'companies') page = a ? <CompanyPage id={a} tab={b || 'overview'} key={a} /> : <Companies />;
@@ -223,7 +256,24 @@ export function AdminApp() {
 
   return (
     <AdminCtx.Provider value={ctx}>
-      <div className={`adm ${navOpen ? 'nav-open' : ''}`} style={{ ['--ad-nav' as string]: `${navW}px` }}>
+      <div className={`adm ${navOpen ? 'nav-open' : ''}${adminGlass ? ` ag${here === 'today' ? ' ag-no-side' : ''}` : ''}`} style={{ ['--ad-nav' as string]: `${navW}px` }}>
+        {adminGlass && (
+          <>
+            <GlassTop
+              onSearch={() => setSearch(true)}
+              me={
+                <>
+                  {meActions(topLangBtn, topLangOpen, setTopLangOpen)}
+                  <span className="ag-me" title={`${me.name || me.email} · ${ROLE_LABEL[me.role]}`}>
+                    <Initials name={me.name || me.email} size={32} />
+                  </span>
+                </>
+              }
+            />
+            <GlassRail groups={groups} here={here} go={go} />
+            <GlassSide group={groups.find((g) => g.id === here)} section={section} a={a} go={go} />
+          </>
+        )}
         <header className="adm-topbar">
           <button className="icon-btn" onClick={() => setNavOpen(true)} aria-label={t('Open menu')}>
             <Menu size={18} />
@@ -294,28 +344,7 @@ export function AdminApp() {
               <small>{ROLE_LABEL[me.role]}</small>
             </span>
             <span className="adm-me-actions">
-              <button className="icon-btn sm" onClick={nextTheme} title={t('Theme: {theme}', { theme: themeName(theme) })} aria-label={t('Theme: {theme}. Change', { theme: themeName(theme) })}>
-                {theme === 'dark' ? <Moon size={15} /> : theme === 'light' ? <Sun size={15} /> : <Monitor size={15} />}
-              </button>
-              <button ref={langBtn} className="icon-btn sm" onClick={() => setLangOpen((o) => !o)} title={t('Language')} aria-label={t('Language: {language}. Change', { language: LANGS.find((l) => l.id === lang)?.name ?? lang })} aria-haspopup="menu" aria-expanded={langOpen}>
-                <Languages size={15} />
-              </button>
-              <Popover anchor={langBtn} open={langOpen} onClose={() => setLangOpen(false)} width={200} align="end" title={t('Language')}>
-                <div className="adm-menu" role="menu">
-                  {LANGS.map((l) => (
-                    <button key={l.id} type="button" role="menuitemradio" aria-checked={l.id === getLang()} className={`adm-lang ${l.id === lang ? 'on' : ''}`} onClick={() => (setLangOpen(false), pickLang(l.id))} lang={l.id}>
-                      <span>{l.name}</span>
-                      {l.id === lang && <Check size={14} />}
-                    </button>
-                  ))}
-                </div>
-              </Popover>
-              <a className="icon-btn sm" href={appHome} title={t('Back to the app')} aria-label={t('Back to the app')}>
-                <ArrowLeft size={15} />
-              </a>
-              <button className="icon-btn sm" onClick={() => void signOut()} title={t('Sign out')} aria-label={t('Sign out')}>
-                <LogOut size={15} />
-              </button>
+              {meActions(langBtn, langOpen, setLangOpen)}
             </span>
           </div>
         </aside>

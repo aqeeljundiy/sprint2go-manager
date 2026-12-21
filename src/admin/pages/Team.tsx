@@ -15,6 +15,7 @@ export function Team({ tab }: { tab: string }) {
   return (
     <Page title={t('Team & settings')} sub={t('Who runs sprint2go, what they may do, and how the backend behaves.')}>
       <Tabs
+        section
         value={tab}
         onChange={(x) => go(`/admin/team/${x}`)}
         items={[

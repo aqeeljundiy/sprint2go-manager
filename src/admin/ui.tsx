@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, Search, X } from 'lucide-react';
 import { SmoothHeight } from '../components/ui/Smooth';
 import { Popover } from '../components/ui/Popover';
@@ -9,7 +9,7 @@ import { Badge as UiBadge, PersonCell } from '../components/ui/Person';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Layer } from '../components/ui/Layer';
 import { t, tn } from '../i18n';
-import { adminV2 } from '../surface';
+import { adminV2, adminGlass } from '../surface';
 
 /* ---------- the backend's shared state ---------- */
 
@@ -110,9 +110,10 @@ export function Section({ title, actions, children, hint }: { title?: ReactNode;
     </section>
   );
 }
-export function Tabs<T extends string>({ value, items, onChange }: { value: T; items: { id: T; label: ReactNode; count?: number }[]; onChange: (v: T) => void }) {
+/** `section`: the tabs are a page's parts (Money, AI, Product, Platform, Team). On Clear glass the sidebar lists them on a computer. */
+export function Tabs<T extends string>({ value, items, onChange, section }: { value: T; items: { id: T; label: ReactNode; count?: number }[]; onChange: (v: T) => void; section?: boolean }) {
   return (
-    <div className="client-tabs adm-tabs" role="tablist">
+    <div className={`client-tabs adm-tabs${section ? ' adm-section-tabs' : ''}`} role="tablist">
       {items.map((t) => (
         <button key={t.id} type="button" role="tab" aria-selected={value === t.id} className={value === t.id ? 'on' : ''} onClick={() => onChange(t.id)}>
           {t.label}
@@ -465,6 +466,56 @@ export interface View<T> {
  * Sortable list with views (filters with counts), search, row selection and bulk actions. The chosen view and sort are
  * remembered per operator on this device.
  */
+/**
+ * Clear glass (board 09.4): a list's views as chips that fit the row, the rest under More at its end, so nothing is cut
+ * and the row never scrolls. The fit is measured from a hidden copy of every chip, again when the row's width changes.
+ * The open view always shows as a chip.
+ */
+function ViewChips({ views, view, onPick }: { views: { id: string; label: string; n: number }[]; view: string; onPick: (id: string) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  const probe = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(views.length);
+  const shape = views.map((v) => `${v.id}:${v.label}:${v.n}`).join('|');
+  useLayoutEffect(() => {
+    const el = row.current;
+    const pr = probe.current;
+    if (!el || !pr) return;
+    const measure = () => {
+      const widths = [...pr.querySelectorAll<HTMLElement>(':scope > button')].map((c) => c.offsetWidth); // not the sliding highlight (src/slidingTabs.ts)
+      const pad = pr.offsetWidth - widths.reduce((a, b) => a + b, 0);
+      const avail = el.clientWidth;
+      if (pad + widths.reduce((a, b) => a + b, 0) <= avail) return setFit(widths.length);
+      const more = 96; // the More button and the gap before it
+      let used = pad + more;
+      let k = 0;
+      while (k < widths.length && used + widths[k] <= avail) used += widths[k++];
+      setFit(Math.max(1, k));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [shape]);
+  const at = views.findIndex((v) => v.id === view);
+  const shown = at >= fit ? [...views.slice(0, fit - 1), views[at]] : views.slice(0, fit);
+  const rest = views.filter((v) => !shown.includes(v));
+  const chip = (x: (typeof views)[number], live: boolean) => (
+    <button key={x.id} type="button" tabIndex={live ? undefined : -1} className={view === x.id ? 'on' : ''} onClick={live ? () => onPick(x.id) : undefined}>
+      {x.label}
+      {x.n ? <span className="adm-count">{x.n}</span> : null}
+    </button>
+  );
+  return (
+    <div ref={row} className="adm-views-row">
+      <div className="segmented sm adm-views">{shown.map((x) => chip(x, true))}</div>
+      {rest.length > 0 && <Menu label={t('More')} align="start" items={rest.map((x) => ({ label: x.n ? `${x.label} · ${x.n}` : x.label, run: () => onPick(x.id) }))} />}
+      <div ref={probe} className="segmented sm adm-views adm-views-probe" aria-hidden>
+        {views.map((x) => chip(x, false))}
+      </div>
+    </div>
+  );
+}
+
 export function Table<T>({ id, rows, cols, rowKey, onOpen, views, search, bulk, empty, initialSort, dense, rowTone, viewsMenu }: { id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; onOpen?: (r: T) => void; views?: View<T>[]; search?: (r: T) => string; bulk?: (sel: T[], clear: () => void) => ReactNode; empty?: { title: string; text?: string }; initialSort?: { key: string; dir: 1 | -1 }; dense?: boolean; rowTone?: (r: T) => string | undefined; /** v2: the views as one "Show" picker, for a list under a page's own tabs (one row of tabs, never two). */ viewsMenu?: boolean }) {
   const store = `s2g-admin-table:${id}`;
   const saved = useMemo(() => {
@@ -512,7 +563,8 @@ export function Table<T>({ id, rows, cols, rowKey, onOpen, views, search, bulk, 
           {counted && adminV2 && viewsMenu && (
             <Select value={view} options={counted.map((x) => ({ value: x.id, label: x.n ? `${x.label} · ${x.n}` : x.label }))} onChange={(id) => (setView(id), setSel(new Set()))} label={t('Show')} width={240} />
           )}
-          {counted && !(adminV2 && viewsMenu) && (
+          {counted && !(adminV2 && viewsMenu) && adminGlass && <ViewChips views={counted} view={view} onPick={(id) => (setView(id), setSel(new Set()))} />}
+          {counted && !(adminV2 && viewsMenu) && !adminGlass && (
             <div className="segmented sm adm-views">
               {counted.map((x) => (
                 <button key={x.id} type="button" className={view === x.id ? 'on' : ''} onClick={() => (setView(x.id), setSel(new Set()))}>

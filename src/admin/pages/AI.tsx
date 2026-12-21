@@ -119,6 +119,7 @@ export function AIPage({ tab }: { tab: string }) {
   return (
     <Page title={t('AI')} sub={t('Our keys, the model for each job, and whether the AI plan pays for itself. Only AI-plan companies, trials and free months use our keys.')}>
       <Tabs
+        section
         value={tab}
         onChange={(id) => go(`/admin/ai/${id}`)}
         items={[

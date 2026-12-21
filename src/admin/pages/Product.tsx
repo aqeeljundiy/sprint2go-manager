@@ -54,6 +54,7 @@ export function Product({ tab }: { tab: string }) {
   return (
     <Page title={t('Product')} sub={t('Talk to customers inside the app, switch features on for some of them, and pause changes while you update.')}>
       <Tabs
+        section
         value={tab}
         onChange={(x) => go(`/admin/product/${x}`)}
         items={[

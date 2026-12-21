@@ -30,6 +30,7 @@ export function Money({ tab }: { tab: string }) {
   return (
     <Page title={tx('nav', 'Money')} sub={adminV2 ? t('Counted from plans. Bank transfers are marked paid by hand.') : t('Booked from plans until payments are connected; bank transfers are marked paid by hand.')}>
       <Tabs
+        section
         value={tab}
         onChange={(id) => go(`/admin/money/${id}`)}
         items={[
