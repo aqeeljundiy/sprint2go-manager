@@ -56,7 +56,7 @@ import * as billing from './billing.ts';
 import * as bimi from './bimi.ts';
 import * as aiLimits from './aiLimits.ts';
 import * as whitelist from './whitelist.ts';
-import { gzipSync } from 'node:zlib';
+import { brotliCompressSync, constants as zlibC, gzipSync } from 'node:zlib';
 import { accessFor, can, channelsFor, clientPeople, companyOf, filesFor, guestRow, guestTable, isFreemail, meetingsFor, tasksFor } from '../src/clientView.ts';
 import { DEFAULT_STAGES, cleanStages, stageIdFor, stagesFrom } from '../src/stages.ts';
 import * as autojoin from './autojoin.ts';
@@ -776,6 +776,14 @@ const json = (res: ServerResponse, status: number, data: unknown) => {
   res.setHeader('content-type', 'application/json');
   const raw = JSON.stringify(lang.localize(res, data));
   const ae = String(res.req?.headers['accept-encoding'] ?? '');
+  // Brotli where the browser takes it: about a quarter smaller than gzip, which counts on a slow long-distance link
+  // (quality 5: 2.7 MB of mail in under 100 ms).
+  if (raw.length > 2048 && /\bbr\b/.test(ae)) {
+    res.setHeader('content-encoding', 'br');
+    res.setHeader('vary', 'Accept-Encoding');
+    res.end(brotliCompressSync(raw, { params: { [zlibC.BROTLI_PARAM_QUALITY]: 5, [zlibC.BROTLI_PARAM_SIZE_HINT]: raw.length } }));
+    return;
+  }
   if (raw.length > 2048 && ae.includes('gzip')) {
     res.setHeader('content-encoding', 'gzip');
     res.setHeader('vary', 'Accept-Encoding');
@@ -1367,11 +1375,15 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, site = false) {
   // Built assets have a hash in their name: cached for a year. Pages are checked every time.
   res.setHeader('cache-control', path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
   const data = readFileSync(file);
-  if (/^(text\/|application\/(javascript|json|manifest))/.test(type) && String(req.headers['accept-encoding'] ?? '').includes('gzip') && data.length > 1024) {
+  const ae = String(req.headers['accept-encoding'] ?? '');
+  if (/^(text\/|application\/(javascript|json|manifest))/.test(type) && /\b(gzip|br)\b/.test(ae) && data.length > 1024) {
     const stamp = statSync(file).mtimeMs;
-    let z = gzipped.get(file);
-    if (!z || z.size !== data.length || z.stamp !== stamp) (z = { size: data.length, stamp, body: gzipSync(data) }), gzipped.set(file, z);
-    res.setHeader('content-encoding', 'gzip');
+    // Brotli once per file (kept; quality 9: 10% under gzip for a second of work over the whole app, 11 takes 9 s), gzip for browsers without it.
+    const br = /\bbr\b/.test(ae);
+    const key = `${br ? 'br' : 'gz'}:${file}`;
+    let z = gzipped.get(key);
+    if (!z || z.size !== data.length || z.stamp !== stamp) (z = { size: data.length, stamp, body: br ? brotliCompressSync(data, { params: { [zlibC.BROTLI_PARAM_QUALITY]: 9, [zlibC.BROTLI_PARAM_SIZE_HINT]: data.length } }) : gzipSync(data) }), gzipped.set(key, z);
+    res.setHeader('content-encoding', br ? 'br' : 'gzip');
     res.setHeader('vary', 'accept-encoding');
     return res.end(z.body);
   }
