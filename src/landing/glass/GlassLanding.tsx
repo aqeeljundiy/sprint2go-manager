@@ -24,7 +24,6 @@ import {
   KeyRound,
   Languages,
   Lightbulb,
-  ListChecks,
   Lock,
   Mail,
   MailOpen,
@@ -32,7 +31,6 @@ import {
   MessagesSquare,
   NotebookPen,
   Palette,
-  Plus,
   Receipt,
   Search,
   Send,
@@ -41,7 +39,6 @@ import {
   SquareCheck,
   SquareKanban,
   Table2,
-  User,
   UserCheck,
   Users,
   Video,
@@ -59,10 +56,9 @@ import { COPY, CopyCtx, useCopy } from './copy';
 const SIGNIN = '/v2/signin';
 const SIGNUP = '/v2/signup';
 const DEMO = '/try';
-const DEMO_MEETING = '/try/meet';
 const GITHUB = 'https://github.com/aqeeljundiy';
 const ELKIYA = 'https://elkiyagroup.com';
-const SECTIONS = ['notetaker', 'apps', 'ai', 'clients', 'email', 'pricing', 'faq'] as const;
+const SECTIONS = ['replaces', 'together', 'move', 'ai', 'pricing', 'faq'] as const;
 type Tier = 'free' | 'small' | 'studio' | 'agency';
 const TIERS: Tier[] = ['free', 'small', 'studio', 'agency'];
 const TIER_NAME: Record<Tier, (l: Lang) => string> = { free: (l) => (l === 'id' ? 'Gratis' : 'Free'), small: () => 'Small', studio: () => 'Studio', agency: () => 'Agency' };
@@ -286,98 +282,354 @@ function Head({ h, p, center }: { h: string; p: string; center?: boolean }) {
   );
 }
 
-/* ---------- 10.1 hero and proof ---------- */
+/* ---------- the app window the pictures share ---------- */
 
-const RAIL: [LucideIcon, string][] = [[House, 'Home'], [Mail, 'Mail'], [MessagesSquare, 'Chat'], [Calendar, 'Calendar'], [SquareCheck, 'Tasks'], [Video, 'Meetings'], [FolderOpen, 'More']];
+// The ten apps in the rail, in the app's own order: the ten tiles of the hero end up as these.
+const RAIL10: [string, LucideIcon][] = [
+  ['Home', House],
+  ['Mail', Mail],
+  ['Chat', MessagesSquare],
+  ['Calendar', Calendar],
+  ['Tasks', SquareCheck],
+  ['Meetings', Video],
+  ['Drive', HardDrive],
+  ['Notes', NotebookPen],
+  ['Tables', Table2],
+  ['Vault', KeyRound],
+];
 
-function MeetingsPicture() {
+/** One Sprint2go window: the top bar and the rail stay put while the app inside changes. */
+function Win({ app, children }: { app: string; children: ReactNode }) {
   const { c } = useCopy();
-  const m = c.meet;
   return (
-    <div className="gl-shot" aria-hidden="true">
+    <div className="gl-shot gl-win" aria-hidden="true">
       <div className="gl-shot-top">
         <span className="gl-shot-co">
           <span className="gl-mini-mark">R</span>
-          {m.company}
+          {c.meet.company}
         </span>
         <span className="gl-shot-search">
           <Search size={12} />
-          {m.search}
+          {c.pic.search}
         </span>
         <span className="gl-shot-ai">
           <Sparkles size={12} />
           Ask AI
         </span>
       </div>
-      <div className="gl-shot-body">
+      <div className="gl-win-body">
         <div className="gl-shot-rail">
-          {RAIL.map(([Icon, label]) => (
-            <span key={label} className={label === 'Meetings' ? 'on' : ''}>
+          {RAIL10.map(([name, Icon]) => (
+            <span key={name} className={name === app ? 'on' : ''}>
               <Icon size={14} />
-              {label}
+              {name}
             </span>
           ))}
         </div>
-        <div className="gl-shot-side">
-          <b>Meetings</b>
-          <span className="gl-shot-new">
-            <Plus size={12} />
-            {m.side[0]}
-          </span>
-          <span>
-            {m.side[1]} <i>3</i>
-          </span>
-          <span>{m.side[2]}</span>
-          <span>{m.side[3]}</span>
-          <span>
-            {m.side[4]} <i>3</i>
-          </span>
-          <small>{m.today}</small>
-          {m.list.map((x, i) => (
+        <div className="gl-win-main">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+const NEED_ICONS: LucideIcon[] = [Receipt, Mail, SquareCheck, FileText];
+function HomePane() {
+  const { c } = useCopy();
+  const p = c.pic;
+  return (
+    <div className="gl-home">
+      <div className="gl-home-head">
+        <small>{p.date}</small>
+        <b>{p.hi}</b>
+      </div>
+      <div className="gl-home-cols">
+        <div className="gl-shot-card">
+          <b>{p.needs}</b>
+          {p.rows.map(([t, s, btn], i) => {
+            const Icon = NEED_ICONS[i];
+            return (
+              <div key={t} className="gl-need">
+                <span className={`gl-app-icon${i === 0 ? ' warm' : ''}`}>
+                  <Icon size={12} />
+                </span>
+                <div>
+                  <b>{t}</b>
+                  <span>{s}</span>
+                </div>
+                <FakeBtn dark={i === 0}>{btn}</FakeBtn>
+              </div>
+            );
+          })}
+        </div>
+        <div className="gl-shot-card">
+          <b>{p.today}</b>
+          {p.events.map(([tm, t]) => (
+            <div key={t} className="gl-ev">
+              <time>{tm}</time>
+              <span>{t}</span>
+            </div>
+          ))}
+        </div>
+        <div className="gl-shot-card">
+          <b>{p.risk}</b>
+          {p.risks.map(([name, why], i) => (
+            <div key={name} className="gl-need">
+              <span className={`gl-face t${i === 0 ? 4 : 2}`}>{name[0]}</span>
+              <div>
+                <b>{name}</b>
+              </div>
+              <span className="gl-late">{why}</span>
+            </div>
+          ))}
+        </div>
+        <div className="gl-shot-card">
+          <b>{p.updates}</b>
+          {p.ups.map((u, i) => (
+            <div key={u} className="gl-ev">
+              {i === 0 ? <CircleCheck size={12} className="gl-ok" /> : <Video size={12} className="gl-ok" />}
+              <span>{u}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MailPane() {
+  const { c } = useCopy();
+  const p = c.pic;
+  const t = c.together;
+  const faces: [string, number][] = [['SW', 4], ['H', 1], ['RH', 2], ['B', 3]];
+  return (
+    <div className="gl-mail">
+      <div className="gl-mail-list">
+        <b className="gl-pane-title">{p.inbox}</b>
+        <div className="gl-mini-tabs">
+          {p.mailTabs.map((x, i) => (
             <span key={x} className={i === 0 ? 'on' : ''}>
               {x}
             </span>
           ))}
         </div>
-        <div className="gl-shot-main">
-          <div className="gl-shot-title">
+        {p.mails.map(([from, subj, snip], i) => (
+          <div key={subj} className={`gl-mail-row${i === 0 ? ' on' : ''}`}>
+            <Face who={faces[i][0]} tone={faces[i][1]} />
             <div>
-              <b>{m.title}</b>
-              <span>{m.when}</span>
+              <b>{from}</b>
+              <span className="gl-subj">{subj}</span>
+              <span>{snip}</span>
             </div>
-            <FakeBtn dark>
-              <Send size={12} />
-              {m.recap}
-            </FakeBtn>
           </div>
-          <div className="gl-shot-tabs">
-            {m.tabs.map((x, i) => (
-              <span key={x} className={i === 0 ? 'on' : ''}>
-                {x}
-                {i === 3 && <i>3</i>}
+        ))}
+      </div>
+      <div className="gl-mail-read">
+        <b className="gl-pane-title">{p.mails[0][1]}</b>
+        <div className="gl-said">
+          <Face who="SW" tone={4} />
+          <div>
+            <b>
+              {t.mailFrom} <small>09:12</small>
+            </b>
+            <span>{p.mailBody}</span>
+          </div>
+        </div>
+        <div className="gl-todo">
+          <Lightbulb size={12} />
+          <span>
+            <b>{t.todoFound}</b> {t.todoT}. {t.todoDue}.
+          </span>
+          <FakeBtn dark>{t.add}</FakeBtn>
+        </div>
+        <div className="gl-compose">
+          {p.replyAs}
+          <Send size={12} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ChatPane() {
+  const { c } = useCopy();
+  const p = c.pic;
+  return (
+    <div className="gl-chatpane">
+      <div className="gl-card-head">
+        <b className="gl-pane-title">#lestari-coffee</b>
+        <Tag tone="blue">{p.chatShared}</Tag>
+      </div>
+      <div className="gl-said">
+        <Face who="SW" tone={4} />
+        <div>
+          <b>
+            Sari Wulandari <Tag>WhatsApp</Tag> <small>10:24</small>
+          </b>
+          <span>Mas, foto menunya bisa dikirim Jumat ya?</span>
+        </div>
+      </div>
+      <div className="gl-said">
+        <Face who="DP" tone={1} />
+        <div>
+          <b>
+            Dina Pratama <small>10:31</small>
+          </b>
+          <span>Bisa. Jumat pagi kami kirim.</span>
+          <span className="gl-replies">{p.replies}</span>
+        </div>
+      </div>
+      <div className="gl-said">
+        <Face who="RH" tone={2} />
+        <div>
+          <b>
+            Rafi Hakim <small>11:02</small>
+          </b>
+          <span className="gl-voice">
+            <CirclePlay size={14} />
+            <i aria-hidden="true" />
+            {p.voice}
+          </span>
+          <span>{p.voiceText}</span>
+        </div>
+      </div>
+      <div className="gl-compose">
+        {p.msg}
+        <Send size={12} />
+      </div>
+    </div>
+  );
+}
+
+function MeetPane() {
+  const { c } = useCopy();
+  const m = c.meet;
+  return (
+    <div className="gl-meetpane">
+      <div className="gl-shot-title">
+        <div>
+          <b>{m.title}</b>
+          <span>{m.when}</span>
+        </div>
+        <FakeBtn dark>
+          <Send size={12} />
+          {m.recap}
+        </FakeBtn>
+      </div>
+      <div className="gl-shot-tabs">
+        {m.tabs.map((x, i) => (
+          <span key={x} className={i === 0 ? 'on' : ''}>
+            {x}
+            {i === 3 && <i>3</i>}
+          </span>
+        ))}
+      </div>
+      <div className="gl-shot-cols">
+        <div className="gl-shot-col">
+          <div className="gl-shot-card">
+            <b>{m.summary}</b>
+            <p>{m.summaryText}</p>
+          </div>
+          <div className="gl-shot-card">
+            <b>{m.decisions}</b>
+            {m.decided.map((d) => (
+              <span key={d} className="gl-shot-check">
+                <CircleCheck size={12} />
+                {d}
               </span>
             ))}
           </div>
-          <div className="gl-shot-cols">
-            <div className="gl-shot-col">
-              <div className="gl-shot-card">
-                <b>{m.summary}</b>
-                <p>{m.summaryText}</p>
+        </div>
+        <div className="gl-shot-col">
+          <ActionItems compact />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const TONE: Record<string, number> = { JW: 3, DP: 1, RH: 2, SW: 4 };
+function TasksPane() {
+  const { c } = useCopy();
+  const p = c.pic;
+  return (
+    <div className="gl-board">
+      {p.board.map(([col, cards], k) => (
+        <div key={col} className="gl-col">
+          <b>
+            {col} <i>{cards.length}</i>
+          </b>
+          {cards.map(([t, due, who]) => (
+            <div key={t} className="gl-tcard">
+              <b>{t}</b>
+              {k === 1 && <Tag>{p.reviewer}</Tag>}
+              {k === 2 && <Tag tone="blue">{p.needsOk}</Tag>}
+              <div className="gl-tcard-foot">
+                <span className="gl-found">
+                  <CalendarRange size={12} />
+                  {due}
+                </span>
+                <Face who={who} tone={TONE[who]} />
               </div>
-              <div className="gl-shot-card">
-                <b>{m.decisions}</b>
-                {m.decided.map((d) => (
-                  <span key={d} className="gl-shot-check">
-                    <CircleCheck size={12} />
-                    {d}
-                  </span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const FILE_ICONS: LucideIcon[] = [FileText, FolderOpen, Table2];
+function DrivePane() {
+  const { c } = useCopy();
+  const p = c.pic;
+  return (
+    <div className="gl-two">
+      <div className="gl-shot-card">
+        <b className="gl-folder">
+          <FolderOpen size={12} />
+          {p.folder}
+        </b>
+        {p.fileRows.map(([t, s], i) => {
+          const Icon = FILE_ICONS[i];
+          return (
+            <div key={t} className="gl-need">
+              <span className="gl-app-icon">
+                <Icon size={12} />
+              </span>
+              <div>
+                <b>{t}</b>
+                <span>{s}</span>
+              </div>
+              {i === 2 && <Tag tone="blue">Guest</Tag>}
+            </div>
+          );
+        })}
+      </div>
+      <div className="gl-shot-col">
+        <div className="gl-shot-card gl-note">
+          <b>{p.noteT}</b>
+          {p.noteLines.map((l, i) => (
+            <span key={l} className={i === 2 ? 'on' : ''}>
+              {l}
+              {i === 2 && (
+                <FakeBtn dark>
+                  <SquareCheck size={12} />
+                  {p.makeTask}
+                </FakeBtn>
+              )}
+            </span>
+          ))}
+        </div>
+        <div className="gl-shot-card">
+          <b>{p.tableT}</b>
+          <div className="gl-table">
+            {[p.tableCols, ...p.tableRows].map((row, i) => (
+              <div key={row[0]} className={i === 0 ? 'head' : ''}>
+                {row.map((cell) => (
+                  <span key={cell}>{cell}</span>
                 ))}
               </div>
-            </div>
-            <div className="gl-shot-col">
-              <ActionItems compact />
-              <Transcript compact />
-            </div>
+            ))}
           </div>
         </div>
       </div>
@@ -385,30 +637,207 @@ function MeetingsPicture() {
   );
 }
 
-function Hero() {
+function VaultPane() {
   const { c } = useCopy();
+  const p = c.pic;
+  const k = c.clients;
   return (
-    <section className="gl-hero">
-      <div className="gl-wrap gl-hero-in">
-        <div className="gl-hero-text">
-          <span className="gl-chip">
-            {signupsOpen() ? <Gift size={16} aria-hidden="true" /> : <MailOpen size={16} aria-hidden="true" />}
-            {signupsOpen() ? c.hero.chip : c.hero.closedChip}
-          </span>
-          <h1>{c.hero.h}</h1>
-          <p className="gl-lead">{c.hero.p}</p>
-          <div className="gl-actions" data-hero-actions>
-            <StartButton big />
-            <DemoButton big />
+    <div className="gl-two">
+      <div className="gl-shot-card">
+        <b className="gl-folder">
+          <Lock size={12} />
+          Vault
+        </b>
+        {p.vaultRows.map(([t, s], i) => (
+          <div key={t} className="gl-need">
+            <span className="gl-app-icon">
+              <KeyRound size={12} />
+            </span>
+            <div>
+              <b>{t}</b>
+              <span>{s}</span>
+            </div>
+            {i === 2 ? (
+              <span className="gl-code">
+                482 913 <EyeOff size={12} />
+              </span>
+            ) : (
+              <Lock size={12} className="gl-muted" />
+            )}
           </div>
-          <p className="gl-fine">{signupsOpen() ? c.hero.fine : c.hero.closedFine}</p>
+        ))}
+        <small className="gl-logged">
+          <ShieldCheck size={12} />
+          {p.logged}
+        </small>
+      </div>
+      <div className="gl-shot-card gl-portal-mini">
+        <span className="gl-address">
+          <Lock size={12} />
+          portal.rimbagroup.co.id
+        </span>
+        <div className="gl-need">
+          <span className="gl-mini-mark big">R</span>
+          <div>
+            <b>Rimba Group</b>
+            <span>{k.shared}</span>
+          </div>
         </div>
-        <div className="gl-hero-pic">
-          <MeetingsPicture />
+        <small className="gl-label">{k.needs}</small>
+        <div className="gl-need">
+          <span className="gl-app-icon warm">
+            <Receipt size={12} />
+          </span>
+          <div>
+            <b>{k.approveT}</b>
+            <span>{k.approveP}</span>
+          </div>
+          <FakeBtn dark>{k.approve}</FakeBtn>
+        </div>
+        <div className="gl-need">
+          <span className="gl-app-icon blue">
+            <FileText size={12} />
+          </span>
+          <div>
+            <b>{k.briefT}</b>
+            <span>{k.briefP}</span>
+          </div>
+          <FakeBtn>{k.open}</FakeBtn>
         </div>
       </div>
+    </div>
+  );
+}
+
+const PANES: Record<string, () => ReactNode> = { Mail: MailPane, Chat: ChatPane, Meetings: MeetPane, Tasks: TasksPane, Drive: DrivePane, Vault: VaultPane };
+
+/* ---------- the hero: ten tools around the headline that gather into one window as you scroll ---------- */
+
+const TILE_ICONS: Record<string, LucideIcon> = { Mail, Chat: MessagesSquare, Tasks: SquareCheck, Meetings: Video, Calendar, Drive: HardDrive, Notes: NotebookPen, Tables: Table2, Vault: KeyRound, Guests: UserCheck };
+// Where each tile sits, in halves of the ring's width and height: five down each side of the headline.
+const SPOTS: [number, number][] = [
+  [-0.8, -0.92],
+  [-0.98, -0.46],
+  [-1, 0],
+  [-0.98, 0.46],
+  [-0.8, 0.92],
+  [0.8, -0.92],
+  [0.98, -0.46],
+  [1, 0],
+  [0.98, 0.46],
+  [0.8, 0.92],
+];
+
+// Which app in the rail (RAIL10) each tile becomes: the client space lands on Home, where guests' approvals show.
+const LANDS = [1, 2, 4, 5, 3, 6, 7, 8, 9, 0];
+
+/** Wide screens with motion allowed: the hero holds still while the scroll gathers the tiles into one window. */
+function usePinned() {
+  const q = '(min-width: 1024px) and (min-height: 680px) and (prefers-reduced-motion: no-preference)';
+  const [on, setOn] = useState(() => matchMedia(q).matches);
+  useEffect(() => {
+    const mq = matchMedia(q);
+    const ch = () => setOn(mq.matches);
+    mq.addEventListener('change', ch);
+    return () => mq.removeEventListener('change', ch);
+  }, []);
+  return on;
+}
+
+function Hero({ phone }: { phone: boolean }) {
+  const { c } = useCopy();
+  const h = c.hero;
+  const pinned = usePinned();
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!pinned || !el) return;
+    let raf = 0;
+    let gone = false;
+    const paint = () => {
+      const r = el.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)));
+      // Each tile lands on its own app in the window's rail. Measured from layout (offsets ignore the
+      // window's own scale), relative to the window's centre, which is where every tile starts from too.
+      const win = el.querySelector<HTMLElement>('.gl-top-win');
+      const rail = win ? [...win.querySelectorAll<HTMLElement>('.gl-shot-rail span')] : [];
+      const spots = rail.map((sp) => {
+        let x = sp.offsetWidth / 2;
+        let y = sp.offsetHeight / 2;
+        for (let n: HTMLElement | null = sp; n && n !== win; n = n.offsetParent as HTMLElement | null) (x += n.offsetLeft), (y += n.offsetTop);
+        return [x - win!.offsetWidth / 2, y - win!.offsetHeight / 2];
+      });
+      el.querySelectorAll<HTMLElement>('.gl-tile').forEach((t, i) => {
+        const at = spots[LANDS[i]];
+        if (at) t.style.setProperty('--tx', `${at[0]}px`), t.style.setProperty('--ty', `${at[1]}px`);
+      });
+      el.style.setProperty('--p', p.toFixed(4));
+      // The headline's buttons stop taking clicks once they have faded; only touch the class when it changes.
+      if (p > 0.3 !== gone) el.classList.toggle('gathered', (gone = p > 0.3));
+    };
+    const on = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(paint);
+    };
+    paint();
+    addEventListener('scroll', on, { passive: true });
+    addEventListener('resize', on);
+    return () => {
+      cancelAnimationFrame(raf);
+      removeEventListener('scroll', on);
+      removeEventListener('resize', on);
+      el.style.removeProperty('--p');
+      el.classList.remove('gathered');
+    };
+  }, [pinned]);
+  return (
+    <>
+      <section ref={box} className={`gl-top${pinned ? ' pinned' : ''}`}>
+        <div className="gl-top-stage">
+          <div className="gl-top-text">
+            <span className="gl-chip">
+              {signupsOpen() ? <Gift size={16} aria-hidden="true" /> : <MailOpen size={16} aria-hidden="true" />}
+              {signupsOpen() ? h.chip : h.closedChip}
+            </span>
+            <h1>{h.h}</h1>
+            <p className="gl-lead">{h.p}</p>
+            <div className="gl-actions center" data-hero-actions>
+              <StartButton big />
+              <DemoButton big />
+            </div>
+            <p className="gl-fine">{signupsOpen() ? h.fine : h.closedFine}</p>
+          </div>
+          <ul className="gl-orbit" aria-label={h.h}>
+            {h.ring.map(([app, job, was], i) => {
+              const Icon = TILE_ICONS[app];
+              const [x, y] = SPOTS[i];
+              return (
+                <li key={app} className="gl-tile" style={{ ['--x' as string]: x, ['--y' as string]: y, ['--i' as string]: i }}>
+                  <span className="gl-tile-icon" aria-hidden="true">
+                    <Icon size={16} />
+                  </span>
+                  <span>
+                    <b>{job}</b>
+                    <small>
+                      {h.instead} {was}
+                    </small>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {!phone && (
+            <div className="gl-top-win">
+              <Win app="Home">
+                <HomePane />
+              </Win>
+              <p className="gl-merged">{h.merged}</p>
+            </div>
+          )}
+        </div>
+      </section>
       <Proof />
-    </section>
+    </>
   );
 }
 
@@ -475,177 +904,195 @@ function ActionItems({ compact }: { compact?: boolean }) {
   );
 }
 
-function Transcript({ compact }: { compact?: boolean }) {
-  const { c } = useCopy();
-  return (
-    <div className={`gl-card gl-transcript${compact ? ' compact' : ''}`}>
-      <div className="gl-card-head">
-        <b>{c.note.transcript}</b>
-        <span className="gl-muted">{c.note.langs}</span>
-      </div>
-      <div className="gl-said">
-        <Face who="DP" tone={1} />
-        <div>
-          <b>
-            Dina Pratama <small>10:12</small>
-          </b>
-          <span>Untuk launch kita mundur ke 8 Januari ya, biar QA aman.</span>
-        </div>
-      </div>
-      <div className="gl-said">
-        <Face who="SW" tone={4} />
-        <div>
-          <b>
-            Sari Wulandari, Lestari Coffee <small>10:13</small>
-          </b>
-          <span>Okay, tapi menu photos harus ready by Friday.</span>
-        </div>
-      </div>
-    </div>
-  );
-}
+/* ---------- what it replaces: the text scrolls, the window beside it switches apps ---------- */
 
-function Notetaker() {
+const SWAP_ICONS: Record<string, LucideIcon> = { Mail, Chat: MessagesSquare, Meetings: Video, Tasks: SquareCheck, Drive: HardDrive, Vault: KeyRound };
+
+function Swap({ phone }: { phone: boolean }) {
   const { c } = useCopy();
-  const n = c.note;
+  const s = c.swap;
+  const [on, setOn] = useState(0);
+  const list = useRef<HTMLOListElement>(null);
+  const side = !phone && matchMedia('(min-width: 1024px)').matches;
+  useEffect(() => {
+    const el = list.current;
+    if (!el || !side) return;
+    // The step crossing the middle of the screen picks the app in the window.
+    const io = new IntersectionObserver(
+      (es) => es.forEach((e) => e.isIntersecting && setOn(Number((e.target as HTMLElement).dataset.i))),
+      { rootMargin: '-45% 0px -45% 0px' },
+    );
+    el.querySelectorAll('li').forEach((li) => io.observe(li));
+    return () => io.disconnect();
+  }, [side]);
   return (
-    <section id="notetaker" className="gl-sec">
-      <div className="gl-wrap gl-split">
-        <div className="gl-split-text">
-          <Head h={n.h} p={n.p} />
-          <Points list={n.points as [string, string][]} icons={[Video, Languages, ListChecks, Send]} />
-          <div className="gl-actions">
-            <StartButton />
-            <a className="gl-link" href={DEMO_MEETING}>
-              {n.demo}
-              <ArrowRight size={14} aria-hidden="true" />
-            </a>
+    <section id="replaces" className="gl-sec gl-swap">
+      <div className="gl-wrap">
+        <Head h={s.h} p={s.p} />
+      </div>
+      <div className={`gl-wrap gl-swap-in${side ? ' side' : ''}`}>
+        <ol ref={list} className="gl-swap-steps">
+          {s.steps.map(([app, h, p, was], i) => {
+            const Icon = SWAP_ICONS[app];
+            const Pane = PANES[app];
+            return (
+              <li key={app} data-i={i} className={side && i === on ? 'on' : ''}>
+                <span className="gl-kicker">
+                  <span className="gl-tile-icon" aria-hidden="true">
+                    <Icon size={16} />
+                  </span>
+                  {app}
+                </span>
+                <h3>{h}</h3>
+                <p>{p}</p>
+                <div className="gl-was">
+                  <span>{s.replaces}</span>
+                  {was.map((w) => (
+                    <span key={w} className="gl-was-pill">
+                      {w}
+                    </span>
+                  ))}
+                </div>
+                {!side && (
+                  <div className="gl-swap-mini gl-shot" aria-hidden="true">
+                    <Pane />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        {side && (
+          <div className="gl-swap-pic">
+            <Win app={s.steps[on][0]}>
+              <div className="gl-panes">
+                {s.steps.map(([app], i) => {
+                  const Pane = PANES[app];
+                  return (
+                    <div key={app} className={`gl-pane${i === on ? ' on' : ''}`}>
+                      <Pane />
+                    </div>
+                  );
+                })}
+              </div>
+            </Win>
           </div>
-        </div>
-        <div className="gl-split-pic gl-stack" aria-hidden="true">
-          <div className="gl-card gl-join">
-            <span className="gl-join-icon">
-              <Video size={16} />
-            </span>
-            <div>
-              <b>{n.joinT}</b>
-              <span>{n.joinP}</span>
-            </div>
-            <Tag tone="blue">{n.joinTag}</Tag>
-          </div>
-          <ActionItems />
-          <Transcript />
-        </div>
+        )}
       </div>
     </section>
   );
 }
 
-/* ---------- 10.3 apps ---------- */
+/* ---------- how the pieces fit: one project gets the call, the email and the client's yes ---------- */
 
-const APP_ICONS: Record<string, LucideIcon> = { Mail, Chat: MessagesSquare, Meetings: Video, Tasks: SquareCheck, Calendar, Tables: Table2, Projects: Building2, Drive: HardDrive, Notes: NotebookPen, Home: House, People: Users, Vault: KeyRound };
-const GRID = ['Home', 'Mail', 'Chat', 'Calendar', 'Tasks', 'Meetings', 'Projects', 'Notes', 'Drive', 'Tables', 'People', 'Vault'];
-
-function QuickAdd() {
+const FOUND_ICONS: LucideIcon[] = [Building2, Video, FileText, Mail];
+function Together() {
   const { c } = useCopy();
-  const a = c.apps;
-  return (
-    <div className="gl-card gl-quick" aria-hidden="true">
-      <b className="gl-card-title">{a.quickH}</b>
-      <span className="gl-muted">{a.quickP}</span>
-      <div className="gl-quick-field">
-        <Plus size={14} />
-        Kirim invoice ke Lestari besok jam 3 sore @Dina
+  const t = c.together;
+  const n = c.note;
+  const k = c.clients;
+  const faces: [string, number][] = [['DP', 1], ['RH', 2], ['JW', 3]];
+  const minis: ReactNode[] = [
+    <>
+      <div className="gl-row">
+        <span className="gl-app-icon blue">
+          <Video size={14} />
+        </span>
+        <div>
+          <b>{t.meetT}</b>
+          <span>{t.meetP}</span>
+        </div>
+        <Tag tone="ok">{t.tasksMade}</Tag>
       </div>
-      <div className="gl-quick-foot">
-        <span className="gl-found">
-          <Calendar size={12} />
-          {a.quickWhen}
-        </span>
-        <span className="gl-found">
-          <Building2 size={12} />
-          Lestari Coffee
-        </span>
-        <span className="gl-found">
-          <User size={12} />
-          Dina Pratama
-        </span>
-        <FakeBtn dark>{a.quickAdd}</FakeBtn>
-      </div>
-    </div>
-  );
-}
-
-function Apps({ phone }: { phone: boolean }) {
-  const { c } = useCopy();
-  const a = c.apps;
-  return (
-    <section id="apps" className="gl-sec">
-      <div className="gl-wrap">
-        <Head h={a.h} p={a.p} />
-        {phone ? (
-          <ul className="gl-grid" aria-label={a.h}>
-            {GRID.map((name) => {
-              const Icon = APP_ICONS[name];
-              return (
-                <li key={name}>
-                  <span className="gl-grid-icon" aria-hidden="true">
-                    <Icon size={16} />
-                  </span>
-                  {name}
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <div className="gl-groups">
-            {a.groups.map(([h, apps]) => (
-              <div key={h} className="gl-card gl-group">
-                <b className="gl-card-title">{h}</b>
-                {apps.map(([name, line]) => {
-                  const Icon = APP_ICONS[name];
-                  return (
-                    <div key={name} className="gl-app">
-                      <span className="gl-app-icon" aria-hidden="true">
-                        <Icon size={14} />
-                      </span>
-                      <div>
-                        <b>{name}</b>
-                        <span>{line}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
+      {n.items.map(([title, sub], i) => (
+        <div key={title} className="gl-item">
+          <span className="gl-ring" />
+          <div>
+            <b>{title}</b>
+            <span>{sub}</span>
           </div>
-        )}
-        <div className="gl-pair">
-          <QuickAdd />
-          {!phone && (
-            <div className="gl-card gl-vault" aria-hidden="true">
-              <b className="gl-card-title">{a.vaultH}</b>
-              <span className="gl-muted">{a.vaultP}</span>
-              {a.vault.map(([t, s], i) => (
-                <div key={t} className="gl-row">
-                  <span className="gl-app-icon">
-                    <KeyRound size={14} />
-                  </span>
-                  <div>
-                    <b>{t}</b>
-                    <span>{s}</span>
-                  </div>
-                  {i === 0 ? (
-                    <span className="gl-code">
-                      482 913 <EyeOff size={14} />
-                    </span>
-                  ) : (
-                    <Lock size={14} className="gl-muted" />
-                  )}
-                </div>
-              ))}
+          <Face who={faces[i][0]} tone={faces[i][1]} />
+        </div>
+      ))}
+    </>,
+    <>
+      <div className="gl-said">
+        <Face who="SW" tone={4} />
+        <div>
+          <b>
+            {t.mailFrom} <small>09:12</small>
+          </b>
+          <span>{t.mailText}</span>
+        </div>
+      </div>
+      <div className="gl-todo">
+        <Lightbulb size={14} />
+        <span>
+          <b>{t.todoFound}</b> {t.todoT}. {t.todoDue}.
+        </span>
+        <FakeBtn dark>{t.add}</FakeBtn>
+      </div>
+    </>,
+    <>
+      <div className="gl-row">
+        <span className="gl-app-icon warm">
+          <Receipt size={14} />
+        </span>
+        <div>
+          <b>{k.approveT}</b>
+          <span>{k.approveP}</span>
+        </div>
+        <FakeBtn dark>{k.approve}</FakeBtn>
+      </div>
+      <div className="gl-row">
+        <span className="gl-app-icon blue">
+          <FileText size={14} />
+        </span>
+        <div>
+          <b>{k.briefT}</b>
+          <span>{k.briefP}</span>
+        </div>
+        <FakeBtn>{k.open}</FakeBtn>
+      </div>
+    </>,
+    <>
+      <div className="gl-ask-field gl-find">
+        <Search size={14} />
+        <b>{t.searchQ}</b>
+        <kbd>Ctrl K</kbd>
+      </div>
+      {t.found.map(([title, kind], i) => {
+        const Icon = FOUND_ICONS[i];
+        return (
+          <div key={title} className="gl-row">
+            <span className="gl-app-icon">
+              <Icon size={14} />
+            </span>
+            <div>
+              <b>{title}</b>
             </div>
-          )}
+            <span className="gl-muted">{kind}</span>
+          </div>
+        );
+      })}
+    </>,
+  ];
+  return (
+    <section id="together" className="gl-sec">
+      <div className="gl-wrap">
+        <Head h={t.h} p={t.p} />
+        <div className="gl-fits">
+          {t.cards.map(([h, p], i) => (
+            <div key={h} className="gl-card gl-fit">
+              <div className="gl-fit-pic" aria-hidden="true">
+                <div className="gl-fit-ui">{minis[i]}</div>
+              </div>
+              <div className="gl-fit-text">
+                <h3>{h}</h3>
+                <p>{p}</p>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </section>
@@ -718,85 +1165,6 @@ function AI() {
   );
 }
 
-/* ---------- 10.5 clients and guests ---------- */
-
-function Clients() {
-  const { c } = useCopy();
-  const k = c.clients;
-  const brand = rp(ADDONS.branding.price);
-  const points = k.points.map(([h, p]) => [h, typeof p === 'function' ? p(brand) : p] as [string, string]);
-  return (
-    <section id="clients" className="gl-sec">
-      <div className="gl-wrap gl-split">
-        <div className="gl-split-text">
-          <Head h={k.h} p={k.p} />
-          <Points list={points} icons={[UserCheck, CircleCheck, MessagesSquare, Palette]} />
-        </div>
-        <div className="gl-split-pic gl-stack" aria-hidden="true">
-          <div className="gl-card gl-portal">
-            <span className="gl-address">
-              <Lock size={12} />
-              portal.rimbagroup.co.id
-            </span>
-            <div className="gl-row">
-              <span className="gl-mini-mark big">R</span>
-              <div>
-                <b>Rimba Group</b>
-                <span>{k.shared}</span>
-              </div>
-            </div>
-            <small className="gl-label">{k.needs}</small>
-            <div className="gl-row">
-              <span className="gl-app-icon warm">
-                <Receipt size={14} />
-              </span>
-              <div>
-                <b>{k.approveT}</b>
-                <span>{k.approveP}</span>
-              </div>
-              <FakeBtn dark>{k.approve}</FakeBtn>
-            </div>
-            <div className="gl-row">
-              <span className="gl-app-icon blue">
-                <FileText size={14} />
-              </span>
-              <div>
-                <b>{k.briefT}</b>
-                <span>{k.briefP}</span>
-              </div>
-              <FakeBtn>{k.open}</FakeBtn>
-            </div>
-          </div>
-          <div className="gl-card gl-chan">
-            <div className="gl-card-head">
-              <b>#lestari-coffee</b>
-              <Tag>{k.guests}</Tag>
-            </div>
-            <div className="gl-said">
-              <Face who="SW" tone={4} />
-              <div>
-                <b>
-                  Sari Wulandari <Tag>WhatsApp</Tag> <small>10:24</small>
-                </b>
-                <span>Mas, foto menunya bisa dikirim Jumat ya?</span>
-              </div>
-            </div>
-            <div className="gl-said">
-              <Face who="DP" tone={1} />
-              <div>
-                <b>
-                  Dina Pratama <small>10:31</small>
-                </b>
-                <span>Bisa. Jumat pagi kami kirim.</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 /* ---------- 10.6 keep or move your email ---------- */
 
 function Email() {
@@ -804,7 +1172,7 @@ function Email() {
   const e = c.email;
   const importIcons: LucideIcon[] = [Hash, HardDrive, SquareKanban, Mail];
   return (
-    <section id="email" className="gl-sec">
+    <section id="move" className="gl-sec">
       <div className="gl-wrap">
         <Head h={e.h} p={e.p} center />
         <div className="gl-pair" aria-hidden="true">
@@ -1021,12 +1389,13 @@ function Pricing({ phone }: { phone: boolean }) {
 function Faq({ phone }: { phone: boolean }) {
   const { c } = useCopy();
   const q = c.faq;
-  const qa = q.qa.map(([h, a], i) => [h, i === 12 && !caps.desktopUrl ? q.appsNoDesktop : a] as [string, string]);
+  const qa = q.qa.map(([h, a], i) => [h, i === 13 && !caps.desktopUrl ? q.appsNoDesktop : a] as [string, string]);
   const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
   const [all, setAll] = useState(false);
+  const half = Math.ceil(qa.length / 2);
   const toggle = (i: number) => setOpen((s) => (s.has(i) ? new Set([...s].filter((x) => x !== i)) : new Set([...s, i])));
   const answer = (i: number, a: string) =>
-    i === 13 ? (
+    i === 14 ? (
       <>
         {a}{' '}
         <a href={GITHUB} target="_blank" rel="noreferrer">
@@ -1050,7 +1419,7 @@ function Faq({ phone }: { phone: boolean }) {
         {phone ? (
           <div className="gl-card gl-faq-list">
             {qa.map(([h, a], i) => (
-              <div key={h} className={`gl-qa fold-wrap${i >= 7 && !all ? ' gone' : ''}`} id={i === 8 ? 'faq-vault' : undefined}>
+              <div key={h} className={`gl-qa fold-wrap${i >= 7 && !all ? ' gone' : ''}`} id={i === 9 ? 'faq-vault' : undefined}>
                 <h3>
                   <button type="button" aria-expanded={open.has(i)} onClick={() => toggle(i)}>
                     {h}
@@ -1071,12 +1440,12 @@ function Faq({ phone }: { phone: boolean }) {
           </div>
         ) : (
           <div className="gl-faq-cols">
-            {[qa.slice(0, 7), qa.slice(7)].map((col, k) => (
+            {[qa.slice(0, half), qa.slice(half)].map((col, k) => (
               <div key={k} className="gl-card gl-faq-list">
                 {col.map(([h, a], j) => (
-                  <div key={h} className="gl-qa" id={k * 7 + j === 8 ? 'faq-vault' : undefined}>
+                  <div key={h} className="gl-qa" id={k * half + j === 9 ? 'faq-vault' : undefined}>
                     <h3>{h}</h3>
-                    <p>{answer(k * 7 + j, a)}</p>
+                    <p>{answer(k * half + j, a)}</p>
                   </div>
                 ))}
               </div>
@@ -1122,8 +1491,8 @@ function Footer() {
           </div>
           <div>
             <b>{f.product}</b>
-            <a href="#notetaker">{c.nav.notetaker}</a>
-            <a href="#apps">{c.nav.apps}</a>
+            <a href="#replaces">{c.nav.replaces}</a>
+            <a href="#together">{c.nav.together}</a>
             <a href="#ai">{c.nav.ai}</a>
             <a href="#pricing">{c.nav.pricing}</a>
             <a href={DEMO}>{f.demo}</a>
@@ -1176,12 +1545,11 @@ function Page() {
     <>
       <Nav />
       <main>
-        <Hero />
-        <Notetaker />
-        <Apps phone={phone} />
-        <AI />
-        <Clients />
+        <Hero phone={phone} />
+        <Swap phone={phone} />
+        <Together />
         <Email />
+        <AI />
         <Pricing phone={phone} />
         <Faq phone={phone} />
         <Final />
