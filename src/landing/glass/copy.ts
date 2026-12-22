@@ -5,12 +5,12 @@ import type { Lang } from '../i18n';
 
 const en = {
   title: 'Sprint2go, one app instead of ten for email, chat, tasks, meetings and files',
-  nav: { replaces: 'What it replaces', together: 'How it fits', move: 'Moving in', ai: 'AI', pricing: 'Pricing', faq: 'FAQ', signin: 'Sign in', open: 'Open the menu', close: 'Close the menu', lang: 'Language' },
+  nav: { replaces: 'What it replaces', together: 'How it connects', move: 'Moving in', ai: 'AI', pricing: 'Pricing', faq: 'FAQ', signin: 'Sign in', open: 'Open the menu', close: 'Close the menu', lang: 'Language' },
   cta: { startFree: 'Start free', start: 'Start free trial', demo: 'Try the live demo', stickyH: '14 days free', stickyP: 'No card needed.' },
   hero: {
-    chip: '14 days of Studio with AI included. No card.',
+    chip: 'Free for 14 days, with AI and every app. No card.',
     h: 'One app instead of ten.',
-    p: 'Sprint2go puts your email, chat, tasks, meeting notes, calendar, files, docs, trackers, passwords and client space in one app. One sign-in, one search and one bill in rupiah.',
+    p: 'Sprint2go puts your email, chat, tasks, meeting notes, calendar, files, docs, trackers, passwords and client space in one app. You get one sign-in, one search and one bill in rupiah.',
     instead: 'instead of',
     ring: [
       ['Mail', 'Email', 'Gmail, Outlook'],
@@ -47,15 +47,17 @@ const en = {
   },
   swap: {
     h: 'Here is what you can cancel.',
-    p: 'Each part of Sprint2go does the job of a tool you pay for today.',
+    p: 'Each of these six apps does the job of a tool you pay for today.',
     replaces: 'Replaces',
+    next: 'Keep scrolling to see {app}.',
+    last: 'Keep scrolling to see how they connect.',
     steps: [
-      ['Mail', 'Email on your own domain, without per‑person licences.', 'We host your domain’s mail, or you keep Google Workspace or Microsoft 365 and work from here. Shared inboxes, send later and snooze, and it still works in iPhone Mail and Outlook.', ['Gmail', 'Outlook', 'Front']],
-      ['Chat', 'Chat per project, with clients and partners in the room.', 'Channels, threads, voice notes and huddles. Clients join shared channels for free, and their WhatsApp Business messages land in the same project.', ['Slack', 'WhatsApp groups']],
-      ['Meetings', 'A notetaker writes your meeting notes.', 'A notetaker joins your Google Meet and Zoom calls, writes the notes in Indonesian or English, and files every action item as a task with an owner and a date.', ['Otter', 'Fireflies']],
-      ['Tasks', 'Tasks, boards and approvals in one list.', 'Briefs with one owner and a goal, repeating tasks, a review step before work counts as done, and quick add that understands “besok jam 3”.', ['Asana', 'Trello', 'ClickUp']],
-      ['Drive', 'Files, docs and trackers next to the work.', 'A folder for every project, notes where a line becomes a task, and tables with views, formulas and automations.', ['Google Drive', 'Notion', 'Airtable']],
-      ['Vault', 'Shared logins, and a free space for guests.', 'The Vault keeps team logins and 2FA codes end-to-end encrypted. Clients get their own free space to approve work, with your logo on it.', ['1Password', 'Client portals']],
+      ['Mail', 'Email runs on your domain, with no per‑person licences.', 'We host your domain’s mail, or you keep Google Workspace or Microsoft 365 and work from here. Shared inboxes, snooze and send later are built in, and iPhone Mail and Outlook still work.', ['Gmail', 'Outlook', 'Front']],
+      ['Chat', 'Every project has its own chat, with clients in it.', 'Use channels, threads, voice notes and huddles. Clients join shared channels for free, and their WhatsApp Business messages land in the same project.', ['Slack', 'WhatsApp groups']],
+      ['Meetings', 'A notetaker writes your meeting notes.', 'A notetaker joins your Google Meet and Zoom calls, writes notes in Indonesian or English, turns action items into tasks with owners and dates, and drafts a recap for everyone there.', ['Otter', 'Fireflies']],
+      ['Tasks', 'Every task, board and approval sits in one list.', 'Give each brief one owner and a goal, repeat tasks, and add a review step before work counts as done. Quick add understands dates like “besok jam 3”.', ['Asana', 'Trello', 'ClickUp']],
+      ['Drive', 'Files, docs and trackers sit next to the work.', 'Every project gets its own folder, made for you. In notes, any line can become a task. Tables have views, formulas and automations, like Airtable.', ['Google Drive', 'Notion', 'Airtable']],
+      ['Vault', 'Team logins stay safe, and clients get a free space.', 'The Vault keeps team logins and 2FA codes end-to-end encrypted. Clients get their own free space to approve work, and your logo can go on it as an add-on.', ['1Password', 'Client portals']],
     ] as [string, string, string, string[]][],
   },
   pic: {
@@ -161,7 +163,7 @@ const en = {
       ['DP', 1, 'Dina Pratama', '09:40', 'Warmer fifth one is in Drive. I made a task for the final export.'],
     ] as [string, number, string, string, string][],
     meetings: 'Meetings',
-    meetNav: ['Upcoming', 'Tasks from meetings'],
+    meetNav: ['Upcoming', 'Action items'],
     meetFoldersH: 'Folders',
     meetFolders: ['Lestari Coffee', 'Kopi Senja', 'Rimba Group'],
     upcomingH: 'Upcoming',
@@ -199,7 +201,7 @@ const en = {
     newLogin: 'New login',
     vaultNav: ['All logins', 'Shared with me', 'Lestari Coffee', 'Rimba Group'],
     allLogins: 'All logins',
-    users: ['sari@lestaricoffee.id', 'ads@rimba.co.id', 'lestaricoffee'],
+    users: ['sari@lestaricoffee.id', 'ads@rimba.co.id', 'lestaricoffee', 'kopisenja.seller'],
     guestsH: 'Guests can see',
     guestsP: 'Lestari Coffee sees its own tasks, files and approvals, and nothing else.',
   },
@@ -207,10 +209,10 @@ const en = {
     h: 'Every app works on the same projects.',
     p: 'Separate apps make you copy and paste between them. In Sprint2go an email, a call and a client’s yes all land on the same project.',
     cards: [
-      ['A call becomes tasks.', 'The notetaker files every action item under the project, with an owner and a date.'],
-      ['An email becomes a to-do.', 'Sprint2go spots the ask in an email and offers to add it, due when the sender said.'],
-      ['Clients approve on the work itself.', 'A budget, a brief or a design gets a yes or a comment on the task, not in a long thread.'],
-      ['One search finds all of it.', 'Press Ctrl K to jump to any project, task, person, file or email, or to ask AI.'],
+      ['A call becomes tasks with owners.', 'The notetaker files every action item under the project, with an owner and a date.'],
+      ['An email becomes a to-do with a date.', 'Sprint2go spots the ask in an email and offers to add it, with the date the sender asked for.'],
+      ['A client approves on the task itself.', 'A budget, a brief or a design gets a yes or a comment on the task, not in a long thread.'],
+      ['One search finds work across every app.', 'Press Ctrl K to jump to any project, task, person, file or email, or to ask AI.'],
     ] as [string, string][],
     meetT: 'Weekly sync with Lestari Coffee',
     meetP: 'Ended 10:47. 3 action items.',
@@ -230,8 +232,8 @@ const en = {
     ] as [string, string][],
   },
   proof: {
-    h: 'Works with the meetings, email and AI you already use.',
-    facts: ['Made for the teams at Elkiya Group first.', 'Prices in rupiah.', 'Every screen in English and Bahasa Indonesia.', 'Open source parts on GitHub.'],
+    h: 'Sprint2go works with the meeting, email, chat and AI apps you already use.',
+    facts: ['Built for Elkiya Group’s own teams first.', 'You pay in rupiah, monthly or yearly.', 'Every screen is in English and Indonesian.', 'Parts of the code are open on GitHub.'],
   },
   note: {
     h: 'Your team never writes meeting notes again.',
@@ -260,13 +262,13 @@ const en = {
     langs: 'Indonesian and English',
   },
   ai: {
-    h: 'Ask AI answers from your own mail, meetings and tasks.',
+    h: 'Ask a question and AI answers from your own mail, meetings and tasks.',
     p: 'Ask in Indonesian or English and get an answer with links to where it came from. It also works from inside Claude and ChatGPT.',
     points: [
       ['Ask about a client, a channel or a meeting.', 'Each answer links to the email, call or task it came from.'],
-      ['Brain dump turns what is on your mind into tasks.', 'Owners and dates are filled in for you.'],
-      ['Sprint2go finds to-dos in email and sums up long threads.', 'It also catches you up on busy channels.'],
-      ['AI included, or your own keys.', 'Share one allowance, or use your own keys with a monthly cap.'],
+      ['Brain dump turns what is on your mind into tasks.', 'Owners and dates are filled in, ready for you to check.'],
+      ['It finds to-dos in email and sums up long threads.', 'It also catches you up on busy channels with a summary.'],
+      ['Use the AI we include, or bring your own keys.', 'Share one allowance, or set a monthly cap on your own keys.'],
     ],
     ask: 'Ask AI',
     q: 'What did Lestari Coffee approve this month?',
@@ -300,7 +302,7 @@ const en = {
   },
   email: {
     h: 'Move in without losing anything.',
-    p: 'Keep Gmail or Outlook, or move your email here; you can change your mind later. Work in Slack, Trello and Google comes with you.',
+    p: 'Keep Gmail or Outlook, move your email here, or mix both. Your work in Slack, Trello, Google Drive and Gmail comes with you.',
     keepH: 'Keep Google Workspace or Microsoft 365.',
     keepP: 'Mail stays at Google or Microsoft. A copy comes here, and you reply as yourself.',
     keep: [
@@ -316,7 +318,7 @@ const en = {
     ],
     verified: 'Verified',
     done: 'Done',
-    importH: 'Bring your old tools. See a preview first, and undo for 24 hours.',
+    importH: 'Bring your work from your old tools. See a preview first, and undo for 24 hours.',
     imports: [
       ['Slack', 'Channels, threads and reactions.'],
       ['Google Drive', 'Folders and files, kept in order.'],
@@ -422,9 +424,9 @@ const id: Copy = {
   nav: { replaces: 'Yang digantikan', together: 'Cara terhubung', move: 'Pindah ke sini', ai: 'AI', pricing: 'Harga', faq: 'FAQ', signin: 'Masuk', open: 'Buka menu', close: 'Tutup menu', lang: 'Bahasa' },
   cta: { startFree: 'Mulai gratis', start: 'Coba gratis', demo: 'Coba demo langsung', stickyH: '14 hari gratis', stickyP: 'Tanpa kartu.' },
   hero: {
-    chip: '14 hari Studio dengan AI. Tanpa kartu.',
+    chip: 'Gratis 14 hari, dengan AI dan semua aplikasi. Tanpa kartu.',
     h: 'Satu aplikasi, bukan sepuluh.',
-    p: 'Sprint2go menyatukan email, chat, tugas, catatan rapat, kalender, file, dokumen, tracker, password, dan ruang klien dalam satu aplikasi. Satu login, satu pencarian, dan satu tagihan dalam rupiah.',
+    p: 'Sprint2go menyatukan email, chat, tugas, catatan rapat, kalender, file, dokumen, tracker, password, dan ruang klien dalam satu aplikasi. Anda cukup punya satu login, satu pencarian, dan satu tagihan dalam rupiah.',
     instead: 'pengganti',
     ring: [
       ['Mail', 'Email', 'Gmail, Outlook'],
@@ -460,15 +462,17 @@ const id: Copy = {
   },
   swap: {
     h: 'Ini langganan yang bisa Anda hentikan.',
-    p: 'Setiap bagian Sprint2go mengerjakan tugas satu aplikasi yang Anda bayar hari ini.',
-    replaces: 'Pengganti',
+    p: 'Enam aplikasi ini masing-masing menggantikan satu aplikasi yang Anda bayar sekarang.',
+    replaces: 'Menggantikan',
+    next: 'Gulir terus untuk melihat {app}.',
+    last: 'Gulir terus untuk melihat cara semuanya terhubung.',
     steps: [
-      ['Mail', 'Email di domain sendiri, tanpa lisensi per orang.', 'Kami meng-host email domain Anda, atau Anda tetap pakai Google Workspace atau Microsoft 365 dan bekerja dari sini. Inbox bersama, kirim nanti, dan tunda, dan tetap bisa dibuka di iPhone Mail dan Outlook.', ['Gmail', 'Outlook', 'Front']],
-      ['Chat', 'Chat per proyek, dengan klien dan partner di dalamnya.', 'Channel, thread, voice note, dan huddle. Klien gabung ke channel bersama secara gratis, dan pesan WhatsApp Business mereka masuk ke proyek yang sama.', ['Slack', 'Grup WhatsApp']],
-      ['Meetings', 'Notetaker menulis catatan rapat Anda.', 'Notetaker ikut ke panggilan Google Meet dan Zoom Anda, menulis catatan dalam bahasa Indonesia atau Inggris, dan menyimpan setiap action item sebagai tugas dengan penanggung jawab dan tenggat.', ['Otter', 'Fireflies']],
-      ['Tasks', 'Tugas, board, dan persetujuan dalam satu daftar.', 'Brief dengan satu penanggung jawab dan tujuan, tugas berulang, tahap review sebelum pekerjaan dianggap selesai, dan tambah cepat yang paham “besok jam 3”.', ['Asana', 'Trello', 'ClickUp']],
-      ['Drive', 'File, dokumen, dan tracker di samping pekerjaannya.', 'Folder untuk setiap proyek, catatan yang barisnya bisa jadi tugas, dan tabel dengan tampilan, rumus, dan otomatisasi.', ['Google Drive', 'Notion', 'Airtable']],
-      ['Vault', 'Login bersama, dan ruang gratis untuk tamu.', 'Vault menyimpan login tim dan kode 2FA dengan enkripsi end-to-end. Klien mendapat ruang gratis sendiri untuk menyetujui pekerjaan, dengan logo Anda.', ['1Password', 'Portal klien']],
+      ['Mail', 'Email Anda memakai domain sendiri, tanpa lisensi per orang.', 'Kami meng-host email domain Anda, atau Anda tetap pakai Google Workspace atau Microsoft 365 dan bekerja dari sini. Inbox bersama, tunda, dan kirim nanti sudah ada, dan email tetap bisa dibuka di iPhone Mail dan Outlook.', ['Gmail', 'Outlook', 'Front']],
+      ['Chat', 'Setiap proyek punya chat sendiri, dengan klien di dalamnya.', 'Pakai channel, thread, voice note, dan huddle. Klien gabung ke channel bersama secara gratis, dan pesan WhatsApp Business mereka masuk ke proyek yang sama.', ['Slack', 'Grup WhatsApp']],
+      ['Meetings', 'Notetaker menulis catatan rapat Anda.', 'Notetaker ikut ke Google Meet dan Zoom, mencatat dalam bahasa Indonesia atau Inggris, mengubah action item jadi tugas dengan penanggung jawab dan tenggat, lalu menyiapkan rekap untuk peserta.', ['Otter', 'Fireflies']],
+      ['Tasks', 'Semua tugas, board, dan persetujuan ada di satu daftar.', 'Beri setiap brief satu penanggung jawab dan tujuan, buat tugas berulang, dan tambahkan tahap review sebelum pekerjaan dianggap selesai. Tambah cepat paham tanggal seperti “besok jam 3”.', ['Asana', 'Trello', 'ClickUp']],
+      ['Drive', 'File, dokumen, dan tracker ada di samping pekerjaannya.', 'Setiap proyek otomatis punya folder sendiri. Di catatan, baris mana pun bisa langsung jadi tugas. Tabel punya tampilan, rumus, dan otomatisasi seperti di Airtable.', ['Google Drive', 'Notion', 'Airtable']],
+      ['Vault', 'Login tim tersimpan aman, dan klien dapat ruang gratis.', 'Vault menyimpan login tim dan kode 2FA dengan enkripsi end-to-end. Klien mendapat ruang gratis sendiri untuk menyetujui pekerjaan, dan logo Anda bisa dipasang sebagai add-on.', ['1Password', 'Portal klien']],
     ] as [string, string, string, string[]][],
   },
   pic: {
@@ -537,7 +541,7 @@ const id: Copy = {
       ['Instagram, Lestari Coffee', 'Kode berganti setiap 30 detik.'],
       ['Shopee Seller, Kopi Senja', 'Dibagikan ke Rafi.'],
     ] as [string, string][],
-    logged: 'Setiap kali dibuka, tercatat.',
+    logged: 'Setiap kali dibuka, tercatat di log.',
   },
   win: {
     homeSub: '4 hal perlu Anda. Berikutnya: Weekly sync pukul 10.00.',
@@ -612,7 +616,7 @@ const id: Copy = {
     newLogin: 'Login baru',
     vaultNav: ['Semua login', 'Dibagikan ke saya', 'Lestari Coffee', 'Rimba Group'],
     allLogins: 'Semua login',
-    users: ['sari@lestaricoffee.id', 'ads@rimba.co.id', 'lestaricoffee'],
+    users: ['sari@lestaricoffee.id', 'ads@rimba.co.id', 'lestaricoffee', 'kopisenja.seller'],
     guestsH: 'Yang dilihat tamu',
     guestsP: 'Lestari Coffee hanya melihat tugas, file dan persetujuannya sendiri.',
   },
@@ -620,10 +624,10 @@ const id: Copy = {
     h: 'Semua aplikasi bekerja di proyek yang sama.',
     p: 'Aplikasi yang terpisah membuat Anda copy-paste di antaranya. Di Sprint2go, email, panggilan, dan persetujuan klien masuk ke proyek yang sama.',
     cards: [
-      ['Panggilan jadi tugas.', 'Notetaker menyimpan setiap action item di proyeknya, lengkap dengan penanggung jawab dan tenggat.'],
-      ['Email jadi to-do.', 'Sprint2go menemukan permintaan di email dan menawarkan untuk menambahkannya, dengan tenggat sesuai kata pengirim.'],
-      ['Klien menyetujui langsung di pekerjaannya.', 'Budget, brief, atau desain mendapat persetujuan atau komentar di tugasnya, bukan di thread panjang.'],
-      ['Satu pencarian menemukan semuanya.', 'Tekan Ctrl K untuk membuka proyek, tugas, orang, file, atau email mana pun, atau bertanya ke AI.'],
+      ['Rapat jadi tugas dengan penanggung jawab.', 'Notetaker menyimpan setiap action item di proyeknya, lengkap dengan penanggung jawab dan tenggat.'],
+      ['Email jadi to-do dengan tenggatnya.', 'Sprint2go menemukan permintaan di email dan menawarkan untuk menambahkannya, dengan tenggat sesuai kata pengirim.'],
+      ['Klien menyetujui langsung di tugasnya.', 'Budget, brief, atau desain mendapat persetujuan atau komentar di tugasnya, bukan di thread panjang.'],
+      ['Satu pencarian menemukan semua pekerjaan.', 'Tekan Ctrl K untuk membuka proyek, tugas, orang, file, atau email mana pun, atau bertanya ke AI.'],
     ] as [string, string][],
     meetT: 'Weekly sync dengan Lestari Coffee',
     meetP: 'Selesai 10.47. 3 action item.',
@@ -643,8 +647,8 @@ const id: Copy = {
     ] as [string, string][],
   },
   proof: {
-    h: 'Bekerja dengan aplikasi rapat, email, dan AI yang sudah Anda pakai.',
-    facts: ['Dibuat untuk tim Elkiya Group lebih dulu.', 'Harga dalam rupiah.', 'Setiap layar dalam bahasa Inggris dan Indonesia.', 'Sebagian kode terbuka di GitHub.'],
+    h: 'Sprint2go terhubung dengan aplikasi rapat, email, chat, dan AI yang sudah Anda pakai.',
+    facts: ['Dibuat untuk tim Elkiya Group lebih dulu.', 'Bayar dalam rupiah, bulanan atau tahunan.', 'Semua layar ada dalam bahasa Indonesia dan Inggris.', 'Sebagian kode Sprint2go terbuka di GitHub.'],
   },
   note: {
     h: 'Tim Anda tidak perlu menulis notulen rapat lagi.',
@@ -673,13 +677,13 @@ const id: Copy = {
     langs: 'Indonesia dan Inggris',
   },
   ai: {
-    h: 'Ask AI menjawab dari email, rapat, dan tugas Anda sendiri.',
+    h: 'Tanya apa saja, AI menjawab dari email, rapat, dan tugas Anda sendiri.',
     p: 'Tanya dalam bahasa Indonesia atau Inggris dan dapatkan jawaban dengan tautan ke sumbernya. Bisa juga dipakai dari dalam Claude dan ChatGPT.',
     points: [
       ['Tanya soal klien, channel, atau rapat.', 'Setiap jawaban menautkan ke email, panggilan, atau tugas sumbernya.'],
-      ['Brain dump mengubah isi kepala Anda jadi tugas.', 'Penanggung jawab dan tanggal terisi untuk Anda.'],
-      ['Sprint2go menemukan to-do di email dan merangkum thread panjang.', 'Channel yang ramai juga dirangkum untuk Anda.'],
-      ['AI sudah termasuk, atau pakai key sendiri.', 'Pakai satu jatah bersama, atau key Anda sendiri dengan batas bulanan.'],
+      ['Brain dump mengubah isi kepala Anda jadi tugas.', 'Penanggung jawab dan tanggal terisi, tinggal Anda cek.'],
+      ['Ia menemukan to-do di email dan merangkum thread panjang.', 'Channel yang ramai juga dirangkum untuk Anda.'],
+      ['Pakai AI yang sudah termasuk, atau key Anda sendiri.', 'Pakai satu jatah bersama, atau atur batas bulanan untuk key Anda.'],
     ],
     ask: 'Ask AI',
     q: 'Apa saja yang disetujui Lestari Coffee bulan ini?',
@@ -713,7 +717,7 @@ const id: Copy = {
   },
   email: {
     h: 'Pindah ke sini tanpa kehilangan apa pun.',
-    p: 'Tetap pakai Gmail atau Outlook, atau pindahkan email Anda ke sini; Anda bisa berubah pikiran nanti. Pekerjaan di Slack, Trello, dan Google ikut pindah.',
+    p: 'Tetap pakai Gmail atau Outlook, pindahkan email ke sini, atau campur keduanya. Pekerjaan Anda di Slack, Trello, Google Drive, dan Gmail ikut pindah.',
     keepH: 'Tetap pakai Google Workspace atau Microsoft 365.',
     keepP: 'Email tetap di Google atau Microsoft. Salinannya masuk ke sini, dan Anda membalas atas nama sendiri.',
     keep: [
@@ -729,7 +733,7 @@ const id: Copy = {
     ],
     verified: 'Terverifikasi',
     done: 'Selesai',
-    importH: 'Bawa aplikasi lama Anda. Lihat pratinjau dulu, dan bisa dibatalkan selama 24 jam.',
+    importH: 'Bawa pekerjaan dari aplikasi lama Anda. Lihat pratinjau dulu, dan bisa dibatalkan selama 24 jam.',
     imports: [
       ['Slack', 'Channel, thread, dan reaksi.'],
       ['Google Drive', 'Folder dan file, tetap rapi.'],

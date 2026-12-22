@@ -2,6 +2,7 @@
 // The page at / stays as it is (src/landing/Landing.tsx). Light only, like every landing page here.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  ArrowDown,
   ArrowRight,
   Building2,
   Calendar,
@@ -971,45 +972,60 @@ function Swap({ phone }: { phone: boolean }) {
   const [on, setOn] = useState(0);
   const pinned = usePinned() && !phone;
   const track = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = track.current;
-    if (!el || !pinned) return;
-    // The stage holds still while the scroll runs through the six apps; each gets an equal share.
+    const st = stage.current;
+    if (!el || !st || !pinned) return;
+    // The stage sticks at the middle of the screen while the scroll runs through the six apps; each gets an equal share.
+    // How far the stage has slid down its track is the progress, so it works at any screen height.
     let raf = 0;
+    let sh = 0;
     const paint = () => {
+      const h = Math.round(st.offsetHeight);
+      if (h !== sh) {
+        sh = h;
+        el.style.setProperty('--sh', `${h}px`);
+      }
       const r = el.getBoundingClientRect();
-      const p = Math.min(0.999, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)));
-      setOn(Math.floor(p * n));
+      const p = Math.min(1, Math.max(0, (st.getBoundingClientRect().top - r.top) / Math.max(1, r.height - h)));
+      el.style.setProperty('--sp', p.toFixed(3));
+      setOn(Math.min(n - 1, Math.floor(p * n)));
     };
     const tick = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(paint);
     };
     paint();
+    const ro = new ResizeObserver(tick);
+    ro.observe(st);
     addEventListener('scroll', tick, { passive: true });
     addEventListener('resize', tick);
     return () => {
       cancelAnimationFrame(raf);
+      ro.disconnect();
       removeEventListener('scroll', tick);
       removeEventListener('resize', tick);
     };
   }, [pinned, n]);
   const jump = (i: number) => {
     const el = track.current;
-    if (!el) return;
-    const top = scrollY + el.getBoundingClientRect().top;
-    scrollTo({ top: top + ((el.offsetHeight - innerHeight) * (i + 0.5)) / n, behavior: 'smooth' });
+    const st = stage.current;
+    if (!el || !st) return;
+    const stick = parseFloat(getComputedStyle(st).top) || 0;
+    const top = scrollY + el.getBoundingClientRect().top - stick;
+    scrollTo({ top: top + ((el.offsetHeight - st.offsetHeight) * (i + 0.5)) / n, behavior: 'smooth' });
   };
   return (
-    <section id="replaces" className="gl-sec gl-swap">
+    <section id={pinned ? undefined : 'replaces'} className="gl-sec gl-swap">
       {!pinned && (
         <div className="gl-wrap">
           <Head h={s.h} p={s.p} />
         </div>
       )}
       {pinned ? (
-        <div ref={track} className="gl-story" style={{ ['--n' as string]: n }}>
-          <div className="gl-wrap gl-story-stage">
+        <div ref={track} id="replaces" className="gl-story" style={{ ['--n' as string]: n }}>
+          <div ref={stage} className="gl-wrap gl-story-stage">
             <div className="gl-story-text">
               <Head h={s.h} p={s.p} />
               <div className="gl-story-tabs" role="tablist" aria-label={s.h}>
@@ -1019,6 +1035,11 @@ function Swap({ phone }: { phone: boolean }) {
                   </button>
                 ))}
               </div>
+              <p className="gl-story-hint" aria-hidden="true">
+                <span className="gl-story-bar" />
+                <ArrowDown size={14} />
+                {on < n - 1 ? s.next.replace('{app}', s.steps[on + 1][0]) : s.last}
+              </p>
               <div className="gl-story-steps">
                 {s.steps.map(([app, h, p, was], i) => (
                   <div key={app} className={`gl-story-step${i === on ? ' on' : ''}`} aria-hidden={i !== on}>
