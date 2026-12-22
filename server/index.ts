@@ -1292,10 +1292,12 @@ function ownAddress(next: any, before: any) {
   const { domain, domainStatus, domainCheck } = before ?? {};
   return { ...(next ?? before), domain, domainStatus, domainCheck };
 }
-/** Where an old address goes now: /v1/admin/x -> /admin/v1/x. null: it stays where it is. The app's /v2 and the
- * console's /admin/v2 are Clear glass since 21 Dec 2026 (src/surface.ts), so they stay. */
+/** Where an old address goes now: /v1/admin/x -> /admin/v1/x; since 22 Dec 2026 Clear glass is the main look, so
+ * /v2/x -> /x and /admin/v2/x -> /admin/x (src/surface.ts). null: it stays where it is. */
 function oldV2Address(p: string): string | null {
   if (/^\/v1\/admin(\/|$)/.test(p)) return `/admin/v1${p.slice(9)}`;
+  if (/^\/v2(\/|$)/.test(p)) return p.slice(3) || '/';
+  if (/^\/admin\/v2(\/|$)/.test(p)) return `/admin${p.slice(9)}`;
   return null;
 }
 function serveStatic(req: IncomingMessage, res: ServerResponse, site = false) {
@@ -1351,13 +1353,11 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, site = false) {
     if (path === '/backlog' || path === '/backlog/') file = join(DIST, 'backlog', 'index.html');
   }
   // With a separate marketing site, the app's own address opens on sign-in, not the landing page.
-  // Clear glass (/v2) has its own landing page, on the same rule; /v2/welcome always shows it.
-  const glassFront = (path === '/v2' && (site || (!SITE_HOST && !signedIn))) || path === '/v2/welcome';
-  if ((((path === '/' && (site || (!SITE_HOST && !signedIn))) || path === '/welcome') || glassFront) && !branded) {
+  if (((path === '/' && (site || (!SITE_HOST && !signedIn))) || path === '/welcome') && !branded) {
     file = join(DIST, 'landing.html');
     // Counted here (no tracking script): where visitors came from, kept in a first-party cookie until they sign up.
     const source = visitSource(req);
-    if ((path === '/' || path === '/v2') && req.method === 'GET') platform.countView(path, source);
+    if (path === '/' && req.method === 'GET') platform.countView(path, source);
     // Shared with the app's address (app.sprint2go.com) so sign-ups there know where the visit came from.
     if (source !== 'direct' && !cookie(req, 's2g_src')) res.setHeader('set-cookie', `s2g_src=${source}; Path=/; Max-Age=${30 * 86400}; SameSite=Lax${SITE_DOMAIN ? `; Domain=${SITE_DOMAIN}` : ''}`);
   }
@@ -2019,8 +2019,8 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
   }
   // The operator console's MCP for AI agents (any model, any MCP app): a token from Team › Agent access; signed out = 401.
   if (p === opAgents.MCP_PATH) return opAgents.mcpRoute(req, res);
-  // /v1/admin… is the v1 console's other spelling (/admin/v1…). 302, not 301: browsers never keep it. /v2 and /admin/v2
-  // are Clear glass since 21 Dec 2026, so they stay where they are.
+  // /v1/admin… is the v1 console's other spelling (/admin/v1…); /v2… and /admin/v2… are the old Clear glass addresses.
+  // 302, not 301: browsers never keep it.
   const moved = oldV2Address(p);
   if (moved && (req.method === 'GET' || req.method === 'HEAD')) {
     const q = (req.url ?? '').indexOf('?');

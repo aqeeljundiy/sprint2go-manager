@@ -69,8 +69,8 @@ import { COPY, CopyCtx, useCopy } from './copy';
 import { LOGOS } from './logos';
 
 // Every address stays under /v2, so people who start here keep Clear glass.
-const SIGNIN = '/v2/signin';
-const SIGNUP = '/v2/signup';
+const SIGNIN = '/signin';
+const SIGNUP = '/signup';
 const DEMO = '/try';
 const GITHUB = 'https://github.com/aqeeljundiy';
 const ELKIYA = 'https://elkiyagroup.com';
@@ -180,7 +180,7 @@ function Nav() {
     <>
       <header className={`gl-nav${scrolled ? ' scrolled' : ''}`}>
         <div className="gl-wrap gl-nav-in">
-          <a className="gl-logo" href="/v2" aria-label="Sprint2go">
+          <a className="gl-logo" href="/" aria-label="Sprint2go">
             <Wordmark height={22} />
           </a>
           <nav className="gl-links" aria-label="Sprint2go">

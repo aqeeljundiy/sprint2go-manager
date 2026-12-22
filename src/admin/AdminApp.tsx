@@ -23,7 +23,7 @@ import { useLang } from '../i18n/useLang';
 import { adminGlass, adminHome, adminPath, adminV1, adminV2, appHome } from '../surface';
 import { GlassRail, GlassSide, GlassTop, glassGroups, groupOf } from './GlassShell';
 /** The console's own address without the v1 prefix: the pages always think in /admin/… */
-const v1Path = (p: string) => (adminV1 ? p.replace(/^\/admin\/v1(?=\/|$)/, '/admin') : adminGlass ? p.replace(/^\/admin\/v2(?=\/|$)/, '/admin') : p);
+const v1Path = (p: string) => (adminV1 ? p.replace(/^\/admin\/v1(?=\/|$)/, '/admin') : p);
 
 type Item = { id: string; label: string; icon: LucideIcon; perm?: Perm };
 // Getters: each read gives the words in the console's language of the moment (docs/i18n.md).
