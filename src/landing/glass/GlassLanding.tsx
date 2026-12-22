@@ -268,6 +268,38 @@ const Face = ({ who, tone = 0 }: { who: string; tone?: number }) => (
 const Tag = ({ children, tone }: { children: ReactNode; tone?: 'ok' | 'blue' }) => <span className={`gl-tag${tone ? ` ${tone}` : ''}`}>{children}</span>;
 const FakeBtn = ({ children, dark }: { children: ReactNode; dark?: boolean }) => <span className={`gl-fake${dark ? ' dark' : ''}`}>{children}</span>;
 
+/* Pictures that play a short story once, when they scroll into view (data-play). Each step waits --d seconds.
+   With reduced motion, or before the code runs, the picture simply shows its first state. */
+const at = (d: number) => ({ ['--d' as string]: `${d}s` });
+/** One thing turning into another at second d: a button into its result, a status into done. */
+const Flip = ({ d, from, to }: { d: number; from: ReactNode; to: ReactNode }) => (
+  <span className="a-flip" style={at(d)}>
+    <span className="a-from">{from}</span>
+    <span className="a-to">{to}</span>
+  </span>
+);
+function usePlayOnView() {
+  useEffect(() => {
+    if (!('IntersectionObserver' in window) || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+    const root = document.documentElement;
+    root.classList.add('gl-anim');
+    const io = new IntersectionObserver(
+      (list) =>
+        list.forEach((e) => {
+          if (!e.isIntersecting) return;
+          e.target.classList.add('play');
+          io.unobserve(e.target);
+        }),
+      { threshold: 0.45 },
+    );
+    document.querySelectorAll('[data-play]').forEach((el) => io.observe(el));
+    return () => {
+      io.disconnect();
+      root.classList.remove('gl-anim');
+    };
+  }, []);
+}
+
 function Points({ list, icons }: { list: [string, string][]; icons: LucideIcon[] }) {
   return (
     <ul className="gl-points">
@@ -322,8 +354,8 @@ function Win({ app, children }: { app: string; children: ReactNode }) {
     <div className="gl-shot gl-win" aria-hidden="true">
       <div className="gl-win-rail">
         <span className="gl-win-logo">R</span>
-        {RAIL.map(([name, Icon, badge]) => (
-          <span key={name} data-app={name} className={name === app ? 'on' : ''}>
+        {RAIL.map(([name, Icon, badge], i) => (
+          <span key={name} data-app={name} className={name === app ? 'on' : ''} style={LANDS.includes(i) ? { ['--k' as string]: ORDER[LANDS.indexOf(i)] } : undefined} data-lands={LANDS.includes(i) || undefined}>
             <Icon size={14} />
             {badge ? <i>{badge}</i> : null}
           </span>
@@ -758,6 +790,8 @@ const SPOTS: [number, number][] = [
 
 // Which app in the rail (RAIL) each tile becomes: the client space lands on Projects, where guests are invited.
 const LANDS = [1, 2, 3, 10, 7, 9, 8, 6, 11, 4];
+// The order the tiles land in: top to bottom of the rail, one after another, so the eye can follow each one.
+const ORDER = LANDS.map((j) => [...LANDS].sort((x, y) => x - y).indexOf(j));
 // The logos of the tools each tile replaces. Meeting notes has none: Otter and Fireflies are not in Simple Icons.
 const TILE_LOGOS: string[][] = [['gmail', 'microsoftoutlook'], ['slack'], ['asana', 'trello'], [], ['googlecalendar'], ['googledrive'], ['notion'], ['airtable', 'googlesheets'], ['onepassword'], ['whatsapp']];
 
@@ -808,9 +842,17 @@ function Hero({ phone }: { phone: boolean }) {
         for (let n: HTMLElement | null = sp; n && n !== win; n = n.offsetParent as HTMLElement | null) (x += n.offsetLeft), (y += n.offsetTop);
         return [x - win!.offsetWidth / 2, y - win!.offsetHeight / 2];
       });
+      // The tile's icon is what lands, so the move and the shrink are measured from the icon's centre, not the tile's.
       el.querySelectorAll<HTMLElement>('.gl-tile').forEach((t, i) => {
-        const at = spots[LANDS[i]];
-        if (at) t.style.setProperty('--tx', `${at[0]}px`), t.style.setProperty('--ty', `${at[1]}px`);
+        const spot = spots[LANDS[i]];
+        const icon = t.querySelector<HTMLElement>('.gl-tile-mark .gl-tile-icon');
+        if (!spot || !icon) return;
+        const ox = icon.offsetLeft + icon.offsetWidth / 2 - t.offsetWidth / 2;
+        const oy = icon.offsetTop + icon.offsetHeight / 2 - t.offsetHeight / 2;
+        t.style.setProperty('--ox', `${ox}px`);
+        t.style.setProperty('--oy', `${oy}px`);
+        t.style.setProperty('--tx', `${spot[0] - ox}px`);
+        t.style.setProperty('--ty', `${spot[1] - oy}px`);
       });
       el.style.setProperty('--p', p.toFixed(4));
       // The headline's buttons stop taking clicks once they have faded; only touch the class when it changes.
@@ -853,7 +895,7 @@ function Hero({ phone }: { phone: boolean }) {
               const Icon = TILE_ICONS[app];
               const [x, y] = SPOTS[i];
               return (
-                <li key={app} className="gl-tile" style={{ ['--x' as string]: x, ['--y' as string]: y, ['--i' as string]: i }}>
+                <li key={app} className="gl-tile" style={{ ['--x' as string]: x, ['--y' as string]: y, ['--i' as string]: i, ['--k' as string]: ORDER[i] }}>
                   <span className="gl-tile-mark" aria-hidden="true">
                     <span className="gl-tile-logos">
                       {TILE_LOGOS[i].length ? (
@@ -1104,10 +1146,12 @@ function Together() {
           <b>{t.meetT}</b>
           <span>{t.meetP}</span>
         </div>
-        <Tag tone="ok">{t.tasksMade}</Tag>
+        <span className="a-pop" style={at(1.3)}>
+          <Tag tone="ok">{t.tasksMade}</Tag>
+        </span>
       </div>
       {n.items.map(([title, sub], i) => (
-        <div key={title} className="gl-item">
+        <div key={title} className="gl-item a-in" style={at(0.4 + i * 0.25)}>
           <span className="gl-ring" />
           <div>
             <b>{title}</b>
@@ -1118,7 +1162,7 @@ function Together() {
       ))}
     </>,
     <>
-      <div className="gl-said">
+      <div className="gl-said a-in" style={at(0)}>
         <Face who="SW" tone={4} />
         <div>
           <b>
@@ -1127,16 +1171,16 @@ function Together() {
           <span>{t.mailText}</span>
         </div>
       </div>
-      <div className="gl-todo">
+      <div className="gl-todo a-in" style={at(0.6)}>
         <Lightbulb size={14} />
         <span>
           <b>{t.todoFound}</b> {t.todoT}. {t.todoDue}.
         </span>
-        <FakeBtn dark>{t.add}</FakeBtn>
+        <Flip d={1.6} from={<FakeBtn dark>{t.add}</FakeBtn>} to={<Tag tone="ok">{t.added}</Tag>} />
       </div>
     </>,
     <>
-      <div className="gl-row">
+      <div className="gl-row a-in" style={at(0)}>
         <span className="gl-app-icon warm">
           <Receipt size={14} />
         </span>
@@ -1144,9 +1188,9 @@ function Together() {
           <b>{k.approveT}</b>
           <span>{k.approveP}</span>
         </div>
-        <FakeBtn dark>{k.approve}</FakeBtn>
+        <Flip d={1.2} from={<FakeBtn dark>{k.approve}</FakeBtn>} to={<Tag tone="ok">{k.approved}</Tag>} />
       </div>
-      <div className="gl-row">
+      <div className="gl-row a-in" style={at(0.25)}>
         <span className="gl-app-icon blue">
           <FileText size={14} />
         </span>
@@ -1160,13 +1204,17 @@ function Together() {
     <>
       <div className="gl-ask-field gl-find">
         <Search size={14} />
-        <b>{t.searchQ}</b>
+        <b>
+          <span className="a-type" style={at(0.2)}>
+            {t.searchQ}
+          </span>
+        </b>
         <kbd>Ctrl K</kbd>
       </div>
       {t.found.map(([title, kind], i) => {
         const Icon = FOUND_ICONS[i];
         return (
-          <div key={title} className="gl-row">
+          <div key={title} className="gl-row a-in" style={at(1 + i * 0.15)}>
             <span className="gl-app-icon">
               <Icon size={14} />
             </span>
@@ -1185,7 +1233,7 @@ function Together() {
         <Head h={t.h} p={t.p} />
         <div className="gl-fits">
           {t.cards.map(([h, p], i) => (
-            <div key={h} className="gl-card gl-fit">
+            <div key={h} className="gl-card gl-fit" data-play>
               <div className="gl-fit-pic" aria-hidden="true">
                 <div className="gl-fit-ui">{minis[i]}</div>
               </div>
@@ -1209,7 +1257,7 @@ function AI() {
   return (
     <section id="ai" className="gl-sec">
       <div className="gl-wrap gl-split flip">
-        <div className="gl-split-pic gl-stack" aria-hidden="true">
+        <div className="gl-split-pic gl-stack gl-stage" aria-hidden="true" data-play>
           <div className="gl-card gl-ask">
             <div className="gl-card-head">
               <b className="gl-ai-name">
@@ -1220,13 +1268,17 @@ function AI() {
                 Rimba Group <X size={14} />
               </span>
             </div>
-            <p className="gl-bubble">{a.q}</p>
-            <p className="gl-answer">{a.a}</p>
+            <p className="gl-bubble a-in" style={at(0)}>
+              {a.q}
+            </p>
+            <p className="gl-answer a-in" style={at(0.7)}>
+              {a.a}
+            </p>
             <div className="gl-sources">
               {a.sources.map((s, i) => {
                 const Icon = [Video, Mail, SquareCheck][i];
                 return (
-                  <span key={s} className="gl-found">
+                  <span key={s} className="gl-found a-pop" style={at(1.3 + i * 0.12)}>
                     <Icon size={12} />
                     {s}
                   </span>
@@ -1246,7 +1298,9 @@ function AI() {
                 <b>Claude</b>
                 <span>{a.claudeP}</span>
               </div>
-              <Tag tone="ok">{a.connected}</Tag>
+              <span className="a-pop" style={at(1.8)}>
+                <Tag tone="ok">{a.connected}</Tag>
+              </span>
             </div>
             <div className="gl-row">
               <span className="gl-app-icon">G</span>
@@ -1277,60 +1331,78 @@ function Email() {
     <section id="move" className="gl-sec">
       <div className="gl-wrap">
         <Head h={e.h} p={e.p} center />
-        <div className="gl-pair" aria-hidden="true">
-          <div className="gl-card">
-            <b className="gl-card-title">{e.keepH}</b>
-            <span className="gl-muted gl-desk-only">{e.keepP}</span>
-            {e.keep.map(([t, s], i) => (
-              <div key={t} className="gl-row">
-                <span className="gl-app-icon">{i === 0 ? <Mail size={14} /> : <Users size={14} />}</span>
-                <div>
-                  <b>{t}</b>
-                  <span>{s}</span>
-                </div>
-                {i === 0 && <Tag tone="ok">{e.connected}</Tag>}
-              </div>
-            ))}
-          </div>
-          <div className="gl-card">
-            <b className="gl-card-title">{e.moveH}</b>
-            <span className="gl-muted gl-desk-only">{e.moveP}</span>
-            {e.move.map(([t, s], i) => (
-              <div key={t} className="gl-row">
-                <span className="gl-app-icon">{i === 0 ? <Globe size={14} /> : <Inbox size={14} />}</span>
-                <div>
-                  <b>{t}</b>
-                  <span>{s}</span>
-                </div>
-                <Tag tone="ok">{i === 0 ? e.verified : e.done}</Tag>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="gl-card gl-imports" aria-hidden="true">
-          <b className="gl-card-title">{e.importH}</b>
-          <div className="gl-imports-grid">
-            {e.imports.map(([t, s], i) => {
-              const Icon = importIcons[i];
-              return (
-                <div key={t} className="gl-row">
-                  <span className="gl-app-icon">
-                    <Icon size={14} />
-                  </span>
-                  <div>
-                    <b>{t}</b>
-                    <span>{s}</span>
+        <div className="gl-fits three">
+          <div className="gl-card gl-fit" data-play>
+            <div className="gl-fit-pic" aria-hidden="true">
+              <div className="gl-fit-ui">
+                {e.keep.map(([t, s], i) => (
+                  <div key={t} className="gl-row a-in" style={at(i * 0.3)}>
+                    <span className="gl-app-icon">{i === 0 ? <Mail size={14} /> : <Users size={14} />}</span>
+                    <div>
+                      <b>{t}</b>
+                      <span>{s}</span>
+                    </div>
+                    {i === 0 && <Flip d={1.1} from={<Tag>{e.connecting}</Tag>} to={<Tag tone="ok">{e.connected}</Tag>} />}
                   </div>
-                  <FakeBtn>{e.import}</FakeBtn>
-                </div>
-              );
-            })}
+                ))}
+              </div>
+            </div>
+            <div className="gl-fit-text">
+              <h3>{e.keepH}</h3>
+              <p>{e.keepP}</p>
+            </div>
           </div>
-        </div>
-        <div className="gl-toast" aria-hidden="true">
-          <Check size={14} />
-          <span>{e.toast}</span>
-          <b>{e.undo}</b>
+          <div className="gl-card gl-fit" data-play>
+            <div className="gl-fit-pic" aria-hidden="true">
+              <div className="gl-fit-ui">
+                {e.move.map(([t, s], i) => (
+                  <div key={t} className="gl-row a-in" style={at(i * 0.3)}>
+                    <span className="gl-app-icon">{i === 0 ? <Globe size={14} /> : <Inbox size={14} />}</span>
+                    <div>
+                      <b>{t}</b>
+                      <span>{s}</span>
+                      {i === 1 && <i className="gl-meter a-fill" style={at(0.5)} />}
+                    </div>
+                    <Flip d={i === 0 ? 0.9 : 1.8} from={<Tag>{i === 0 ? e.checking : e.copying}</Tag>} to={<Tag tone="ok">{i === 0 ? e.verified : e.done}</Tag>} />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="gl-fit-text">
+              <h3>{e.moveH}</h3>
+              <p>{e.moveP}</p>
+            </div>
+          </div>
+          <div className="gl-card gl-fit" data-play>
+            <div className="gl-fit-pic" aria-hidden="true">
+              <div className="gl-fit-ui">
+                {e.imports.map(([t, s], i) => {
+                  const Icon = importIcons[i];
+                  return (
+                    <div key={t} className="gl-row gl-import-row a-in" style={at(i * 0.12)}>
+                      <span className="gl-app-icon">
+                        <Icon size={14} />
+                      </span>
+                      <div>
+                        <b>{t}</b>
+                        <span>{s}</span>
+                      </div>
+                      {i === 0 ? <Flip d={1.1} from={<FakeBtn>{e.import}</FakeBtn>} to={<Tag tone="ok">{e.imported}</Tag>} /> : <FakeBtn>{e.import}</FakeBtn>}
+                    </div>
+                  );
+                })}
+                <div className="gl-toast a-in" style={at(1.4)}>
+                  <Check size={14} />
+                  <span>{e.toast}</span>
+                  <b>{e.undo}</b>
+                </div>
+              </div>
+            </div>
+            <div className="gl-fit-text">
+              <h3>{e.importH}</h3>
+              <p>{e.importP}</p>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -1636,6 +1708,7 @@ function Footer() {
 
 function Page() {
   const phone = usePhone();
+  usePlayOnView();
   const [hideBar, setHideBar] = useState(true);
   useEffect(() => {
     if (!phone) return;

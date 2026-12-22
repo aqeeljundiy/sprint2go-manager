@@ -262,6 +262,7 @@ html.s2glass[data-page='landing'] :focus-visible {
 .gl-links a {
   padding: 8px 12px;
   border-radius: 999px;
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 500;
   color: var(--text-2);
@@ -1670,7 +1671,8 @@ html.s2glass[data-page='landing'] :focus-visible {
 
 @media (max-width: 1099px) {
   .gl-links a {
-    padding: 8px;
+    padding: 8px 6px;
+    font-size: 13px;
   }
   .gl-nav-in {
     gap: 16px;
@@ -2082,14 +2084,15 @@ html.s2glass[data-page='landing'] :focus-visible {
 }
 
 /* Wide screens: the stage holds still for one screen of scrolling while --p runs from 0 to 1.
-   One thing at a time: 0.03 to 0.2 the headline fades up, 0.17 to 0.46 the window rises in its place,
-   0.28 to 0.78 the tiles shrink and each flies to its own app in the window's rail, 0.8 to 1 the caption. */
+   One thing at a time: 0.03 to 0.2 the headline fades up, 0.17 to 0.4 the window rises in its place,
+   then the tiles go one by one, top of the rail first (--k is the order): the card and its words fade so only
+   the icon is left, the icon flies to its own spot in the rail, the spot lights up as it lands. 0.8 to 1 the caption. */
 .gl-top.pinned {
   height: 190vh;
 }
 .gl-top.pinned .gl-top-stage {
   --t: clamp(0, calc((var(--p) - 0.03) * 6), 1);
-  --b: clamp(0, calc((var(--p) - 0.17) * 3.4), 1);
+  --b: clamp(0, calc((var(--p) - 0.17) * 4.35), 1);
   --a: clamp(0, calc((var(--p) - 0.28) * 2), 1);
   --s: clamp(0, calc((var(--p) - 0.28) * 3.2), 1);
   --c: clamp(0, calc((var(--p) - 0.8) * 5), 1);
@@ -2125,20 +2128,70 @@ html.s2glass[data-page='landing'] :focus-visible {
 .gl-top.pinned .gl-tile {
   --tx: 0px;
   --ty: 0px;
+  /* f: the card and its words fade. m: the flight, eased. done: the icon has landed and hands over to the rail. */
+  --f: clamp(0, calc((var(--p) - 0.31 - var(--k) * 0.036) * 14), 1);
+  --m0: clamp(0, calc((var(--p) - 0.36 - var(--k) * 0.036) / 0.12), 1);
+  --m: calc(var(--m0) * var(--m0) * (3 - 2 * var(--m0)));
+  --done: clamp(0, calc((var(--p) - 0.48 - var(--k) * 0.036) * 30), 1);
   width: var(--tw);
   min-height: 80px;
   z-index: 2;
+  isolation: isolate;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transform-origin: calc(50% + var(--ox, 0px)) calc(50% + var(--oy, 0px));
   transform: translate(-50%, -50%)
-    translate(calc(var(--x) * var(--rx) * (1 - var(--a)) + var(--tx) * var(--a)), calc(var(--y) * var(--ry) * (1 - var(--a)) + var(--ty) * var(--a)))
-    scale(calc(1 - var(--s) * 0.8));
-  opacity: calc(1 - clamp(0, calc((var(--a) - 0.72) * 3.6), 1));
+    translate(calc(var(--x) * var(--rx) * (1 - var(--m)) + var(--tx) * var(--m)), calc(var(--y) * var(--ry) * (1 - var(--m)) + var(--ty) * var(--m)))
+    scale(calc(1 - var(--m) * 0.22));
+  opacity: calc(1 - var(--done));
   will-change: transform, opacity;
 }
-.gl-top.pinned .gl-tile-logos {
-  opacity: calc(1 - var(--a) * 2.4);
+/* The card behind the words, on its own layer so it can fade while the icon stays. */
+.gl-top.pinned .gl-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-strong);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  opacity: calc(1 - var(--f));
 }
+.gl-top.pinned .gl-tile > span:last-child {
+  opacity: calc(1 - var(--f) * 1.4);
+}
+.gl-top.pinned .gl-tile-logos {
+  opacity: calc(1 - var(--f));
+}
+/* Before it flies, the tool's logo has already turned into the Sprint2go app it becomes. */
 .gl-top.pinned .gl-tile-mark .gl-tile-icon {
-  opacity: clamp(0, calc(var(--a) * 2.4 - 0.6), 1);
+  opacity: var(--f);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border), var(--shadow);
+}
+/* Each spot in the rail lights up while its tile lands, then settles back. */
+.gl-top.pinned .gl-win-rail [data-lands] {
+  --lit: calc(clamp(0, calc((var(--p) - 0.46 - var(--k) * 0.036) * 30), 1) * (1 - clamp(0, calc((var(--p) - 0.49 - var(--k) * 0.036) * 16), 1)));
+  isolation: isolate;
+}
+.gl-top.pinned .gl-win-rail [data-lands]::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: 10px;
+  background: var(--ai-soft);
+  box-shadow: 0 0 0 1.5px var(--brand);
+  opacity: var(--lit);
+}
+.gl-top.pinned .gl-win-rail [data-lands] svg {
+  color: color-mix(in srgb, var(--brand) calc(var(--lit) * 100%), currentColor);
 }
 .gl-top.pinned .gl-top-win {
   z-index: 1;
@@ -2844,7 +2897,7 @@ html.s2glass[data-page='landing'] :focus-visible {
   flex: none;
   color: var(--brand);
 }
-.gl-todo > span:not(.gl-fake) {
+.gl-todo > span:not(.gl-fake, .a-flip) {
   flex: 1;
   min-width: 0;
 }
@@ -3157,6 +3210,152 @@ html.s2glass[data-page='landing'] :focus-visible {
   color: var(--text-3);
 }
 
+/* ---------- pictures that play once when they scroll into view ([data-play] gets .play) ---------- */
+
+/* Moving in: three cards like "How it connects", picture on top and the words below. */
+.gl-fits.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.gl-fits.three .gl-fit-pic {
+  padding: 24px 16px;
+}
+.gl-fits.three .gl-fit-ui {
+  padding: 4px 12px;
+}
+.gl-fits.three .gl-row {
+  gap: 10px;
+}
+/* The import picture lists the four tools by name only; the words under the card say what each brings. */
+.gl-fits.three .gl-import-row > div > span {
+  display: none;
+}
+.gl-fits.three .gl-row b {
+  font-size: 13px;
+}
+.gl-fits.three .gl-row > div > span {
+  font-size: 12px;
+}
+.gl-fit-ui .gl-toast {
+  margin: 8px auto 10px;
+  font-size: 12px;
+}
+.gl-meter {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--ok);
+  transform-origin: left;
+}
+/* AI: the pictures sit on a tinted panel, so they read as a picture of the app and the text beside them as the page. */
+.gl-stage {
+  padding: 32px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, var(--ai-soft), transparent 140%);
+  border: 1px solid var(--line);
+}
+.gl-stage .gl-bubble,
+.gl-stage .gl-answer,
+.gl-stage .gl-ask-field {
+  font-size: 13px;
+}
+.gl-stage .gl-row b {
+  font-size: 13px;
+}
+.gl-stage .gl-row > div > span {
+  font-size: 12px;
+}
+
+.a-flip {
+  display: inline-grid;
+  flex: none;
+  justify-items: end;
+  align-items: center;
+}
+.a-flip > * {
+  grid-area: 1 / 1;
+}
+.a-to {
+  opacity: 0;
+}
+.a-pop {
+  display: inline-flex;
+  flex: none;
+}
+.a-type {
+  display: inline-block;
+}
+html.gl-anim [data-play]:not(.play) :is(.a-in, .a-pop) {
+  opacity: 0;
+}
+html.gl-anim [data-play]:not(.play) .a-type {
+  clip-path: inset(0 100% 0 0);
+}
+html.gl-anim [data-play]:not(.play) .a-fill {
+  transform: scaleX(0);
+}
+html.gl-anim [data-play]:not(.play) .a-flip .a-from {
+  opacity: 1;
+}
+.play .a-in {
+  animation: glRowIn 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0s) both;
+}
+.play .a-pop {
+  animation: glPop 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.25) var(--d, 0s) both;
+}
+.play .a-type {
+  animation: glType 0.7s steps(7, end) var(--d, 0s) both;
+}
+.play .a-fill {
+  animation: glFill 1.2s cubic-bezier(0.4, 0, 0.2, 1) var(--d, 0s) both;
+}
+.play .a-flip .a-from {
+  animation: glPress 0.36s ease-in-out calc(var(--d, 0s) - 0.36s) both, glOut 0.16s ease-in var(--d, 0s) forwards;
+}
+.play .a-flip .a-to {
+  animation: glShow 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.25) calc(var(--d, 0s) + 0.08s) both;
+}
+@keyframes glShow {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes glPop {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@keyframes glOut {
+  to {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes glPress {
+  50% {
+    transform: scale(0.92);
+  }
+}
+@keyframes glType {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes glFill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 /* ---------- tablets and phones ---------- */
 
 @media (max-width: 1199px) {
@@ -3172,6 +3371,14 @@ html.s2glass[data-page='landing'] :focus-visible {
   .gl-orbit {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: min(640px, 100% - 64px);
+  }
+}
+/* Three cards side by side need the full width; below it, one column as wide as a card reads well. */
+@media (max-width: 1199px) {
+  .gl-fits.three {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(560px, 100%);
+    margin-inline: auto;
   }
 }
 @media (max-width: 767px) {
@@ -3224,9 +3431,13 @@ html.s2glass[data-page='landing'] :focus-visible {
   .gl-swap-text p {
     font-size: 15px;
   }
-  .gl-fits {
+  .gl-fits,
+  .gl-fits.three {
     grid-template-columns: minmax(0, 1fr);
     margin-top: 32px;
+  }
+  .gl-stage {
+    padding: 16px;
   }
   .gl-fit-pic {
     padding: 20px 16px;
